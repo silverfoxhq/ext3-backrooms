@@ -1,0 +1,3120 @@
+// 2.5D Oblique Liminal Room Renderer (Levels 00..99)
+// Renders each level's cohesive theme palette, cracked collapsing floor & open
+// pitfalls, shifting living furniture, almond water & batteries, small monsters,
+// the towering Apex Stalker, dynamic Darkness + Crank Flashlight cone, and CRT OSD.
+
+import { ROOM_COLS, ROOM_ROWS, TILE, TILE_SIZE } from "./dungeon.js";
+import { THEME_FAMILIES } from "./levels.js";
+
+export const BASE_W = 384;
+export const BASE_H = 288;
+export const ROOM_OX = 36;
+export const ROOM_OY = 40;
+export const ROOM_W = ROOM_COLS * TILE_SIZE; // 312
+export const ROOM_H = ROOM_ROWS * TILE_SIZE; // 216
+
+// Offscreen canvas for smooth subtractive darkness + crank flashlight beam mask
+const darkCanvas = document.createElement("canvas");
+darkCanvas.width = BASE_W;
+darkCanvas.height = BASE_H;
+const darkCtx = darkCanvas.getContext("2d");
+
+export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, offsetY = 0) {
+  if (room.mode === "sidescroll") {
+    renderSideScrollSiloLayer(ctx, room, time, sprites, state, offsetX, offsetY);
+    return;
+  }
+
+  const pal = room.palette;
+  const theme = room.theme;
+  ctx.save();
+  ctx.translate(Math.round(offsetX), Math.round(offsetY));
+
+  ctx.fillStyle = pal.outerBg;
+  ctx.fillRect(0, 0, BASE_W, BASE_H);
+
+  // Playful Perspective Warp (3D Isometric Diorama Tilt when Prism Pad is active!)
+  const iso = (state && state.perspective && state.drawPlayerInThisRoom) ? (state.perspective.isoBlend || 0) : 0;
+  if (iso > 0.01) {
+    const cx = BASE_W / 2;
+    const cy = BASE_H / 2;
+    ctx.translate(cx, cy);
+    ctx.scale(1 - iso * 0.06, 1 - iso * 0.16);
+    ctx.transform(1, iso * 0.13, -iso * 0.21, 1, 0, 0);
+    ctx.translate(-cx, -cy);
+  }
+
+  // 1. Thick 2.5D Oblique Perimeter Walls + Rich Themed Wall Storytelling Props
+  drawWalls(ctx, room, pal, theme, time);
+  drawWallProps(ctx, room, pal, theme, time);
+
+  // 2. Floor Tiles, Carpet/Tile Motifs, Water Caustics, Cracked Floor, Open Pitfalls
+  drawFloorAndHazards(ctx, room, pal, theme, time);
+  drawRoomDecor(ctx, room, pal, theme, time);
+
+  // 3. Recessed Glowing Doorways
+  drawDoors(ctx, room, pal, theme, time);
+
+  // 4. Water Ripples & Interactive Perspective Prism Pad (Isometric 3D / Mini / Giant!)
+  if (room.prismPad) {
+    drawPrismPad(ctx, room.prismPad, state, time);
+  }
+
+  for (const rp of room.ripples) {
+    const alpha = Math.max(0, 1 - rp.age / rp.life);
+    ctx.save();
+    ctx.strokeStyle = theme === THEME_FAMILIES.MOONLIT ? "#7ef8ff" : "#e8ffff";
+    ctx.globalAlpha = alpha * 0.65;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(ROOM_OX + rp.x, ROOM_OY + rp.y, rp.r, rp.r * 0.58, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 5. Y-Sorted Props, Shifting Furniture, Pickups, Monsters, Apex Stalker, Player
+  const drawList = [];
+
+  for (let r = 0; r < ROOM_ROWS; r++) {
+    for (let c = 0; c < ROOM_COLS; c++) {
+      const t = room.grid[r][c];
+      const wx = ROOM_OX + c * TILE_SIZE;
+      const wy = ROOM_OY + r * TILE_SIZE;
+      if (t === TILE.PILLAR) {
+        drawList.push({ y: wy + TILE_SIZE, fn: () => drawPillar(ctx, wx, wy, theme, pal) });
+      } else if (t === TILE.PIPE) {
+        drawList.push({ y: wy + TILE_SIZE, fn: () => drawPipe(ctx, wx, wy, theme) });
+      } else if (t === TILE.GLITCH_WALL) {
+        drawList.push({ y: wy + TILE_SIZE, fn: () => drawGlitchBlock(ctx, wx, wy, time) });
+      } else if (t === TILE.PALM) {
+        const sp = sprites.get("palm", time, 5.5);
+        drawList.push({ y: wy + TILE_SIZE, fn: () => ctx.drawImage(sp, Math.round(wx - 6), Math.round(wy - 14)) });
+      } else if (t === TILE.CORAL) {
+        const sp = sprites.get("coral", time, 5.5);
+        drawList.push({
+          y: wy + TILE_SIZE,
+          fn: () => {
+            const g = ctx.createRadialGradient(wx + 12, wy + 12, 2, wx + 12, wy + 12, 22);
+            g.addColorStop(0, "rgba(72, 232, 255, 0.34)");
+            g.addColorStop(1, "rgba(72, 232, 255, 0)");
+            ctx.fillStyle = g;
+            ctx.fillRect(wx - 10, wy - 10, 44, 44);
+            ctx.drawImage(sp, Math.round(wx - 3), Math.round(wy - 5));
+          },
+        });
+      }
+    }
+  }
+
+  // Shifting Living Furniture — with clear floor track & amber movement arrow!
+  for (const f of room.furniture) {
+    const sp = sprites.get(`furn_${f.style}`, time, f.moving ? 9 : 4.5);
+    drawList.push({
+      y: ROOM_OY + f.y + 8,
+      fn: () => {
+        const fx = ROOM_OX + f.x;
+        const fy = ROOM_OY + f.y;
+        const shake = f.moving ? Math.sin(time * 36) * 1.0 : 0;
+        // Subtle blue/amber floor slide indicator so furniture is unmistakably NOT a monster
+        ctx.save();
+        ctx.strokeStyle = f.moving ? "rgba(255, 218, 92, 0.85)" : "rgba(130, 215, 255, 0.42)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(Math.round(fx - 12.5), Math.round(fy - 4.5), 25, 11);
+        ctx.restore();
+        ctx.drawImage(sp, Math.round(fx - sp.width / 2 + shake), Math.round(fy - sp.height + 10));
+        // Tiny directional slide cue when moving or about to shift
+        if (f.moving || f.shiftTimer < 0.45) {
+          ctx.font = "bold 7px monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#ffe87a";
+          const arrow = f.axis === "x" ? (f.dir > 0 ? "→" : "←") : (f.dir > 0 ? "↓" : "↑");
+          ctx.fillText(arrow, Math.round(fx), Math.round(fy - sp.height + 9));
+        }
+      },
+    });
+  }
+
+  if (room.terminal) {
+    const t = room.terminal;
+    const sp = sprites.get("terminal", time, 6);
+    drawList.push({
+      y: ROOM_OY + t.y + 8,
+      fn: () => {
+        const gx = ROOM_OX + t.x;
+        const gy = ROOM_OY + t.y;
+        const glow = ctx.createRadialGradient(gx, gy - 4, 2, gx, gy - 4, 30);
+        glow.addColorStop(0, "rgba(68, 236, 255, 0.36)");
+        glow.addColorStop(1, "rgba(68, 236, 255, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(gx - 30, gy - 34, 60, 60);
+        ctx.drawImage(sp, Math.round(gx - 15), Math.round(gy - 22));
+        if (state && Math.hypot(state.player.x - t.x, state.player.y - t.y) < 36) {
+          ctx.fillStyle = "#ffdd78";
+          ctx.font = "bold 8px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("[E] READ", Math.round(gx), Math.round(gy - 25 + Math.sin(time * 6) * 1.5));
+        }
+      },
+    });
+  }
+
+  if (room.exitPortal) {
+    const ep = room.exitPortal;
+    drawList.push({
+      y: ROOM_OY + ep.y + 8,
+      fn: () => drawExitPortal(ctx, ROOM_OX + ep.x, ROOM_OY + ep.y, ep, sprites, state, time),
+    });
+  }
+
+  // Level 03 Shivering Stray Miniature Poodle Runt (waiting to be picked up!)
+  if (room.rescueDog && !room.rescueDog.rescued) {
+    const rd = room.rescueDog;
+    const sp = sprites.get("poodleRunt", time, 6.5);
+    drawList.push({
+      y: ROOM_OY + rd.y + 7,
+      fn: () => {
+        const rx = ROOM_OX + rd.x;
+        const ry = ROOM_OY + rd.y;
+        const glow = ctx.createRadialGradient(rx, ry - 4, 2, rx, ry - 4, 24);
+        glow.addColorStop(0, "rgba(255, 224, 150, 0.45)");
+        glow.addColorStop(1, "rgba(255, 130, 170, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(rx - 24, ry - 28, 48, 48);
+        ctx.drawImage(sp, Math.round(rx - sp.width / 2), Math.round(ry - sp.height + 9));
+
+        const close = state && Math.hypot(state.player.x - rd.x, state.player.y - rd.y) < 48;
+        ctx.font = "bold 7px monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(8, 6, 16, 0.72)";
+        ctx.fillRect(Math.round(rx - 36), Math.round(ry - 26), 72, 10);
+        ctx.fillStyle = close ? "#ffe87a" : "#ffd2e6";
+        ctx.fillText(close ? "[E] PICK UP RUNT" : "tiny runt...", Math.round(rx), Math.round(ry - 18.5 + Math.sin(time * 6) * 1.2));
+      },
+    });
+  }
+
+  // Hidden Whimsical Easter Egg (Rubber Duck, Plush Dino, Sticky Note =), Gramophone, etc.!)
+  if (room.easterEgg) {
+    const egg = room.easterEgg;
+    drawList.push({
+      y: ROOM_OY + egg.y + 5,
+      fn: () => drawEasterEgg(ctx, ROOM_OX + egg.x, ROOM_OY + egg.y, egg, state, time),
+    });
+  }
+
+  // Practical Metroidvania-Lite Upgrade Pedestal (Spring Boots / B-Soda Blast / UV Lens!)
+  if (room.upgradePedestal && !room.upgradePedestal.collected) {
+    const up = room.upgradePedestal;
+    drawList.push({
+      y: ROOM_OY + up.y + 8,
+      fn: () => drawUpgradePedestal(ctx, ROOM_OX + up.x, ROOM_OY + up.y, up, state, time),
+    });
+  }
+
+  // Reinforced Cracked Vault (Baldi / Animal Well teaser -> shatter with B-Soda Sonic Blast!)
+  if (room.crackedVault && !room.crackedVault.broken) {
+    const cv = room.crackedVault;
+    drawList.push({
+      y: ROOM_OY + cv.y + 8,
+      fn: () => drawCrackedVault(ctx, ROOM_OX + cv.x, ROOM_OY + cv.y, cv, state, time),
+    });
+  }
+
+  // Pickups: VHS Tapes, Almond Water Bottles, Flashlight Batteries, Dog Treats!
+  for (const p of room.pickups) {
+    if (p.collected) continue;
+    const key =
+      p.type === "almond" ? "almondWater" :
+      p.type === "battery" ? "battery" :
+      p.type === "treat" ? "treat" : "tape";
+    const sp = sprites.get(key, time, 6.2);
+    drawList.push({
+      y: ROOM_OY + p.y + 6,
+      fn: () => {
+        const px = ROOM_OX + p.x;
+        const py = ROOM_OY + p.y;
+        const bob = Math.sin(time * 4.2 + p.x) * 2.5;
+        const glowCol =
+          p.type === "almond" ? "rgba(66, 232, 255, 0.48)" :
+          p.type === "battery" ? "rgba(255, 224, 68, 0.50)" :
+          p.type === "treat" ? "rgba(255, 198, 120, 0.52)" :
+          "rgba(255, 198, 72, 0.56)";
+        const glow = ctx.createRadialGradient(px, py - 4, 2, px, py - 4, 22);
+        glow.addColorStop(0, glowCol);
+        glow.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(px - 22, py - 26, 44, 44);
+        ctx.drawImage(sp, Math.round(px - sp.width / 2), Math.round(py - sp.height / 2 - 2 + bob));
+
+        // Crisp mini tag so every pickup is instantly recognizable (spoiler-free before Level 03!)
+        ctx.font = "bold 6px monospace";
+        ctx.textAlign = "center";
+        const rescuedPup = !!(state && state.dog && state.dog.rescued);
+        const tag =
+          p.type === "almond" ? "WATER" :
+          p.type === "battery" ? "BATT" :
+          p.type === "treat" ? (rescuedPup ? "TREAT" : "TREAT?") : "VHS";
+        ctx.fillStyle = "rgba(8, 6, 16, 0.65)";
+        ctx.fillRect(Math.round(px - 15), Math.round(py + 7), 30, 7);
+        ctx.fillStyle =
+          p.type === "almond" ? "#8cf6ff" :
+          p.type === "battery" ? "#ffe866" :
+          p.type === "treat" ? "#ffd998" : "#ffcf66";
+        ctx.fillText(tag, Math.round(px), Math.round(py + 12.5));
+      },
+    });
+  }
+
+  // Small Fightable Monsters — pulsing crimson CHASE ring + "!" alert + HP pips!
+  for (const e of room.enemies) {
+    if (e.hp <= 0) continue;
+    drawList.push({
+      y: ROOM_OY + e.y + 8,
+      fn: () => {
+        const ex = ROOM_OX + e.x;
+        const ey = ROOM_OY + e.y;
+        const bob =
+          e.type === "phantom" || e.type === "watcher"
+            ? Math.sin(time * 4.5 + e.phase) * 3
+            : e.type === "skitter"
+            ? Math.sin(time * 16 + e.phase) * 1.5
+            : Math.abs(Math.sin(time * 5 + e.phase)) * (e.awake ? -3 : 0);
+        const key =
+          e.type === "smudge" ? (e.awake ? "smudgeAwake" : "smudgeSleep") : e.type;
+        const sp = sprites.get(key, time + e.phase, e.awake ? 7.5 : 4.5);
+
+        // Unmistakable red danger ring beneath chasing enemies (or pale dazzle ring when blinded by flashlight!)
+        if (e.blindTimer > 0) {
+          const bPulse = 12 + Math.sin(time * 22 + e.phase) * 2.5;
+          ctx.save();
+          ctx.strokeStyle = "rgba(255, 250, 180, 0.92)";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.ellipse(ex, ey + 5, bPulse, bPulse * 0.56, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        } else if (e.awake) {
+          const rPulse = 10 + Math.sin(time * 10 + e.phase) * 2;
+          ctx.save();
+          ctx.strokeStyle = "rgba(255, 42, 64, 0.85)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(ex, ey + 5, rPulse, rPulse * 0.52, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.save();
+        if (e.hitFlash > 0) ctx.filter = "brightness(2.4) saturate(1.8)";
+        else if (e.blindTimer > 0) ctx.filter = "brightness(1.8) contrast(0.9)";
+        ctx.drawImage(sp, Math.round(ex - sp.width / 2), Math.round(ey - sp.height + 10 + bob));
+        ctx.restore();
+
+        // Comic flashlight blind recoil bubble or "!" alert + tiny HP bar when damaged!
+        if (e.blindTimer > 0) {
+          const shout = (Math.floor(e.phase * 10) % 2 === 0) ? "TOO BRIGHT!" : "HISSS!";
+          ctx.font = "bold 6.5px monospace";
+          ctx.textAlign = "center";
+          const sw = ctx.measureText(shout).width + 6;
+          ctx.fillStyle = "rgba(10, 8, 22, 0.82)";
+          ctx.fillRect(Math.round(ex - sw / 2), Math.round(ey - sp.height + bob - 1), Math.round(sw), 8.5);
+          ctx.fillStyle = "#fff69a";
+          ctx.fillText(shout, Math.round(ex), Math.round(ey - sp.height + 5.5 + bob));
+        } else if (e.awake) {
+          ctx.font = "bold 8px monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#ff3b48";
+          ctx.fillText("!", Math.round(ex), Math.round(ey - sp.height + 8 + bob));
+        } else {
+          ctx.font = "bold 6px monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#9ad4ff";
+          ctx.fillText("zzz", Math.round(ex), Math.round(ey - sp.height + 8));
+        }
+        if (e.hp < e.maxHp) {
+          const bw = e.maxHp * 5;
+          for (let i = 0; i < e.maxHp; i++) {
+            ctx.fillStyle = i < e.hp ? "#ff3b48" : "rgba(40, 20, 30, 0.7)";
+            ctx.fillRect(Math.round(ex - bw / 2 + i * 5), Math.round(ey + 8), 4, 2);
+          }
+        }
+      },
+    });
+  }
+
+  // KANE PARSONS BACTERIA (Huge unkillable Backrooms entity if in this room!)
+  const roomKey = `${room.gx},${room.gy}`;
+  if (state && state.dungeon && state.dungeon.apex && state.dungeon.apex.roomKey === roomKey) {
+    const ax = state.dungeon.apex;
+    drawList.push({
+      y: ROOM_OY + ax.y + 16,
+      fn: () => {
+        const sx = ROOM_OX + ax.x;
+        const sy = ROOM_OY + ax.y;
+        const loom = Math.sin(time * 5.2) * 2.5;
+        const sp = sprites.get("apex", time, 10.5);
+        // Subtle dark static halo around the wire-frame Bacteria
+        const g = ctx.createRadialGradient(sx, sy - 22, 4, sx, sy - 22, 46);
+        g.addColorStop(0, "rgba(18, 6, 22, 0.36)");
+        g.addColorStop(0.6, "rgba(255, 34, 24, 0.16)");
+        g.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(sx - 46, sy - 68, 92, 92);
+
+        // Pixelated roar shockwave rings when Bacteria spots you!
+        if (ax.roarVisual > 0) {
+          const rt = 1 - ax.roarVisual / 0.7;
+          const rr = 12 + rt * 52;
+          ctx.save();
+          ctx.globalAlpha = (1 - rt) * 0.9;
+          ctx.strokeStyle = "#ff2b1c";
+          ctx.lineWidth = 2;
+          drawJaggedRing(ctx, sx, sy - 42, rr, time * 14);
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.2;
+          drawJaggedRing(ctx, sx, sy - 42, rr * 0.72, time * 19 + 2);
+          ctx.restore();
+        }
+
+        ctx.save();
+        if (ax.hitFlash > 0) ctx.filter = "brightness(2.2) contrast(1.4)";
+        ctx.drawImage(sp, Math.round(sx - sp.width / 2), Math.round(sy - sp.height + 14 + loom));
+        ctx.restore();
+      },
+    });
+  }
+
+  // Rescued Black-and-White Miniature Poodle Companion!
+  if (state && state.drawPlayerInThisRoom && state.dog && state.dog.rescued) {
+    const dog = state.dog;
+    drawList.push({
+      y: ROOM_OY + dog.y + 7,
+      fn: () => drawPoodleCompanion(ctx, ROOM_OX + dog.x, ROOM_OY + dog.y, dog, sprites, time),
+    });
+  }
+
+  // Player
+  if (state && state.drawPlayerInThisRoom) {
+    const pl = state.player;
+    for (const tr of state.trails) {
+      ctx.save();
+      ctx.globalAlpha = tr.alpha * 0.52;
+      const sp = sprites.get(tr.spriteKey, time, 6);
+      ctx.drawImage(sp, Math.round(ROOM_OX + tr.x - sp.width / 2 - 2), Math.round(ROOM_OY + tr.y - sp.height + 10));
+      ctx.restore();
+    }
+
+    drawList.push({
+      y: ROOM_OY + pl.y + 8,
+      fn: () => {
+        const px = ROOM_OX + pl.x;
+        const py = ROOM_OY + pl.y;
+        const walkBob = pl.moving ? Math.abs(Math.sin(time * 13)) * -2.8 : Math.sin(time * 3.5) * 0.8;
+        const spriteKey =
+          pl.dir === "up" ? "playerUp" :
+          pl.dir === "left" ? "playerLeft" :
+          pl.dir === "right" ? "playerRight" : "playerDown";
+        const sp = sprites.get(spriteKey, time, pl.moving ? 8.5 : 5.5);
+
+        // Subtle personal lantern aura
+        const aura = ctx.createRadialGradient(px, py - 6, 3, px, py - 6, 36);
+        aura.addColorStop(0, "rgba(255, 224, 150, 0.24)");
+        aura.addColorStop(1, "rgba(255, 224, 150, 0)");
+        ctx.fillStyle = aura;
+        ctx.fillRect(px - 36, py - 42, 72, 72);
+
+        // Visual water splash ring & wading indicator when standing in water!
+        if (state.player.inWater) {
+          ctx.strokeStyle = "rgba(130, 248, 255, 0.85)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(px, py + 5, 11 + Math.sin(time * 9) * 2, 5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.font = "bold 6.5px monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#8cf8ff";
+          ctx.fillText("SLOW: WATER", Math.round(px), Math.round(py - 30));
+        }
+
+        ctx.save();
+        if (pl.invuln > 0 && Math.floor(time * 18) % 2 === 0) ctx.globalAlpha = 0.45;
+        const pScale = (state.perspective && state.perspective.playerScale) || 1.0;
+        if (Math.abs(pScale - 1.0) > 0.02) {
+          ctx.translate(Math.round(px), Math.round(py + 10));
+          ctx.scale(pScale, pScale);
+          ctx.drawImage(sp, Math.round(-sp.width / 2), Math.round(-sp.height + walkBob));
+        } else {
+          ctx.drawImage(sp, Math.round(px - sp.width / 2), Math.round(py - sp.height + 10 + walkBob));
+        }
+        ctx.restore();
+
+        // Exit CRT TV glowing phosphor cast directly onto the player character!
+        if (room.exitPortal && room.exitPortal.insertedTapes > 0) {
+          const ep = room.exitPortal;
+          const distToTv = Math.hypot(pl.x - ep.x, pl.y - ep.y);
+          if (distToTv < 92) {
+            const pwr = Math.min(1.4, (ep.insertedTapes / 3) * (1 - distToTv / 96) + (ep.ritualActive ? 0.55 : 0));
+            const tvGlow = ctx.createRadialGradient(px, py - 8, 2, px, py - 8, 22 + pwr * 12);
+            tvGlow.addColorStop(0, `rgba(128, 248, 255, ${0.46 * pwr})`);
+            tvGlow.addColorStop(0.55, `rgba(255, 232, 130, ${0.22 * pwr})`);
+            tvGlow.addColorStop(1, "rgba(80, 230, 255, 0)");
+            ctx.fillStyle = tvGlow;
+            ctx.fillRect(px - 36, py - 42, 72, 72);
+          }
+        }
+      },
+    });
+  }
+
+  drawList.sort((a, b) => a.y - b.y);
+  for (const item of drawList) item.fn();
+
+  // 6. Watcher Static Orbs, Chromatic Pulse Rings & Crayon Spark Particles
+  for (const orb of room.projectiles) {
+    const ox = ROOM_OX + orb.x;
+    const oy = ROOM_OY + orb.y;
+    ctx.fillStyle = "#ff2a88";
+    ctx.beginPath();
+    ctx.arc(ox - 1, oy, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#3cf4ff";
+    ctx.beginPath();
+    ctx.arc(ox + 1, oy, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff8dc";
+    ctx.beginPath();
+    ctx.arc(ox, oy, 2.0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (state && state.drawPlayerInThisRoom) {
+    for (const pw of state.pulses) {
+      const t = pw.age / pw.life;
+      const r = 10 + t * pw.maxR;
+      const px = ROOM_OX + pw.x;
+      const py = ROOM_OY + pw.y - 4;
+      ctx.save();
+      ctx.globalAlpha = (1 - t) * 0.92;
+      ctx.lineWidth = 2.4 * (1 - t * 0.5);
+      ctx.strokeStyle = "#ff3b14";
+      drawJaggedRing(ctx, px - 2, py, r, time + 1);
+      ctx.strokeStyle = "#18b4ff";
+      drawJaggedRing(ctx, px + 2, py, r * 0.96, time + 2);
+      ctx.strokeStyle = "#ffe842";
+      ctx.lineWidth = 1.4;
+      drawJaggedRing(ctx, px, py - 1, r * 0.9, time + 3);
+      ctx.restore();
+    }
+
+    for (const pt of state.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - pt.age / pt.life);
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(Math.round(ROOM_OX + pt.x), Math.round(ROOM_OY + pt.y), pt.size, pt.size);
+      ctx.restore();
+    }
+  }
+
+  // 7. Theme-Specific Whimsy Atmosphere (sunbeams, petals, steam jets, sparks, lighthouse beam, motion day/night!)
+  drawWhimsyAtmosphere(ctx, room, pal, theme, state, time);
+
+  // 8. Ambient Lighting + Dynamic Darkness & Crank Flashlight Cone!
+  drawLightingAndFlashlight(ctx, room, pal, theme, state, time);
+
+  ctx.restore();
+}
+
+
+function drawLightingAndFlashlight(ctx, room, pal, theme, state, time) {
+  // Subtle fluorescent flicker bar in bright lit rooms
+  if (!room.isDark && (theme === THEME_FAMILIES.LOBBY || theme === THEME_FAMILIES.OFFICE || theme === THEME_FAMILIES.POOLROOMS)) {
+    const flick = Math.sin(time * 31) > 0.95 ? 0.02 : 0.11;
+    ctx.fillStyle = `rgba(255, 250, 214, ${flick})`;
+    ctx.fillRect(ROOM_OX + 76, ROOM_OY + 58, 160, 100);
+  }
+  ctx.fillStyle = pal.ambient;
+  ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+
+  if (!state || !state.drawPlayerInThisRoom) return;
+  const pl = state.player;
+  const px = ROOM_OX + pl.x;
+  const py = ROOM_OY + pl.y - 6;
+
+  // Determine how dark this room is (dark rooms / Lights Out require Crank Flashlight!)
+  const baseDark = room.isDark
+    ? (theme === THEME_FAMILIES.LIGHTS_OUT ? 0.93 : 0.84)
+    : (pal.darkness || 0);
+
+  // Progressive Dynamo Crank Flashlight brightness scales smoothly with charge (0..100%)
+  const charge = Math.max(0, Math.min(1, pl.battery / 100));
+  const intensity = Math.pow(charge, 0.85);
+  const lowFlicker = charge > 0.02 && charge < 0.22 && Math.sin(time * 34) > 0.45 ? 0.55 : 1.0;
+  const beamStrength = intensity * lowFlicker;
+  const beamOn = beamStrength > 0.03;
+  const aimAngle =
+    pl.dir === "up" ? -Math.PI / 2 :
+    pl.dir === "down" ? Math.PI / 2 :
+    pl.dir === "left" ? Math.PI : 0;
+
+  if (baseDark > 0.05) {
+    darkCtx.globalCompositeOperation = "source-over";
+    darkCtx.clearRect(0, 0, BASE_W, BASE_H);
+    darkCtx.fillStyle = `rgba(4, 4, 12, ${baseDark})`;
+    darkCtx.fillRect(0, 0, BASE_W, BASE_H);
+
+    // Cut holes in the darkness using destination-out
+    darkCtx.globalCompositeOperation = "destination-out";
+
+    // Faint personal aura around Wanderer so you always see your own feet
+    const selfR = room.isDark ? 38 + beamStrength * 14 : 68;
+    const selfG = darkCtx.createRadialGradient(px, py, 6, px, py, selfR);
+    selfG.addColorStop(0, "rgba(255,255,255,0.95)");
+    selfG.addColorStop(0.65, "rgba(255,255,255,0.35)");
+    selfG.addColorStop(1, "rgba(255,255,255,0)");
+    darkCtx.fillStyle = selfG;
+    darkCtx.beginPath();
+    darkCtx.arc(px, py, selfR, 0, Math.PI * 2);
+    darkCtx.fill();
+
+    // Progressive Crank Flashlight Directional Cone (grows wider, longer, and brighter; boosted by UV Lens!)
+    if (beamOn) {
+      const hasUV = !!(state.upgrades && state.upgrades.uv_lens);
+      const len = (46 + beamStrength * 138) * (hasUV ? 1.24 : 1.0);
+      const spread = (0.26 + beamStrength * 0.22) * (hasUV ? 1.15 : 1.0);
+      const beamG = darkCtx.createRadialGradient(px, py, 6, px, py, len);
+      beamG.addColorStop(0, `rgba(255,255,255,${Math.min(1, 0.35 + beamStrength * 0.72)})`);
+      beamG.addColorStop(0.68, `rgba(255,255,255,${beamStrength * 0.94})`);
+      beamG.addColorStop(1, "rgba(255,255,255,0)");
+      darkCtx.fillStyle = beamG;
+      darkCtx.beginPath();
+      darkCtx.moveTo(px, py);
+      darkCtx.arc(px, py, len, aimAngle - spread, aimAngle + spread);
+      darkCtx.closePath();
+      darkCtx.fill();
+    }
+
+    // Miniature Poodle Companion Flashlight Assist Beam (steady warm light when fed a treat!)
+    if (state.dog && state.dog.rescued && state.dog.assistTimer > 0) {
+      const dx = ROOM_OX + state.dog.x;
+      const dy = ROOM_OY + state.dog.y - 4;
+      const dLen = 152;
+      const dSpread = 0.44;
+      const dg = darkCtx.createRadialGradient(dx, dy, 6, dx, dy, dLen);
+      dg.addColorStop(0, "rgba(255,255,255,0.98)");
+      dg.addColorStop(0.7, "rgba(255,255,255,0.90)");
+      dg.addColorStop(1, "rgba(255,255,255,0)");
+      darkCtx.fillStyle = dg;
+      darkCtx.beginPath();
+      darkCtx.moveTo(dx, dy);
+      darkCtx.arc(dx, dy, dLen, aimAngle - dSpread, aimAngle + dSpread);
+      darkCtx.closePath();
+      darkCtx.fill();
+
+      // Also light a cozy circle right around the poodle & player!
+      const auraG = darkCtx.createRadialGradient(dx, dy, 4, dx, dy, 54);
+      auraG.addColorStop(0, "rgba(255,255,255,0.95)");
+      auraG.addColorStop(1, "rgba(255,255,255,0)");
+      darkCtx.fillStyle = auraG;
+      darkCtx.beginPath();
+      darkCtx.arc(dx, dy, 54, 0, Math.PI * 2);
+      darkCtx.fill();
+    }
+
+    // Exit CRT TV punches a glowing phosphor window through dark rooms!
+    if (room.exitPortal) {
+      const ex = ROOM_OX + room.exitPortal.x;
+      const ey = ROOM_OY + room.exitPortal.y;
+      const er = 48 + (room.exitPortal.insertedTapes || 0) * 30;
+      const eg = darkCtx.createRadialGradient(ex, ey, 6, ex, ey, er);
+      eg.addColorStop(0, "rgba(255,255,255,0.96)");
+      eg.addColorStop(1, "rgba(255,255,255,0)");
+      darkCtx.fillStyle = eg;
+      darkCtx.beginPath();
+      darkCtx.arc(ex, ey, er, 0, Math.PI * 2);
+      darkCtx.fill();
+    }
+
+    // Active Chromatic Pulses flash the dark room open briefly!
+    for (const pw of state.pulses) {
+      const r = 34 + (pw.age / pw.life) * 85;
+      const pg = darkCtx.createRadialGradient(ROOM_OX + pw.x, ROOM_OY + pw.y, 4, ROOM_OX + pw.x, ROOM_OY + pw.y, r);
+      pg.addColorStop(0, "rgba(255,255,255,0.9)");
+      pg.addColorStop(1, "rgba(255,255,255,0)");
+      darkCtx.fillStyle = pg;
+      darkCtx.beginPath();
+      darkCtx.arc(ROOM_OX + pw.x, ROOM_OY + pw.y, r, 0, Math.PI * 2);
+      darkCtx.fill();
+    }
+
+    // Subtle doorway beacons so exits remain faintly findable
+    const midX = ROOM_OX + ROOM_W / 2;
+    const midY = ROOM_OY + ROOM_H / 2;
+    const punchDoor = (dx, dy) => {
+      const dg = darkCtx.createRadialGradient(dx, dy, 2, dx, dy, 34);
+      dg.addColorStop(0, "rgba(255,255,255,0.68)");
+      dg.addColorStop(1, "rgba(255,255,255,0)");
+      darkCtx.fillStyle = dg;
+      darkCtx.beginPath();
+      darkCtx.arc(dx, dy, 34, 0, Math.PI * 2);
+      darkCtx.fill();
+    };
+    if (room.doors.N) punchDoor(midX, ROOM_OY);
+    if (room.doors.S) punchDoor(midX, ROOM_OY + ROOM_H);
+    if (room.doors.W) punchDoor(ROOM_OX, midY);
+    if (room.doors.E) punchDoor(ROOM_OX + ROOM_W, midY);
+
+    ctx.drawImage(darkCanvas, 0, 0);
+  }
+
+  // Visible warm flashlight cone haze scaling smoothly with crank brightness (violet-cyan tint with UV Lens!)
+  if (beamOn) {
+    const hasUV = !!(state.upgrades && state.upgrades.uv_lens);
+    const len = (42 + beamStrength * 116) * (hasUV ? 1.24 : 1.0);
+    const spread = (0.25 + beamStrength * 0.2) * (hasUV ? 1.15 : 1.0);
+    const cone = ctx.createRadialGradient(px, py, 4, px, py, len);
+    if (hasUV) {
+      cone.addColorStop(0, `rgba(198, 246, 255, ${0.34 * beamStrength})`);
+      cone.addColorStop(0.55, `rgba(176, 128, 255, ${0.18 * beamStrength})`);
+      cone.addColorStop(1, "rgba(150, 110, 255, 0)");
+    } else {
+      cone.addColorStop(0, `rgba(255, 248, 198, ${0.28 * beamStrength})`);
+      cone.addColorStop(0.65, `rgba(255, 236, 160, ${0.13 * beamStrength})`);
+      cone.addColorStop(1, "rgba(255, 236, 160, 0)");
+    }
+    ctx.save();
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.arc(px, py, len, aimAngle - spread, aimAngle + spread);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Visible warm golden-cyan flashlight cone carried by the miniature poodle!
+  if (state.dog && state.dog.rescued && state.dog.assistTimer > 0) {
+    const dx = ROOM_OX + state.dog.x;
+    const dy = ROOM_OY + state.dog.y - 4;
+    const dLen = 136;
+    const dSpread = 0.42;
+    const dCone = ctx.createRadialGradient(dx, dy, 4, dx, dy, dLen);
+    dCone.addColorStop(0, "rgba(255, 248, 190, 0.36)");
+    dCone.addColorStop(0.6, "rgba(140, 244, 255, 0.14)");
+    dCone.addColorStop(1, "rgba(255, 236, 160, 0)");
+    ctx.save();
+    ctx.fillStyle = dCone;
+    ctx.beginPath();
+    ctx.moveTo(dx, dy);
+    ctx.arc(dx, dy, dLen, aimAngle - dSpread, aimAngle + dSpread);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawPoodleCompanion(ctx, dx, dy, dog, sprites, time) {
+  const holding = dog.assistTimer > 0;
+  const key = holding
+    ? (dog.dir === "left" ? "poodleLightLeft" : "poodleLightRight")
+    : (dog.dir === "left" ? "poodleLeft" : "poodleRight");
+  const sp = sprites.get(key, time, dog.moving ? 9.5 : 5.5);
+  const hop = dog.moving ? Math.abs(Math.sin(time * 15)) * -2.6 : Math.sin(time * 4) * 0.5;
+
+  if (holding) {
+    const g = ctx.createRadialGradient(dx, dy - 6, 2, dx, dy - 6, 28);
+    g.addColorStop(0, "rgba(255, 244, 170, 0.38)");
+    g.addColorStop(1, "rgba(255, 244, 170, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(dx - 28, dy - 34, 56, 56);
+  }
+  ctx.drawImage(sp, Math.round(dx - sp.width / 2), Math.round(dy - sp.height + 9 + hop));
+
+  if (dog.bubbleTimer > 0 && dog.bubbleText) {
+    ctx.save();
+    ctx.font = "bold 6.5px monospace";
+    ctx.textAlign = "center";
+    const w = ctx.measureText(dog.bubbleText).width + 8;
+    const bx = Math.round(dx - w / 2 + (dog.dir === "right" ? 6 : -6));
+    const by = Math.round(dy - 29);
+    ctx.fillStyle = "rgba(8, 6, 18, 0.86)";
+    ctx.fillRect(bx, by, Math.round(w), 9);
+    ctx.strokeStyle = holding ? "#ffe866" : "#8cf6ff";
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(bx + 0.5, by + 0.5, Math.round(w) - 1, 8);
+    ctx.fillStyle = holding ? "#fff4a8" : "#c8f8ff";
+    ctx.fillText(dog.bubbleText, Math.round(bx + w / 2), by + 6.5);
+    ctx.restore();
+  }
+}
+
+// 50x High-Fidelity 2D Side-Scroller Cylindrical Silo Shaft Renderer!
+// Features curved concrete cylinder depth, riveted ring girders, recessed barred
+// maintenance alcoves, 3D-shaded industrial pipes with gauges & valve wheels,
+// sagging catenary cables, volumetric skylight rays, caged bulkhead lamps,
+// truss-braced catwalks with guardrails, shadowed 3D ladders, dripping water
+// droplets, and live lamp reflections across the flooded lower basin!
+function renderSideScrollSiloLayer(ctx, room, time, sprites, state, offsetX = 0, offsetY = 0) {
+  const pal = room.palette;
+  const lvlCode = (state && state.dungeon && state.dungeon.levelConfig && state.dungeon.levelConfig.code) || "LV02";
+  ctx.save();
+  ctx.translate(Math.round(offsetX), Math.round(offsetY));
+
+  // Outer heavy steel bunker bulkhead framing the shaft
+  ctx.fillStyle = "#080a10";
+  ctx.fillRect(0, 0, BASE_W, BASE_H);
+
+  const frameGrad = ctx.createLinearGradient(0, 8, 0, BASE_H - 8);
+  frameGrad.addColorStop(0, "#242b38");
+  frameGrad.addColorStop(0.5, "#151922");
+  frameGrad.addColorStop(1, "#0d1018");
+  ctx.fillStyle = frameGrad;
+  ctx.fillRect(10, 8, BASE_W - 20, BASE_H - 16);
+
+  // Riveted industrial steel border bolts around viewport rim
+  ctx.fillStyle = "#3c4658";
+  for (let rx = 18; rx < BASE_W - 14; rx += 18) {
+    ctx.fillRect(rx, 12, 2, 2);
+    ctx.fillRect(rx, BASE_H - 14, 2, 2);
+  }
+  for (let ry = 22; ry < BASE_H - 18; ry += 18) {
+    ctx.fillRect(14, ry, 2, 2);
+    ctx.fillRect(BASE_W - 16, ry, 2, 2);
+  }
+
+  // Clip all interior shaft art cleanly inside ROOM_OX..ROOM_W × ROOM_OY..ROOM_H
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+  ctx.clip();
+
+  // 1. CURVED 3D CYLINDRICAL CONCRETE SHAFT SHADING
+  const cylGrad = ctx.createLinearGradient(ROOM_OX, 0, ROOM_OX + ROOM_W, 0);
+  cylGrad.addColorStop(0.00, "#0b0f17");
+  cylGrad.addColorStop(0.14, "#1d2432");
+  cylGrad.addColorStop(0.36, "#2e3748");
+  cylGrad.addColorStop(0.50, "#384356");
+  cylGrad.addColorStop(0.64, "#2d3646");
+  cylGrad.addColorStop(0.86, "#1b212e");
+  cylGrad.addColorStop(1.00, "#0a0d15");
+  ctx.fillStyle = cylGrad;
+  ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+
+  // Subtle depth vertical vignette (brighter skylight top, moody damp bottom)
+  const vShade = ctx.createLinearGradient(0, ROOM_OY, 0, ROOM_OY + ROOM_H);
+  vShade.addColorStop(0, "rgba(255, 232, 178, 0.08)");
+  vShade.addColorStop(0.45, "rgba(0, 0, 0, 0)");
+  vShade.addColorStop(1, "rgba(4, 10, 18, 0.48)");
+  ctx.fillStyle = vShade;
+  ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+
+  // 2. CONCRETE FORMWORK SEAMS, TIE-BOLTS & WEATHERED WATER/RUST STREAKS
+  for (let y = ROOM_OY + 24; y < ROOM_OY + ROOM_H; y += 26) {
+    ctx.fillStyle = "rgba(8, 10, 16, 0.45)";
+    ctx.fillRect(ROOM_OX, y, ROOM_W, 1.5);
+    ctx.fillStyle = "rgba(160, 182, 212, 0.10)";
+    ctx.fillRect(ROOM_OX, y + 1.5, ROOM_W, 1);
+    // Concrete tie-rod bolt dimples along each pour seam
+    ctx.fillStyle = "rgba(10, 13, 20, 0.55)";
+    for (let bx = ROOM_OX + 16; bx < ROOM_OX + ROOM_W; bx += 32) {
+      ctx.fillRect(bx, y + 6, 2, 2);
+    }
+  }
+  // Vertical cylindrical concrete segment joints + rust/moisture drip streaks
+  const ribXs = [36, 84, 132, 180, 228, 276];
+  for (let i = 0; i < ribXs.length; i++) {
+    const rx = ROOM_OX + ribXs[i];
+    ctx.fillStyle = "rgba(8, 11, 18, 0.38)";
+    ctx.fillRect(rx, ROOM_OY, 3, ROOM_H);
+    ctx.fillStyle = "rgba(155, 178, 210, 0.11)";
+    ctx.fillRect(rx + 3, ROOM_OY, 1.5, ROOM_H);
+    // Subtle vertical rust/damp stain weeping down from upper seams
+    const stainGrad = ctx.createLinearGradient(0, ROOM_OY + 20, 0, ROOM_OY + 110 + (i % 3) * 28);
+    stainGrad.addColorStop(0, i % 2 === 0 ? "rgba(138, 72, 36, 0.24)" : "rgba(18, 34, 42, 0.28)");
+    stainGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = stainGrad;
+    ctx.fillRect(rx - 3, ROOM_OY + 20, 8, 95 + (i % 3) * 28);
+  }
+
+  // 3. WEAKENED STENCILED INDUSTRIAL SILO SECTOR MARKINGS ON CONCRETE WALL!
+  ctx.save();
+  ctx.fillStyle = "rgba(232, 184, 72, 0.16)";
+  ctx.fillRect(ROOM_OX + 124, ROOM_OY + 54, 64, 3);
+  ctx.fillRect(ROOM_OX + 124, ROOM_OY + 88, 64, 2);
+  ctx.font = "bold 20px monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(242, 206, 114, 0.16)";
+  ctx.fillText(lvlCode, ROOM_OX + ROOM_W / 2, ROOM_OY + 77);
+  ctx.font = "bold 6px monospace";
+  ctx.fillStyle = "rgba(220, 232, 250, 0.22)";
+  ctx.fillText("SILO SHAFT // SECTOR-09", ROOM_OX + ROOM_W / 2, ROOM_OY + 85);
+  ctx.restore();
+
+  // 4. DEEP RECESSED ARCHED VENTILATION & MAINTENANCE ALCOVES (PARALLAX DEPTH!)
+  const drawRecessedBay = (bx, by, bw, bh, glowColor) => {
+    ctx.fillStyle = "#080b12";
+    ctx.fillRect(bx, by, bw, bh);
+    // Distant deep glow behind vent bars
+    const bg = ctx.createRadialGradient(bx + bw / 2, by + bh * 0.45, 2, bx + bw / 2, by + bh * 0.45, bw * 0.75);
+    bg.addColorStop(0, glowColor);
+    bg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = bg;
+    ctx.fillRect(bx, by, bw, bh);
+    // Slowly spinning exhaust fan blades inside dark alcove!
+    ctx.save();
+    ctx.translate(bx + bw / 2, by + bh / 2);
+    ctx.rotate(time * 0.9 + bx * 0.05);
+    ctx.fillStyle = "rgba(24, 32, 46, 0.78)";
+    for (let b = 0; b < 4; b++) {
+      ctx.rotate(Math.PI / 2);
+      ctx.fillRect(-2, -bh * 0.42, 4, bh * 0.42);
+    }
+    ctx.restore();
+    // Heavy steel security grate bars
+    ctx.fillStyle = "#1b2230";
+    for (let gx = bx + 4; gx < bx + bw; gx += 5) ctx.fillRect(gx, by, 1.5, bh);
+    ctx.fillRect(bx, by + bh / 2, bw, 1.5);
+    // Beveled concrete frame around alcove
+    ctx.strokeStyle = "#48566e";
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+  };
+  drawRecessedBay(ROOM_OX + 44, ROOM_OY + 58, 34, 28, "rgba(48, 178, 210, 0.22)");
+  drawRecessedBay(ROOM_OX + ROOM_W - 78, ROOM_OY + 58, 34, 28, "rgba(255, 168, 72, 0.20)");
+  drawRecessedBay(ROOM_OX + 138, ROOM_OY + 112, 36, 26, "rgba(56, 198, 220, 0.18)");
+
+  // 5. 3D-SHADED HEAVY INDUSTRIAL PIPES, FLANGES, RED VALVES & PRESSURE GAUGES!
+  const drawVertPipe = (px, py0, py1, pw, baseCol, hiCol, shCol) => {
+    ctx.fillStyle = "rgba(5, 7, 12, 0.46)";
+    ctx.fillRect(px + 3, py0, pw, py1 - py0); // cast shadow
+    ctx.fillStyle = baseCol;
+    ctx.fillRect(px, py0, pw, py1 - py0);
+    ctx.fillStyle = hiCol;
+    ctx.fillRect(px + 1.5, py0, Math.max(1.5, pw * 0.26), py1 - py0);
+    ctx.fillStyle = shCol;
+    ctx.fillRect(px + pw - Math.max(2, pw * 0.3), py0, Math.max(2, pw * 0.3), py1 - py0);
+    // Bolted flange joints every 34px
+    for (let fy = py0 + 18; fy < py1 - 12; fy += 34) {
+      ctx.fillStyle = shCol;
+      ctx.fillRect(px - 2, fy, pw + 4, 4);
+      ctx.fillStyle = hiCol;
+      ctx.fillRect(px - 2, fy, pw + 4, 1.2);
+    }
+  };
+  const drawHorizPipe = (px0, px1, py, ph, baseCol, hiCol, shCol) => {
+    ctx.fillStyle = "rgba(5, 7, 12, 0.42)";
+    ctx.fillRect(px0, py + 3, px1 - px0, ph);
+    ctx.fillStyle = baseCol;
+    ctx.fillRect(px0, py, px1 - px0, ph);
+    ctx.fillStyle = hiCol;
+    ctx.fillRect(px0, py + 1, px1 - px0, Math.max(1.5, ph * 0.28));
+    ctx.fillStyle = shCol;
+    ctx.fillRect(px0, py + ph - 2, px1 - px0, 2);
+  };
+  drawVertPipe(ROOM_OX + 14, ROOM_OY, ROOM_OY + ROOM_H - 18, 9, "#7d4a30", "#c27a52", "#3b1f12");
+  drawVertPipe(ROOM_OX + 26, ROOM_OY, ROOM_OY + ROOM_H - 18, 5, "#3b6e68", "#6fb8ae", "#193632");
+  drawVertPipe(ROOM_OX + ROOM_W - 24, ROOM_OY, ROOM_OY + ROOM_H - 18, 9, "#7d4a30", "#c27a52", "#3b1f12");
+  drawVertPipe(ROOM_OX + ROOM_W - 33, ROOM_OY, ROOM_OY + ROOM_H - 18, 5, "#4c5b70", "#8da2bd", "#222936");
+  drawHorizPipe(ROOM_OX, ROOM_OX + ROOM_W, ROOM_OY + 16, 6, "#455366", "#8399b5", "#1c222e");
+  drawHorizPipe(ROOM_OX, ROOM_OX + ROOM_W, ROOM_OY + 164, 7, "#6b4330", "#b07454", "#2e1a10");
+
+  // Red industrial valve wheels & ticking pressure gauges!
+  const drawValve = (vx, vy) => {
+    ctx.strokeStyle = "#d93628";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(vx, vy, 5.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "#ff7864";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(vx - 5, vy); ctx.lineTo(vx + 5, vy);
+    ctx.moveTo(vx, vy - 5); ctx.lineTo(vx, vy + 5);
+    ctx.stroke();
+  };
+  drawValve(ROOM_OX + 18.5, ROOM_OY + 118);
+  drawValve(ROOM_OX + ROOM_W - 19.5, ROOM_OY + 118);
+
+  const drawGauge = (gx, gy, speed) => {
+    ctx.fillStyle = "#222834";
+    ctx.beginPath(); ctx.arc(gx, gy, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#f2eedc";
+    ctx.beginPath(); ctx.arc(gx, gy, 4.2, 0, Math.PI * 2); ctx.fill();
+    const ang = -2.2 + (Math.sin(time * speed + gx) * 0.5 + 0.5) * 2.0;
+    ctx.strokeStyle = "#e02b24";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + Math.cos(ang) * 3.4, gy + Math.sin(ang) * 3.4);
+    ctx.stroke();
+  };
+  drawGauge(ROOM_OX + 102, ROOM_OY + 167, 1.8);
+  drawGauge(ROOM_OX + ROOM_W - 102, ROOM_OY + 167, 2.3);
+
+  // Sagging overhead catenary cables across upper shaft
+  ctx.strokeStyle = "rgba(14, 18, 28, 0.72)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(ROOM_OX + 20, ROOM_OY + 22);
+  ctx.quadraticCurveTo(ROOM_OX + 115, ROOM_OY + 46, ROOM_OX + 200, ROOM_OY + 22);
+  ctx.moveTo(ROOM_OX + 120, ROOM_OY + 22);
+  ctx.quadraticCurveTo(ROOM_OX + 220, ROOM_OY + 44, ROOM_OX + ROOM_W - 20, ROOM_OY + 22);
+  ctx.stroke();
+
+  // 6. VOLUMETRIC SKYLIGHT SHAFTS & CAGED INDUSTRIAL BULKHEAD LAMPS!
+  const lampFlick = Math.sin(time * 27) > 0.95 ? 0.42 : 0.92;
+  const shaftBeam = ctx.createLinearGradient(ROOM_OX + 110, ROOM_OY, ROOM_OX + 180, ROOM_OY + ROOM_H);
+  shaftBeam.addColorStop(0, "rgba(255, 238, 178, 0.16)");
+  shaftBeam.addColorStop(0.65, "rgba(182, 232, 255, 0.06)");
+  shaftBeam.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = shaftBeam;
+  ctx.beginPath();
+  ctx.moveTo(ROOM_OX + 120, ROOM_OY);
+  ctx.lineTo(ROOM_OX + 192, ROOM_OY);
+  ctx.lineTo(ROOM_OX + 242, ROOM_OY + ROOM_H);
+  ctx.lineTo(ROOM_OX + 82, ROOM_OY + ROOM_H);
+  ctx.closePath();
+  ctx.fill();
+
+  const drawCagedLamp = (lx, ly, warmth = "amber") => {
+    const rad = warmth === "amber" ? 56 : 44;
+    const lg = ctx.createRadialGradient(lx, ly + 2, 2, lx, ly + 4, rad);
+    if (warmth === "amber") {
+      lg.addColorStop(0, `rgba(255, 236, 152, ${0.46 * lampFlick})`);
+      lg.addColorStop(0.45, `rgba(255, 184, 84, ${0.18 * lampFlick})`);
+      lg.addColorStop(1, "rgba(255, 160, 64, 0)");
+    } else {
+      lg.addColorStop(0, "rgba(128, 248, 255, 0.34)");
+      lg.addColorStop(0.5, "rgba(56, 198, 232, 0.12)");
+      lg.addColorStop(1, "rgba(56, 198, 232, 0)");
+    }
+    ctx.fillStyle = lg;
+    ctx.fillRect(lx - rad, ly - rad, rad * 2, rad * 2);
+    // Steel housing + glowing bulb + wire cage bars
+    ctx.fillStyle = "#2b3444";
+    ctx.fillRect(lx - 6, ly - 3, 12, 7);
+    ctx.fillStyle = warmth === "amber" ? "#fff6c2" : "#b8fcff";
+    ctx.fillRect(lx - 4, ly - 1.5, 8, 4);
+    ctx.fillStyle = "rgba(26, 32, 44, 0.65)";
+    ctx.fillRect(lx - 2, ly - 2, 1, 5);
+    ctx.fillRect(lx + 1.5, ly - 2, 1, 5);
+  };
+  drawCagedLamp(ROOM_OX + 68, ROOM_OY + 32, "amber");
+  drawCagedLamp(ROOM_OX + ROOM_W - 68, ROOM_OY + 32, "amber");
+  drawCagedLamp(ROOM_OX + 72, ROOM_OY + 122, "amber");
+  drawCagedLamp(ROOM_OX + ROOM_W - 72, ROOM_OY + 122, "cyan");
+
+  // 7. ANIMATED PRESSURIZED STEAM JETS & DRIPPING WATER DROPLETS!
+  const steamPulse = Math.max(0, Math.sin(time * 2.1));
+  if (steamPulse > 0.15) {
+    for (let i = 0; i < 6; i++) {
+      const t = ((time * 0.9 + i * 0.18) % 1);
+      const sx = ROOM_OX + 22 + t * 44;
+      const sy = ROOM_OY + 116 - t * 20 + Math.sin(time * 6 + i) * 2.5;
+      ctx.fillStyle = `rgba(224, 242, 255, ${(1 - t) * 0.24 * steamPulse})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 3.5 + t * 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // Dripping droplets falling from upper center bridge into the flooded lower basin!
+  for (let d = 0; d < 2; d++) {
+    const dropPhase = (time * 0.72 + d * 0.5) % 1;
+    const dx = ROOM_OX + 118 + d * 76;
+    const dy = ROOM_OY + 104 + dropPhase * 88;
+    if (dropPhase < 0.92) {
+      ctx.fillStyle = "rgba(164, 248, 255, 0.78)";
+      ctx.fillRect(dx, dy, 1.5, 4);
+    } else {
+      const rr = (dropPhase - 0.92) * 140;
+      ctx.strokeStyle = `rgba(182, 252, 255, ${(1 - dropPhase) * 8})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(dx, ROOM_OY + ROOM_H - 22, rr, rr * 0.35, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  // 8. SUBMARINE-STYLE STEEL BULKHEAD AIRLOCK DOORS & ILLUMINATED HATCHES!
+  const groundY = ROOM_H - 22;
+  const drawBulkheadDoor = (x, y, w, h, label, orient = "side") => {
+    const p = 0.78 + 0.22 * Math.sin(time * 3.6);
+    // Warm portal spill light into the silo
+    const gx = x + w / 2;
+    const gy = y + h / 2;
+    const g = ctx.createRadialGradient(gx, gy, 3, gx, gy, 36);
+    g.addColorStop(0, `rgba(255, 224, 128, ${0.42 * p})`);
+    g.addColorStop(1, "rgba(255, 190, 84, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(gx - 36, gy - 36, 72, 72);
+
+    // Heavy riveted bulkhead door casing
+    ctx.fillStyle = "#2b3444";
+    ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+    ctx.strokeStyle = "#7a8ea8";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - 2.5, y - 2.5, w + 5, h + 5);
+
+    // Luminous amber doorway interior
+    const dGrad = ctx.createLinearGradient(x, y, x, y + h);
+    dGrad.addColorStop(0, "#fff2b2");
+    dGrad.addColorStop(0.55, "#ffb848");
+    dGrad.addColorStop(1, "#3b2310");
+    ctx.fillStyle = dGrad;
+    ctx.fillRect(x, y, w, h);
+
+    // Glowing green status LED above bulkhead!
+    ctx.fillStyle = "#4cff8e";
+    ctx.fillRect(Math.round(gx - 2), Math.round(y - 6), 4, 2.5);
+
+    if (label) {
+      ctx.font = "bold 5.8px monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(8, 10, 18, 0.78)";
+      ctx.fillRect(Math.round(gx - 15), Math.round(orient === "top" ? y + h + 2 : y - 14), 30, 7.5);
+      ctx.fillStyle = "#ffe894";
+      ctx.fillText(label, Math.round(gx), Math.round(orient === "top" ? y + h + 8 : y - 8));
+    }
+  };
+  if (room.doors.W) drawBulkheadDoor(ROOM_OX - 2, ROOM_OY + groundY - 32, 10, 32, "EXIT");
+  if (room.doors.E) drawBulkheadDoor(ROOM_OX + ROOM_W - 8, ROOM_OY + groundY - 32, 10, 32, "EXIT");
+  if (room.doors.N) drawBulkheadDoor(ROOM_OX + 140, ROOM_OY, 32, 9, "HATCH", "top");
+  if (room.doors.S) drawBulkheadDoor(ROOM_OX + ROOM_W / 2 - 16, ROOM_OY + groundY - 1, 32, 9, "[S] OUT");
+
+  // 9. 50x DETAILED 3D STEEL TRUSS CATWALKS WITH SAFETY GUARDRAILS!
+  for (const plat of room.platforms || []) {
+    const px = ROOM_OX + plat.x;
+    const py = ROOM_OY + plat.y;
+
+    if (!plat.solidFloor) {
+      // Industrial safety guardrail posts & dual cable rails behind the player!
+      ctx.strokeStyle = "rgba(130, 152, 182, 0.52)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px + 2, py - 10); ctx.lineTo(px + plat.w - 2, py - 10);
+      ctx.moveTo(px + 2, py - 5);  ctx.lineTo(px + plat.w - 2, py - 5);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(110, 130, 158, 0.68)";
+      for (let gx = px + 3; gx <= px + plat.w - 3; gx += 22) {
+        ctx.fillRect(gx, py - 10, 1.5, 10);
+      }
+
+      // Cast drop shadow beneath catwalk truss
+      ctx.fillStyle = "rgba(4, 6, 12, 0.45)";
+      ctx.fillRect(px + 2, py + plat.h, plat.w - 4, 5);
+
+      // Steel truss girder housing + diagonal cross-bracing (/\/\)!
+      ctx.fillStyle = "#263040";
+      ctx.fillRect(px, py, plat.w, plat.h);
+      ctx.strokeStyle = "#536580";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      for (let tx = px + 2; tx < px + plat.w - 6; tx += 10) {
+        ctx.moveTo(tx, py + plat.h - 1);
+        ctx.lineTo(tx + 5, py + 2);
+        ctx.lineTo(tx + 10, py + plat.h - 1);
+      }
+      ctx.stroke();
+
+      // Metallic checkered diamond-plate top deck + crisp bevel highlight
+      ctx.fillStyle = "#a8bedb";
+      ctx.fillRect(px, py, plat.w, 2);
+      ctx.fillStyle = "#3a485e";
+      for (let dx = px + 3; dx < px + plat.w - 3; dx += 6) {
+        ctx.fillRect(dx, py + 0.5, 2, 1);
+      }
+      // Subtle weathered industrial caution stripe trim on outer ends
+      ctx.fillStyle = plat.springVault ? "#68f4ff" : "#e8b43c";
+      ctx.fillRect(px + 1, py + 2, 8, 2);
+      ctx.fillRect(px + plat.w - 9, py + 2, 8, 2);
+      ctx.fillStyle = "#161b24";
+      ctx.fillRect(px, py + plat.h - 1.5, plat.w, 1.5);
+
+      // Animal Well style teaser badge for the Spring Boots Secret Loft!
+      if (plat.springVault) {
+        const hasBoots = !!(state && state.upgrades && state.upgrades.spring_boots);
+        const tag = hasBoots ? "DOUBLE-JUMP VAULT!" : "NEED SPRING BOOTS";
+        ctx.font = "bold 5.6px monospace";
+        ctx.textAlign = "center";
+        const tw = ctx.measureText(tag).width + 8;
+        ctx.fillStyle = "rgba(8, 10, 20, 0.80)";
+        ctx.fillRect(Math.round(px + plat.w / 2 - tw / 2), Math.round(py + plat.h + 2), Math.round(tw), 8);
+        ctx.fillStyle = hasBoots ? "#88ffbe" : "#8ef0ff";
+        ctx.fillText(tag, Math.round(px + plat.w / 2), Math.round(py + plat.h + 8));
+      }
+    } else {
+      // Heavy Reinforced Concrete & Steel Grate Bottom Silo Floor!
+      const flGrad = ctx.createLinearGradient(0, py, 0, py + plat.h);
+      flGrad.addColorStop(0, "#4b596e");
+      flGrad.addColorStop(0.2, "#2c3444");
+      flGrad.addColorStop(1, "#141822");
+      ctx.fillStyle = flGrad;
+      ctx.fillRect(px, py, plat.w, plat.h);
+      ctx.fillStyle = "#9ab2cf";
+      ctx.fillRect(px, py, plat.w, 1.8);
+      // Yellow/black industrial hazard curb flanking the flooded basin
+      for (let hx = px + 4; hx < px + plat.w - 6; hx += 10) {
+        ctx.fillStyle = "#e2ad36";
+        ctx.fillRect(hx, py + 2.5, 5, 2.5);
+      }
+    }
+  }
+
+  // 10. REFLECTIVE FLOODED SILO BASIN (LIVE LAMP & LADDER MIRROR REFLECTIONS!)
+  if (room.waterZone) {
+    const wz = room.waterZone;
+    const wx = ROOM_OX + wz.x;
+    const wy = ROOM_OY + wz.y;
+    const wGrad = ctx.createLinearGradient(0, wy, 0, wy + wz.h);
+    wGrad.addColorStop(0, "rgba(42, 148, 168, 0.90)");
+    wGrad.addColorStop(0.4, "rgba(20, 88, 112, 0.94)");
+    wGrad.addColorStop(1, "rgba(8, 36, 52, 0.98)");
+    ctx.fillStyle = wGrad;
+    ctx.fillRect(wx, wy, wz.w, wz.h);
+
+    // Shimmering vertical reflections of the warm overhead shaft lights & cyan lamps!
+    for (let i = 0; i < 8; i++) {
+      const ry = wy + 3 + i * 2.5;
+      const sway = Math.sin(time * 4.2 + i * 0.9) * 5;
+      ctx.fillStyle = `rgba(255, 224, 138, ${0.28 - i * 0.028})`;
+      ctx.fillRect(wx + wz.w * 0.25 - 12 + sway, ry, 24 - i, 1.4);
+      ctx.fillStyle = `rgba(128, 248, 255, ${0.30 - i * 0.03})`;
+      ctx.fillRect(wx + wz.w * 0.72 - 14 - sway, ry, 26 - i, 1.4);
+    }
+
+    // Bright animated surface meniscus & wave crests
+    ctx.fillStyle = "rgba(216, 255, 255, 0.82)";
+    ctx.fillRect(wx, wy, wz.w, 1.4);
+    ctx.fillStyle = "rgba(180, 252, 255, 0.55)";
+    for (let x = wx + 3; x < wx + wz.w - 6; x += 14) {
+      const wave = Math.sin(time * 4.5 + x * 0.14) * 1.2;
+      ctx.fillRect(x, wy + 2 + wave, 8, 1.2);
+    }
+    ctx.font = "bold 5.8px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(206, 252, 255, 0.85)";
+    ctx.fillText("FLOODED BASIN (SLOW)", Math.round(wx + wz.w / 2), Math.round(wy + 16));
+  }
+
+  // 11. 3D SHADOWED INDUSTRIAL LADDERS WITH WALL BRACKETS & METALLIC RUNGS!
+  for (const lad of room.ladders || []) {
+    const lx = ROOM_OX + lad.x;
+    const yTop = ROOM_OY + lad.yTop;
+    const yBot = ROOM_OY + lad.yBot;
+
+    // Offset wall cast shadow behind ladder!
+    ctx.fillStyle = "rgba(6, 8, 14, 0.48)";
+    ctx.fillRect(lx + 4.5, yTop + 1, 2.5, yBot - yTop);
+    ctx.fillRect(lx + lad.w - 2.5, yTop + 1, 2.5, yBot - yTop);
+
+    // Wall-mounting steel stand-off brackets every 24px
+    ctx.fillStyle = "#48566b";
+    for (let by = yTop + 10; by < yBot - 6; by += 24) {
+      ctx.fillRect(lx, by, lad.w, 2);
+    }
+
+    // Thick rounded golden-steel side rails with highlight & shade!
+    ctx.fillStyle = "#946422";
+    ctx.fillRect(lx + 2, yTop, 3, yBot - yTop);
+    ctx.fillRect(lx + lad.w - 5, yTop, 3, yBot - yTop);
+    ctx.fillStyle = "#ffd66b";
+    ctx.fillRect(lx + 2.5, yTop, 1.3, yBot - yTop);
+    ctx.fillRect(lx + lad.w - 4.5, yTop, 1.3, yBot - yTop);
+
+    // Rounded metallic rungs with crisp specular sheen + underside shadow!
+    for (let ry = yTop + 5; ry < yBot - 2; ry += 8) {
+      ctx.fillStyle = "rgba(8, 10, 16, 0.55)";
+      ctx.fillRect(lx + 4.5, ry + 2, lad.w - 9, 1.4);
+      ctx.fillStyle = "#c98f32";
+      ctx.fillRect(lx + 4.5, ry, lad.w - 9, 2.2);
+      ctx.fillStyle = "#fff5cc";
+      ctx.fillRect(lx + 5, ry, lad.w - 10, 1);
+    }
+  }
+
+  // Water Ripples in Silo trench
+  for (const rp of room.ripples) {
+    const alpha = Math.max(0, 1 - rp.age / rp.life);
+    ctx.save();
+    ctx.strokeStyle = "#d8ffff";
+    ctx.globalAlpha = alpha * 0.8;
+    ctx.beginPath();
+    ctx.ellipse(ROOM_OX + rp.x, ROOM_OY + rp.y, rp.r, rp.r * 0.42, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Pickups perched on upper Silo lofts (VHS Tape, Almond Water, Battery, Dog Treat!)
+  for (const p of room.pickups) {
+    if (p.collected) continue;
+    const key =
+      p.type === "almond" ? "almondWater" :
+      p.type === "battery" ? "battery" :
+      p.type === "treat" ? "treat" : "tape";
+    const sp = sprites.get(key, time, 6.2);
+    const px = ROOM_OX + p.x;
+    const py = ROOM_OY + p.y;
+    const bob = Math.sin(time * 4.5 + p.x) * 2.2;
+    const g = ctx.createRadialGradient(px, py - 2, 2, px, py - 2, 24);
+    g.addColorStop(0, p.type === "tape" ? "rgba(255, 224, 92, 0.65)" : "rgba(100, 242, 255, 0.50)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(px - 24, py - 26, 48, 48);
+    ctx.drawImage(sp, Math.round(px - sp.width / 2), Math.round(py - sp.height / 2 + bob));
+    ctx.font = "bold 6px monospace";
+    ctx.textAlign = "center";
+    const rescuedPup = !!(state && state.dog && state.dog.rescued);
+    const sTag = p.type === "almond" ? "WATER" : p.type === "battery" ? "BATT" : p.type === "treat" ? (rescuedPup ? "TREAT" : "TREAT?") : "VHS";
+    ctx.fillStyle = "rgba(8, 10, 18, 0.72)";
+    ctx.fillRect(Math.round(px - 15), Math.round(py + 7), 30, 7);
+    ctx.fillStyle = p.type === "tape" ? "#ffe066" : p.type === "treat" ? "#ffd998" : "#9cf8ff";
+    ctx.fillText(sTag, Math.round(px), Math.round(py + 12.5));
+  }
+
+  // Patrolling Silo Enemies
+  for (const e of room.enemies) {
+    if (e.hp <= 0) continue;
+    const ex = ROOM_OX + e.x;
+    const ey = ROOM_OY + e.y;
+    const key = e.type === "smudge" ? "smudgeAwake" : e.type;
+    const sp = sprites.get(key, time + e.phase, 7.5);
+    ctx.save();
+    if (e.hitFlash > 0) ctx.filter = "brightness(2.4)";
+    else if (e.blindTimer > 0) ctx.filter = "brightness(1.8)";
+    ctx.drawImage(sp, Math.round(ex - sp.width / 2), Math.round(ey - sp.height + 10));
+    ctx.restore();
+    ctx.font = "bold 7px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = e.blindTimer > 0 ? "#fff69a" : "#ff4458";
+    ctx.fillText(e.blindTimer > 0 ? "HISSS!" : "!", Math.round(ex), Math.round(ey - sp.height + 8));
+  }
+
+  // Rescued Poodle Companion in Side-View Silo!
+  if (state && state.drawPlayerInThisRoom && state.dog && state.dog.rescued) {
+    drawPoodleCompanion(ctx, ROOM_OX + state.dog.x, ROOM_OY + state.dog.y, state.dog, sprites, time);
+  }
+
+  // Player (Hazmat Suit!) in Side-View Silo!
+  if (state && state.drawPlayerInThisRoom) {
+    const pl = state.player;
+    const px = ROOM_OX + pl.x;
+    const py = ROOM_OY + pl.y;
+    for (const tr of state.trails) {
+      ctx.save();
+      ctx.globalAlpha = tr.alpha * 0.52;
+      const tsp = sprites.get(tr.spriteKey, time, 6);
+      ctx.drawImage(tsp, Math.round(ROOM_OX + tr.x - tsp.width / 2), Math.round(ROOM_OY + tr.y - tsp.height + 9));
+      ctx.restore();
+    }
+    const spriteKey = pl.onLadder ? "playerUp" : (pl.dir === "left" ? "playerLeft" : "playerRight");
+    const sp = sprites.get(spriteKey, time, pl.moving ? 9 : 5);
+    const bob = pl.grounded && pl.moving ? Math.abs(Math.sin(time * 14)) * -2.2 : 0;
+
+    // Warm personal hazmat helmet headlamp aura inside the industrial shaft!
+    const aura = ctx.createRadialGradient(px, py - 10, 3, px, py - 10, 44);
+    aura.addColorStop(0, "rgba(255, 232, 162, 0.24)");
+    aura.addColorStop(1, "rgba(255, 224, 150, 0)");
+    ctx.fillStyle = aura;
+    ctx.fillRect(px - 44, py - 54, 88, 88);
+
+    if (pl.inWater) {
+      ctx.font = "bold 6.5px monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#8cf8ff";
+      ctx.fillText("SLOW: WATER", Math.round(px), Math.round(py - 28));
+    }
+
+    ctx.save();
+    if (pl.invuln > 0 && Math.floor(time * 18) % 2 === 0) ctx.globalAlpha = 0.45;
+    ctx.drawImage(sp, Math.round(px - sp.width / 2), Math.round(py - sp.height + 9 + bob));
+    ctx.restore();
+
+    for (const pw of state.pulses) {
+      const t = pw.age / pw.life;
+      const r = 10 + t * pw.maxR;
+      ctx.save();
+      ctx.globalAlpha = (1 - t) * 0.9;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#3cf2ff";
+      drawJaggedRing(ctx, ROOM_OX + pw.x, ROOM_OY + pw.y - 4, r, time + 2);
+      ctx.restore();
+    }
+    for (const pt of state.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - pt.age / pt.life);
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(Math.round(ROOM_OX + pt.x), Math.round(ROOM_OY + pt.y), pt.size, pt.size);
+      ctx.restore();
+    }
+  }
+
+  // 12. FLOATING SILO DUST MOTES & FOREGROUND ATMOSPHERIC DEPTH!
+  for (let i = 0; i < 16; i++) {
+    const mx = ROOM_OX + ((i * 37.3 + Math.sin(time * 0.7 + i) * 14) % ROOM_W);
+    const my = ROOM_OY + (((i * 23.7 + time * 7) % (ROOM_H - 24)) + ROOM_H - 24) % (ROOM_H - 24);
+    const tw = 0.35 + 0.65 * Math.sin(time * 3.4 + i * 2.1);
+    ctx.fillStyle = `rgba(255, 240, 188, ${0.38 * tw})`;
+    ctx.fillRect(mx, my, 1.5, 1.5);
+  }
+
+  ctx.restore(); // end interior silo clip
+
+  // Crisp beveled inner metallic viewport rim
+  ctx.strokeStyle = "#6c7e99";
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(ROOM_OX - 1.5, ROOM_OY - 1.5, ROOM_W + 3, ROOM_H + 3);
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.72)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(ROOM_OX + 0.5, ROOM_OY + 0.5, ROOM_W - 1, ROOM_H - 1);
+
+  ctx.restore();
+}
+
+
+function drawJaggedRing(ctx, cx, cy, r, seed) {
+  const segs = 22;
+  ctx.beginPath();
+  for (let i = 0; i <= segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    const jag = Math.sin(a * 7 + seed * 9) * 2.4 + Math.cos(a * 11 - seed * 5) * 1.4;
+    const x = cx + Math.cos(a) * (r + jag);
+    const y = cy + Math.sin(a) * (r + jag) * 0.78;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+}
+
+function drawWalls(ctx, room, pal, theme, time) {
+  // 3D beveled perimeter cornice & shaded oblique wall faces
+  ctx.fillStyle = pal.wallTop;
+  ctx.fillRect(10, 8, BASE_W - 20, 12);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+  ctx.fillRect(12, 9, BASE_W - 24, 2);
+
+  // Shaded vertical top wall face (subtle top highlight -> deep baseboard gradient!)
+  ctx.fillStyle = pal.wallFace;
+  ctx.fillRect(18, 18, BASE_W - 36, ROOM_OY - 18);
+  const wShade = ctx.createLinearGradient(0, 18, 0, ROOM_OY);
+  wShade.addColorStop(0, "rgba(255, 255, 255, 0.14)");
+  wShade.addColorStop(0.55, "rgba(0, 0, 0, 0)");
+  wShade.addColorStop(1, "rgba(10, 8, 18, 0.34)");
+  ctx.fillStyle = wShade;
+  ctx.fillRect(18, 18, BASE_W - 36, ROOM_OY - 18);
+
+  // Left & Right 3D angled side walls with inner depth shadow
+  ctx.fillStyle = pal.wallFace;
+  ctx.fillRect(10, 18, ROOM_OX - 10, BASE_H - 36);
+  ctx.fillRect(ROOM_OX + ROOM_W, 18, BASE_W - (ROOM_OX + ROOM_W) - 10, BASE_H - 36);
+  ctx.fillStyle = "rgba(12, 10, 22, 0.24)";
+  ctx.fillRect(10, 18, 8, BASE_H - 36);
+  ctx.fillRect(BASE_W - 18, 18, 8, BASE_H - 36);
+
+  ctx.fillStyle = pal.wallDark;
+  ctx.fillRect(10, ROOM_OY + ROOM_H, BASE_W - 20, BASE_H - (ROOM_OY + ROOM_H) - 8);
+  ctx.fillStyle = pal.wallTop;
+  ctx.fillRect(14, ROOM_OY + ROOM_H + 10, BASE_W - 28, 12);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
+  ctx.fillRect(14, ROOM_OY + ROOM_H + 10, BASE_W - 28, 1.5);
+
+  // Classic Backrooms Level 0 vertical yellow wallpaper stripes!
+  if (theme === THEME_FAMILIES.LOBBY || theme === THEME_FAMILIES.HOTEL) {
+    ctx.fillStyle = "rgba(72, 52, 18, 0.14)";
+    for (let x = ROOM_OX; x < ROOM_OX + ROOM_W; x += 8) {
+      ctx.fillRect(x, 18, 2, ROOM_OY - 18);
+    }
+  } else {
+    ctx.strokeStyle = pal.grout;
+    ctx.lineWidth = 1;
+    for (let x = ROOM_OX; x <= ROOM_OX + ROOM_W; x += 12) {
+      ctx.beginPath();
+      ctx.moveTo(x, 18);
+      ctx.lineTo(x, ROOM_OY);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(ROOM_OX, 29);
+    ctx.lineTo(ROOM_OX + ROOM_W, 29);
+    ctx.stroke();
+  }
+
+  if (theme === THEME_FAMILIES.COURTYARD) {
+    for (let x = ROOM_OX; x < ROOM_OX + ROOM_W; x += 12) {
+      const idx = Math.floor((x - ROOM_OX) / 12);
+      ctx.fillStyle = idx % 2 === 0 ? "#f7ece2" : "#df5f74";
+      ctx.fillRect(x, 20, 12, 9);
+      ctx.fillStyle = idx % 2 === 1 ? "#f7ece2" : "#87c9b8";
+      ctx.fillRect(x, 29, 12, 8);
+    }
+  }
+
+  // Baseboard trim
+  ctx.fillStyle = pal.wallTrim;
+  ctx.fillRect(ROOM_OX - 2, ROOM_OY - 4, ROOM_W + 4, 4);
+  ctx.fillRect(ROOM_OX - 4, ROOM_OY - 4, 4, ROOM_H + 6);
+  ctx.fillRect(ROOM_OX + ROOM_W, ROOM_OY - 4, 4, ROOM_H + 6);
+
+  // Ceiling vents on Lobby / Poolrooms / Office / Pipes
+  if (theme === THEME_FAMILIES.LOBBY || theme === THEME_FAMILIES.POOLROOMS || theme === THEME_FAMILIES.OFFICE || theme === THEME_FAMILIES.PIPES) {
+    for (const vx of [ROOM_OX + 42, ROOM_OX + ROOM_W - 64]) {
+      ctx.fillStyle = "rgba(38, 42, 34, 0.52)";
+      ctx.fillRect(vx, 21, 22, 10);
+      ctx.fillStyle = pal.wallFace;
+      for (let gx = vx + 2; gx < vx + 21; gx += 4) ctx.fillRect(gx, 22, 1, 8);
+    }
+  }
+
+  if (theme === THEME_FAMILIES.MOONLIT) {
+    const shimmer = 0.55 + 0.45 * Math.sin(time * 2.2);
+    ctx.fillStyle = `rgba(116, 232, 255, ${0.18 + shimmer * 0.14})`;
+    ctx.fillRect(ROOM_OX, 18, ROOM_W, 4);
+    ctx.fillStyle = "rgba(225, 245, 255, 0.72)";
+    ctx.beginPath();
+    ctx.arc(ROOM_OX + ROOM_W - 44, 24, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawFloorAndHazards(ctx, room, pal, theme, time) {
+  for (let r = 0; r < ROOM_ROWS; r++) {
+    for (let c = 0; c < ROOM_COLS; c++) {
+      const t = room.grid[r][c];
+      const x = ROOM_OX + c * TILE_SIZE;
+      const y = ROOM_OY + r * TILE_SIZE;
+
+      if (t === TILE.PITFALL) {
+        // Unmistakable deep pitfall chasm with jagged broken-floor edge + yellow/red hazard trim!
+        ctx.fillStyle = "#040208";
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+        // Broken beveled drop-off wall visible on top edge (3D depth!)
+        ctx.fillStyle = pal.wallDark;
+        ctx.fillRect(x, y, TILE_SIZE, 5);
+        ctx.fillStyle = "#160a20";
+        ctx.fillRect(x + 2, y + 5, TILE_SIZE - 4, 4);
+        // Caution dashed rim so pitfalls are 100% readable in 2D!
+        ctx.strokeStyle = "#ff4d5a";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+        // Subtle "DROP" depth arrows inside the black pit
+        const sw = Math.sin(time * 3.5 + c + r) * 1.5;
+        ctx.fillStyle = "rgba(255, 86, 118, 0.42)";
+        ctx.fillRect(x + 7, y + 12 + sw, 10, 1.5);
+        ctx.fillRect(x + 9, y + 15 + sw, 6, 1.5);
+        ctx.fillRect(x + 11, y + 18 + sw, 2, 1.5);
+      } else if (t === TILE.WATER || t === TILE.CORAL) {
+        ctx.fillStyle = pal.waterBase;
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+        if (r === 0 || room.grid[r - 1][c] === TILE.FLOOR) {
+          ctx.fillStyle = pal.waterDeep;
+          ctx.fillRect(x, y, TILE_SIZE, 4);
+          ctx.fillStyle = "rgba(255,255,255,0.4)";
+          ctx.fillRect(x, y, TILE_SIZE, 1);
+        }
+        const wx0 = c * TILE_SIZE;
+        const wy0 = r * TILE_SIZE;
+        const s1 = Math.sin(time * 2.1 + wx0 * 0.09 + wy0 * 0.06);
+        const s2 = Math.cos(time * 1.7 - wx0 * 0.07 + wy0 * 0.11);
+        const s3 = Math.sin(time * 2.5 + (wx0 + wy0) * 0.08);
+        if (s1 + s2 > 0.35) {
+          ctx.fillStyle = theme === THEME_FAMILIES.MOONLIT
+            ? "rgba(42, 168, 214, 0.24)"
+            : "rgba(148, 245, 250, 0.22)";
+          ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+        }
+        ctx.strokeStyle = pal.caustic;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(x + (s1 * 0.5 + 0.5) * 14, y + (s2 * 0.5 + 0.5) * 12);
+        ctx.quadraticCurveTo(x + 12 + s2 * 6, y + 12 - s3 * 6, x + 10 + s3 * 9, y + 14 + s1 * 7);
+        ctx.stroke();
+        if (s1 * s2 > 0.48) {
+          ctx.fillStyle = "rgba(235, 255, 255, 0.86)";
+          ctx.fillRect(Math.round(x + 8 + s1 * 8), Math.round(y + 8 + s2 * 8), 2, 2);
+        }
+      } else if (t === TILE.DEEP_VOID) {
+        ctx.fillStyle = "#162c2b";
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+        const swirl = Math.sin(time * 3.8 + c + r);
+        ctx.fillStyle = "#264744";
+        ctx.fillRect(x + 2, y + 3 + swirl * 2, TILE_SIZE - 4, 8);
+        ctx.fillStyle = "rgba(182, 214, 206, 0.36)";
+        ctx.fillRect(x + 4 + swirl * 3, y + 8, 12, 2);
+        ctx.strokeStyle = pal.wallTop;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + 0.5, y + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+      } else {
+        // Walkable floor (or CRACKED collapsing tile!)
+        if (theme === THEME_FAMILIES.COURTYARD || theme === THEME_FAMILIES.PLAYPLACE) {
+          const check = (r + c) % 2;
+          ctx.fillStyle = check === 0 ? ((r + c) % 4 === 0 ? pal.floorC : pal.floorA) : pal.floorB;
+        } else if (theme === THEME_FAMILIES.POOLROOMS) {
+          const isRim = r === 0 || r === ROOM_ROWS - 1 || c === 0 || c === ROOM_COLS - 1;
+          ctx.fillStyle = isRim ? pal.wallTop : ((r + c) % 2 === 0 ? pal.floorA : pal.floorB);
+        } else {
+          ctx.fillStyle = (r + c) % 2 === 0 ? pal.floorA : pal.floorB;
+        }
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+
+        // Theme floor texture details
+        if (theme === THEME_FAMILIES.LOBBY) {
+          // Damp carpet speckle & subtle stained square seam
+          ctx.fillStyle = "rgba(76, 62, 18, 0.14)";
+          ctx.fillRect(x + ((c * 7 + r * 3) % 16) + 2, y + ((r * 11 + c * 5) % 16) + 2, 3, 2);
+        } else if (theme === THEME_FAMILIES.ARCADE && (r + c) % 2 === 0) {
+          // Neon arcade carpet geometric confetti
+          ctx.fillStyle = "#ff38b8";
+          ctx.fillRect(x + 6, y + 7, 2, 2);
+          ctx.fillStyle = "#36f2ff";
+          ctx.fillRect(x + 15, y + 14, 2, 2);
+          ctx.fillStyle = "#ffe842";
+          ctx.fillRect(x + 14, y + 6, 2, 1);
+        } else {
+          // Crisp 3D ceramic/stone tile specular top-left bevel + recessed grout seam!
+          ctx.fillStyle = "rgba(255, 255, 255, 0.11)";
+          ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, 1);
+          ctx.fillRect(x + 1, y + 1, 1, TILE_SIZE - 2);
+          ctx.strokeStyle = pal.grout;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 0.5, y + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+        }
+
+        // Cracked Collapsing Tile warning fractures!
+        if (t === TILE.CRACKED) {
+          const cKey = `${r},${c}`;
+          const active = room.cracks.has(cKey);
+          const j = active ? Math.sin(time * 55) * 1.6 : 0;
+          ctx.save();
+          ctx.fillStyle = active ? "rgba(255, 58, 36, 0.28)" : "rgba(20, 12, 24, 0.14)";
+          ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          ctx.strokeStyle = active ? "#ff3b14" : "#1c1022";
+          ctx.lineWidth = active ? 2.0 : 1.4;
+          ctx.beginPath();
+          ctx.moveTo(x + 3 + j, y + 4);
+          ctx.lineTo(x + 11 + j, y + 12);
+          ctx.lineTo(x + 20 + j, y + 7);
+          ctx.moveTo(x + 11 + j, y + 12);
+          ctx.lineTo(x + 15 + j, y + 21);
+          ctx.moveTo(x + 11 + j, y + 12);
+          ctx.lineTo(x + 5 + j, y + 19);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+  }
+
+  const topShad = ctx.createLinearGradient(0, ROOM_OY, 0, ROOM_OY + 18);
+  topShad.addColorStop(0, "rgba(14, 10, 24, 0.42)");
+  topShad.addColorStop(1, "rgba(14, 10, 24, 0)");
+  ctx.fillStyle = topShad;
+  ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, 18);
+
+  // Soft overhead architectural ceiling light pools + atmospheric corner vignette for rich depth!
+  const midX = ROOM_OX + ROOM_W / 2;
+  const midY = ROOM_OY + ROOM_H / 2;
+  const poolG = ctx.createRadialGradient(midX, midY, 18, midX, midY, 190);
+  poolG.addColorStop(0, "rgba(255, 250, 224, 0.11)");
+  poolG.addColorStop(0.65, "rgba(0, 0, 0, 0)");
+  poolG.addColorStop(1, "rgba(8, 6, 16, 0.28)");
+  ctx.fillStyle = poolG;
+  ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+}
+
+function drawDoors(ctx, room, pal, theme, time) {
+  const midX = ROOM_OX + ROOM_W / 2;
+  const midY = ROOM_OY + ROOM_H / 2;
+  const pulse = 0.82 + 0.18 * Math.sin(time * 3.1);
+
+  const drawArch = (x, y, w, h, glowX, glowY, glowR, orientation) => {
+    const g = ctx.createRadialGradient(glowX, glowY, 3, glowX, glowY, glowR);
+    g.addColorStop(0, `rgba(255, 214, 118, ${0.52 * pulse})`);
+    g.addColorStop(0.55, `rgba(255, 186, 98, ${0.2 * pulse})`);
+    g.addColorStop(1, "rgba(255, 206, 112, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(glowX - glowR, glowY - glowR, glowR * 2, glowR * 2);
+
+    ctx.fillStyle = pal.wallTrim;
+    ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+    ctx.fillStyle = pal.wallDark;
+    ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+
+    const grad =
+      orientation === "N" ? ctx.createLinearGradient(x, y + h, x, y) :
+      orientation === "S" ? ctx.createLinearGradient(x, y, x, y + h) :
+      orientation === "W" ? ctx.createLinearGradient(x + w, y, x, y) :
+      ctx.createLinearGradient(x, y, x + w, y);
+    grad.addColorStop(0, pal.doorGlow);
+    grad.addColorStop(0.48, theme === THEME_FAMILIES.MOONLIT ? "#ff9b38" : pal.wallFace);
+    grad.addColorStop(1, pal.doorInner);
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, w, h);
+
+    ctx.fillStyle = "#fff6cf";
+    ctx.globalAlpha = 0.78 * pulse;
+    if (orientation === "N") ctx.fillRect(x + 4, y + h - 4, w - 8, 4);
+    else if (orientation === "S") ctx.fillRect(x + 4, y, w - 8, 4);
+    else if (orientation === "W") ctx.fillRect(x + w - 4, y + 4, 4, h - 8);
+    else ctx.fillRect(x, y + 4, 4, h - 8);
+    ctx.globalAlpha = 1;
+  };
+
+  if (room.doors.N) drawArch(midX - 18, 16, 36, 24, midX, ROOM_OY + 8, 44, "N");
+  if (room.doors.S) drawArch(midX - 18, ROOM_OY + ROOM_H, 36, 20, midX, ROOM_OY + ROOM_H - 8, 42, "S");
+  if (room.doors.W) drawArch(12, midY - 18, 24, 36, ROOM_OX + 8, midY, 42, "W");
+  if (room.doors.E) drawArch(ROOM_OX + ROOM_W, midY - 18, 24, 36, ROOM_OX + ROOM_W - 8, midY, 42, "E");
+}
+
+function drawPillar(ctx, x, y, theme, pal) {
+  if (theme === THEME_FAMILIES.LOBBY || theme === THEME_FAMILIES.OFFICE) {
+    // Classic Backrooms square mono-yellow wallpapered drywall partition pillar!
+    ctx.fillStyle = "rgba(22, 16, 8, 0.34)";
+    ctx.fillRect(x + 4, y + 18, 20, 7);
+    ctx.fillStyle = pal.wallFace;
+    ctx.fillRect(x + 2, y - 8, 20, 28);
+    ctx.fillStyle = pal.wallTop;
+    ctx.fillRect(x + 2, y - 10, 20, 6);
+    ctx.fillStyle = pal.wallTrim;
+    ctx.fillRect(x + 2, y + 17, 20, 3);
+    ctx.fillStyle = "rgba(64, 48, 14, 0.22)";
+    ctx.fillRect(x + 17, y - 8, 5, 25);
+    return;
+  }
+
+  const body = pal.wallFace;
+  const hi = pal.wallTop;
+  const sh = pal.wallDark;
+  ctx.fillStyle = "rgba(22, 14, 32, 0.3)";
+  ctx.beginPath();
+  ctx.ellipse(x + 14, y + 20, 12, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = sh;
+  ctx.fillRect(x + 3, y + 16, 18, 6);
+  ctx.fillStyle = body;
+  ctx.fillRect(x + 5, y - 10, 14, 28);
+  ctx.fillStyle = hi;
+  ctx.fillRect(x + 7, y - 9, 3, 26);
+  ctx.fillStyle = sh;
+  ctx.fillRect(x + 16, y - 9, 3, 26);
+  ctx.fillStyle = hi;
+  ctx.beginPath();
+  ctx.ellipse(x + 12, y - 10, 8, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawPipe(ctx, x, y, theme) {
+  const isRust = theme === THEME_FAMILIES.PIPES;
+  ctx.fillStyle = "rgba(18, 22, 28, 0.32)";
+  ctx.fillRect(x + 4, y + 18, 18, 6);
+  ctx.fillStyle = isRust ? "#9c5634" : "#3ea372";
+  ctx.fillRect(x + 3, y - 2, 18, 22);
+  ctx.fillStyle = isRust ? "#d48555" : "#6cd49c";
+  ctx.fillRect(x + 5, y - 2, 5, 20);
+  ctx.fillStyle = isRust ? "#5e2f1c" : "#256e4d";
+  ctx.fillRect(x + 17, y - 2, 4, 20);
+  ctx.fillStyle = isRust ? "#b56941" : "#52bd86";
+  ctx.fillRect(x + 1, y + 10, 22, 4);
+  ctx.fillStyle = isRust ? "#4a2212" : "#1f593f";
+  ctx.fillRect(x + 1, y + 14, 22, 2);
+  ctx.fillStyle = isRust ? "#7d4024" : "#2a7a54";
+  ctx.beginPath();
+  ctx.ellipse(x + 12, y - 2, 9, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#0e1b18";
+  ctx.beginPath();
+  ctx.ellipse(x + 12, y - 2, 5, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawGlitchBlock(ctx, x, y, time) {
+  const jitter = Math.sin(time * 24 + x) * 1.2;
+  ctx.fillStyle = "rgba(255, 58, 24, 0.72)";
+  ctx.fillRect(x + 1 + jitter, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+  ctx.fillStyle = "rgba(24, 178, 255, 0.72)";
+  ctx.fillRect(x + 3 - jitter, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  ctx.fillStyle = "#171126";
+  ctx.fillRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+
+  const cols = ["#ff4418", "#ff26a8", "#3cf2ff", "#ffe63b"];
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = cols[(i + Math.floor(time * 10)) % cols.length];
+    ctx.fillRect(x + 5, y + 5 + i * 4, TILE_SIZE - 10, 2);
+  }
+}
+
+function drawExitPortal(ctx, x, y, ep, sprites, state, time) {
+  const inserted = ep.insertedTapes || 0;
+  const total = state ? state.totalTapes : 3;
+  const held = state ? state.tapesCollected : 0;
+  const ritual = !!ep.ritualActive;
+  const pulse = 0.8 + 0.2 * Math.sin(time * (ritual ? 12 : 4.5));
+
+  // Floor phosphor glow spilling out from the CRT screen onto the character standing in front!
+  const glowR = 26 + inserted * 18 + (ritual ? 26 : 0);
+  const g = ctx.createRadialGradient(x, y + 6, 4, x, y + 18, glowR);
+  if (inserted >= total || ritual) {
+    g.addColorStop(0, `rgba(148, 252, 255, ${0.88 * pulse})`);
+    g.addColorStop(0.45, `rgba(255, 224, 118, ${0.46 * pulse})`);
+    g.addColorStop(1, "rgba(68, 232, 255, 0)");
+  } else if (inserted > 0) {
+    g.addColorStop(0, `rgba(68, 232, 255, ${0.56 * pulse})`);
+    g.addColorStop(1, "rgba(68, 232, 255, 0)");
+  } else {
+    g.addColorStop(0, "rgba(255, 148, 72, 0.34)");
+    g.addColorStop(1, "rgba(255, 72, 118, 0)");
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(x - glowR, y - glowR + 10, glowR * 2, glowR * 2);
+
+  // Volumetric trapezoid CRT light beam shining forward onto the floor & player!
+  if (inserted > 0) {
+    ctx.save();
+    const beamH = 26 + inserted * 14 + (ritual ? 18 : 0);
+    const beamGrad = ctx.createLinearGradient(x, y + 2, x, y + 8 + beamH);
+    beamGrad.addColorStop(0, inserted >= total ? `rgba(170, 255, 255, ${0.65 * pulse})` : `rgba(82, 236, 255, ${0.38 * pulse})`);
+    beamGrad.addColorStop(1, "rgba(82, 236, 255, 0)");
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(x - 12, y + 2);
+    ctx.lineTo(x + 12, y + 2);
+    ctx.lineTo(x + 24 + inserted * 8, y + 8 + beamH);
+    ctx.lineTo(x - 24 - inserted * 8, y + 8 + beamH);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Draw the retro Trinitron Exit CRT TV + stacked VCR Deck sprite!
+  const tvKey = `exitTV${Math.min(3, inserted)}`;
+  const sp = sprites.get(tvKey, time, ritual ? 11 : 6.5);
+  ctx.drawImage(sp, Math.round(x - sp.width / 2), Math.round(y - sp.height + 16));
+
+  // Clear floating VHS prompt directly above the Exit CRT TV!
+  ctx.font = "bold 7px monospace";
+  ctx.textAlign = "center";
+  let label = "";
+  let col = "#ff9cb4";
+  if (ritual) {
+    label = "VHS SIGNAL LOCKED — WARPING!";
+    col = "#9cfaff";
+  } else if (inserted < held && inserted < total) {
+    label = `[E] PLUG VHS TAPE (${inserted + 1}/${total})`;
+    col = "#ffe866";
+  } else if (held >= total) {
+    label = "[E] PLUG VHS TAPES INTO VCR";
+    col = "#ffe866";
+  } else {
+    label = `EXIT TV: NEED ${total - held} MORE VHS`;
+    col = "#ff9cb4";
+  }
+  const tw = ctx.measureText(label).width + 10;
+  const ly = Math.round(y - 38 + Math.sin(time * 5) * 1.4);
+  ctx.fillStyle = "rgba(8, 6, 16, 0.78)";
+  ctx.fillRect(Math.round(x - tw / 2), ly - 7.5, Math.round(tw), 10);
+  ctx.fillStyle = col;
+  ctx.fillText(label, Math.round(x), ly);
+}
+
+// CRT OSD: EXT3, Level Name (00..99), Room Hazard Tag, Sanity, Crank Battery, Stalker Radar
+export function renderCRTOSD(ctx, state, time) {
+  const room = state.currentRoom;
+  const cfg = state.dungeon.levelConfig;
+  const pl = state.player;
+  const apexInRoom = state.dungeon.apex && state.dungeon.apex.roomKey === `${room.gx},${room.gy}`;
+
+  ctx.save();
+  // Top-left amber CRT Input Channel + Level Title
+  ctx.fillStyle = "rgba(8, 6, 16, 0.64)";
+  ctx.fillRect(20, 10, 214, 24);
+
+  ctx.font = "bold 11px monospace";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "rgba(255, 96, 16, 0.65)";
+  ctx.fillText("EXT3", 25, 22);
+  ctx.fillStyle = "#ffca42";
+  ctx.fillText("EXT3", 24, 21);
+
+  ctx.font = "bold 8px monospace";
+  ctx.fillStyle = "#ffe8ab";
+  ctx.fillText(`${cfg.code} ${cfg.name.slice(0, 18)}`, 58, 20);
+
+  // Second line: room ID + hazard warning (flashes red if Apex Stalker is here!)
+  ctx.font = "bold 7px monospace";
+  if (apexInRoom) {
+    ctx.fillStyle = Math.floor(time * 8) % 2 === 0 ? "#ff3b28" : "#ffe266";
+    ctx.fillText(`${room.id} // !! BACTERIA IN ROOM - RUN !!`, 24, 31);
+  } else {
+    ctx.fillStyle = room.isDark ? "#66e8ff" : "#d8c4ff";
+    ctx.fillText(`${room.id} // ${room.hazardTag}${room.isDark ? " [HOLD F]" : ""}`, 24, 31);
+  }
+
+  // Blinking REC dot
+  if (Math.floor(time * 2) % 2 === 0) {
+    ctx.fillStyle = "#ff3b28";
+    ctx.fillRect(224, 14, 5, 5);
+  }
+
+  // Bottom Survival HUD: Hearts + Clear 3-VHS Objective Slots + Sanity + Crank Light + Poodle Treats!
+  ctx.fillStyle = "rgba(8, 6, 16, 0.72)";
+  ctx.fillRect(16, BASE_H - 35, BASE_W - 32, 25);
+
+  // Hearts
+  for (let i = 0; i < pl.maxHp; i++) {
+    const hx = 21 + i * 10;
+    const hy = BASE_H - 30;
+    const filled = i < pl.hp;
+    ctx.fillStyle = filled ? "#ff3e24" : "rgba(255, 90, 90, 0.24)";
+    ctx.fillRect(hx, hy, 7.5, 6.5);
+    if (filled) {
+      ctx.fillStyle = "#ffe666";
+      ctx.fillRect(hx + 2, hy + 2, 2, 2);
+    }
+  }
+
+  // Unmistakable 3-VHS Cassette Objective Indicator!
+  const allTapes = state.tapesCollected >= state.totalTapes;
+  ctx.font = "bold 7.5px monospace";
+  ctx.fillStyle = allTapes ? (Math.floor(time * 5) % 2 === 0 ? "#ffe866" : "#7cf6ff") : "#7cf6ff";
+  ctx.fillText(allTapes ? "GOAL: EXIT TV!" : "VHS GOAL:", 55, BASE_H - 24);
+  const slotStartX = allTapes ? 123 : 101;
+  for (let i = 0; i < state.totalTapes; i++) {
+    const got = i < state.tapesCollected;
+    const sx = slotStartX + i * 11;
+    const sy = BASE_H - 30;
+    ctx.fillStyle = got ? "#ffe248" : "rgba(82, 118, 138, 0.45)";
+    ctx.fillRect(sx, sy, 8.5, 6.5);
+    ctx.fillStyle = got ? "#141022" : "rgba(18, 22, 34, 0.7)";
+    ctx.fillRect(sx + 1.5, sy + 2, 2, 2);
+    ctx.fillRect(sx + 5, sy + 2, 2, 2);
+  }
+
+  // Spoiler-Free Mysterious Treats / Rescued Poodle Zoomies & Practical Upgrade Badges!
+  const dog = state.dog;
+  const upgs = state.upgrades || {};
+  const badgeList = [];
+  if (upgs.spring_boots) badgeList.push("BOOTS");
+  if (upgs.sonic_soda) badgeList.push("B-SODA");
+  if (upgs.uv_lens) badgeList.push("UV");
+  const badgeStr = badgeList.length ? `  [${badgeList.join(" ")}]` : "";
+
+  if (dog && (dog.rescued || dog.treats > 0)) {
+    const dxChip = 172;
+    ctx.font = "bold 7.2px monospace";
+    if (!dog.rescued) {
+      ctx.fillStyle = "#ffd998";
+      ctx.fillText(`MYST. TREATS:${dog.treats}${badgeStr}`, dxChip, BASE_H - 24);
+    } else if (dog.assistTimer > 0) {
+      ctx.fillStyle = "#9cfaff";
+      ctx.fillText(`PUP ZOOM:${dog.assistTimer.toFixed(1)}s  TREATS:${dog.treats}`, dxChip, BASE_H - 24);
+    } else if (dog.cooldown > 0) {
+      ctx.fillStyle = "#ffba66";
+      ctx.fillText(`PUP REST:${Math.ceil(dog.cooldown)}s  TREATS:${dog.treats}`, dxChip, BASE_H - 24);
+    } else {
+      ctx.fillStyle = dog.treats > 0 ? "#a8ffba" : "#ffd2a8";
+      ctx.fillText(`PUP READY [T]  TREATS:${dog.treats}`, dxChip, BASE_H - 24);
+    }
+  } else if (badgeStr) {
+    ctx.font = "bold 7.2px monospace";
+    ctx.fillStyle = "#a8ffcf";
+    ctx.fillText(`GEAR:${badgeStr.trim()}`, 172, BASE_H - 24);
+  } else {
+    ctx.font = "bold 7px monospace";
+    ctx.fillStyle = "rgba(210, 232, 255, 0.72)";
+    ctx.fillText("PLUG 3 VHS INTO EXIT CRT TV", 172, BASE_H - 24);
+  }
+
+  // Sanity Bar (Almond Water!)
+  const sanPct = Math.max(0, Math.min(1, pl.sanity / 100));
+  ctx.font = "bold 7.5px monospace";
+  ctx.fillStyle = sanPct < 0.3 ? "#ff4268" : "#78f0ff";
+  ctx.fillText("SAN", 21, BASE_H - 13);
+  ctx.fillStyle = "rgba(42, 68, 86, 0.6)";
+  ctx.fillRect(41, BASE_H - 19, 48, 6);
+  ctx.fillStyle = sanPct < 0.3 ? "#ff3b48" : "#3ce8ff";
+  ctx.fillRect(41, BASE_H - 19, Math.round(48 * sanPct), 6);
+
+  // Progressive Crank Flashlight Charge Bar (Hold F -> charges 2s, release -> dims!)
+  const batPct = Math.max(0, Math.min(1, pl.battery / 100));
+  ctx.fillStyle = pl.cranking ? "#9effb8" : "#ffd154";
+  ctx.fillText(pl.cranking ? "CRK+" : "LITE", 98, BASE_H - 13);
+  ctx.fillStyle = "rgba(68, 56, 26, 0.6)";
+  ctx.fillRect(122, BASE_H - 19, 48, 6);
+  ctx.fillStyle = pl.cranking ? "#7eff8e" : (batPct < 0.22 ? "#ff4824" : "#ffe248");
+  ctx.fillRect(122, BASE_H - 19, Math.round(48 * batPct), 6);
+
+  ctx.fillStyle = "rgba(255, 232, 168, 0.85)";
+  ctx.font = "bold 7px monospace";
+  const hasDog = !!(dog && dog.rescued);
+  ctx.fillText(
+    room.mode === "sidescroll"
+      ? (upgs.spring_boots ? "[W] 2xJUMP/CLIMB  [E] USE" : "[W] JUMP/CLIMB  [E] USE")
+      : (hasDog ? "HOLD [F] LIGHT  [E] USE  [T] PUP" : "HOLD [F] LIGHT  [SPACE] PULSE  [E] USE"),
+    178,
+    BASE_H - 13
+  );
+
+  // Top-right Minimap (with blinking red Apex Stalker sonar dot!)
+  drawMinimap(ctx, state, time);
+
+  // Progressive One-Step Beginner Tutorial Banner (vanishes cleanly after each action!)
+  if (state.mode === "playing" && state.tutorial && state.tutorial.active) {
+    drawTutorialBanner(ctx, state.tutorial, time);
+  }
+
+  // Bottom-center Glowing CRT Subtitle Bar (auto-wrapped so witty lines never clip!)
+  if (state.mode !== "title" && state.subtitle && state.subtitleTimer > 0) {
+    const alpha = Math.min(1, state.subtitleTimer * 1.4);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = "bold 8px monospace";
+    ctx.textAlign = "center";
+    const lines = wrapTextLines(ctx, state.subtitle, BASE_W - 52).slice(0, 3);
+    const baseY = BASE_H - 44 - (lines.length - 1) * 10.5;
+    lines.forEach((line, idx) => {
+      const y = baseY + idx * 10.5;
+      const suffix = idx === lines.length - 1 && Math.floor(time * 3.5) % 2 === 0 ? " █" : "  ";
+      const txt = line + suffix;
+      const w = ctx.measureText(txt).width + 12;
+      ctx.fillStyle = "rgba(8, 6, 16, 0.78)";
+      ctx.fillRect(Math.round(BASE_W / 2 - w / 2), y - 7.5, Math.round(w), 10.5);
+      ctx.fillStyle = "rgba(255, 86, 214, 0.78)";
+      ctx.fillText(txt, BASE_W / 2 - 1, y);
+      ctx.fillStyle = "rgba(88, 224, 255, 0.78)";
+      ctx.fillText(txt, BASE_W / 2 + 1, y);
+      ctx.fillStyle = "#fff6fd";
+      ctx.fillText(txt, BASE_W / 2, y);
+    });
+    ctx.restore();
+  }
+
+  if (state.mode === "title") {
+    drawTitleOverlay(ctx, time);
+  } else if (state.storyCard) {
+    drawStoryCardOverlay(ctx, state.storyCard, time);
+  } else if (state.mode === "gameover") {
+    drawEndOverlay(ctx, "SIGNAL LOST", "PRESS SPACE OR CLICK TO REWIND", time);
+  } else if (state.mode === "victory") {
+    drawEndOverlay(ctx, "ESCAPED LEVEL 99", "END OF TAPE — PRESS SPACE TO REPLAY", time);
+  }
+
+  ctx.restore();
+}
+
+
+function drawMinimap(ctx, state, time) {
+  const rooms = state.dungeon.rooms;
+  const cur = state.currentRoom;
+  const apexKey = state.dungeon.apex ? state.dungeon.apex.roomKey : null;
+  const cellW = 10;
+  const cellH = 7;
+  const cx = BASE_W - 56;
+  const cy = 26;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(6, 8, 18, 0.74)";
+  ctx.fillRect(BASE_W - 94, 10, 74, 34);
+  ctx.strokeStyle = "rgba(116, 232, 255, 0.45)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(BASE_W - 93.5, 10.5, 73, 33);
+
+  for (const r of rooms.values()) {
+    const neighborVisited =
+      rooms.get(`${r.gx + 1},${r.gy}`)?.visited ||
+      rooms.get(`${r.gx - 1},${r.gy}`)?.visited ||
+      rooms.get(`${r.gx},${r.gy + 1}`)?.visited ||
+      rooms.get(`${r.gx},${r.gy - 1}`)?.visited;
+    if (!r.visited && !neighborVisited) continue;
+
+    const dx = r.gx - cur.gx;
+    const dy = r.gy - cur.gy;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 2) continue;
+
+    const rx = cx + dx * (cellW + 2) - cellW / 2;
+    const ry = cy + dy * (cellH + 2) - cellH / 2;
+    const key = `${r.gx},${r.gy}`;
+
+    if (r === cur) {
+      ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#fff4c2" : "#ffba42";
+    } else if (!r.visited) {
+      ctx.fillStyle = "rgba(110, 150, 185, 0.34)";
+    } else if (r.role === "exit") {
+      ctx.fillStyle = "#ffaa33";
+    } else if (r.upgradePedestal && !r.upgradePedestal.collected) {
+      ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#ff68e8" : "#ffe866";
+    } else if (r.rescueDog && !r.rescueDog.rescued) {
+      ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#ff82b8" : "#ffffff";
+    } else if (r.role === "tape" && r.pickups.some((p) => p.type === "tape" && !p.collected)) {
+      ctx.fillStyle = "#3ceeff";
+    } else if (r.mode === "sidescroll") {
+      ctx.fillStyle = "#76e8a4";
+    } else {
+      ctx.fillStyle = "rgba(226, 174, 198, 0.72)";
+    }
+    ctx.fillRect(Math.round(rx), Math.round(ry), cellW, cellH);
+
+    // Blinking crimson dot if the giant Apex Stalker is in this room!
+    if (key === apexKey && Math.floor(time * 7) % 2 === 0) {
+      ctx.fillStyle = "#ff2438";
+      ctx.fillRect(Math.round(rx + 3), Math.round(ry + 1.5), 4, 4);
+    }
+  }
+  ctx.restore();
+}
+
+
+function drawTutorialBanner(ctx, tut, time) {
+  const step = tut.steps[tut.stepIdx];
+  if (!step) return;
+
+  const isDoneFlash = tut.completeFlash > 0;
+  const titleText = isDoneFlash ? `✓  ${step.doneLabel}` : step.prompt;
+  const subText = isDoneFlash ? "NEXT TIP..." : step.hint;
+
+  ctx.save();
+  const boxW = 248;
+  const boxH = 30;
+  const bx = Math.round((BASE_W - boxW) / 2);
+  const by = 45;
+
+  // Translucent dark CRT pill with pulsing border (mint-green on step complete, cyan/amber while active)
+  ctx.fillStyle = "rgba(8, 7, 18, 0.80)";
+  ctx.fillRect(bx, by, boxW, boxH);
+  const pulse = 0.65 + 0.35 * Math.sin(time * 5.2);
+  ctx.strokeStyle = isDoneFlash
+    ? "rgba(88, 255, 146, 0.95)"
+    : `rgba(104, 242, 255, ${0.55 + 0.35 * pulse})`;
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1);
+
+  // Step counter chip on top-left inside pill
+  ctx.font = "bold 7px monospace";
+  ctx.textAlign = "left";
+  ctx.fillStyle = isDoneFlash ? "#74ff9e" : "#ffca48";
+  ctx.fillText(`TIP ${tut.stepIdx + 1}/${tut.steps.length}`, bx + 6, by + 10);
+
+  // Subtle [ESC] HELP hint on top-right
+  ctx.textAlign = "right";
+  ctx.fillStyle = "rgba(210, 224, 255, 0.6)";
+  ctx.fillText("[ESC] CONTROLS", bx + boxW - 6, by + 10);
+
+  // Main action prompt
+  ctx.textAlign = "center";
+  ctx.font = "bold 9px monospace";
+  ctx.fillStyle = isDoneFlash ? "#82ffaa" : "#ffffff";
+  ctx.fillText(titleText, BASE_W / 2, by + 18);
+
+  // Brief plain-English explanation line
+  ctx.font = "bold 7px monospace";
+  ctx.fillStyle = isDoneFlash ? "#b8ffd0" : "#8ef0ff";
+  ctx.fillText(subText, BASE_W / 2, by + 27);
+  ctx.restore();
+}
+
+
+function drawTitleOverlay(ctx, time) {
+  ctx.fillStyle = "rgba(8, 6, 16, 0.56)";
+  ctx.fillRect(0, 0, BASE_W, BASE_H);
+
+  ctx.textAlign = "center";
+  ctx.font = "bold 20px monospace";
+  ctx.fillStyle = "#ff3e14";
+  ctx.fillText("EXT3 // BACKROOMS 99", BASE_W / 2 - 2, 108);
+  ctx.fillStyle = "#18b8ff";
+  ctx.fillText("EXT3 // BACKROOMS 99", BASE_W / 2 + 2, 108);
+  ctx.fillStyle = "#fff5e4";
+  ctx.fillText("EXT3 // BACKROOMS 99", BASE_W / 2, 108);
+
+  ctx.font = "bold 8.5px monospace";
+  ctx.fillStyle = "#ffd778";
+  ctx.fillText("LEVEL 00 THE LOBBY  →  LEVEL 99 THRESHOLD", BASE_W / 2, 129);
+
+  ctx.fillStyle = "#a2f2ff";
+  ctx.fillText("ALMOND WATER (SANITY) • HOLD [F] TO CRANK LIGHT", BASE_W / 2, 154);
+  ctx.fillStyle = "#ff9cb4";
+  ctx.fillText("FIGHT SMALL ENTITIES  •  RUN FROM THE BACTERIA", BASE_W / 2, 168);
+
+  if (Math.floor(time * 2.4) % 2 === 0) {
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 10px monospace";
+    ctx.fillText("[ PRESS ANY KEY OR CLICK TO ENTER LEVEL 00 ]", BASE_W / 2, 206);
+  }
+}
+
+function drawStoryCardOverlay(ctx, card, time) {
+  ctx.fillStyle = "rgba(5, 6, 14, 0.88)";
+  ctx.fillRect(0, 0, BASE_W, BASE_H);
+
+  // Subtle VHS horizontal scan band
+  ctx.fillStyle = "rgba(82, 236, 255, 0.08)";
+  ctx.fillRect(28, 76, BASE_W - 56, 134);
+  ctx.strokeStyle = "rgba(110, 240, 255, 0.65)";
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(28.5, 76.5, BASE_W - 57, 133);
+
+  ctx.textAlign = "center";
+  ctx.font = "bold 9px monospace";
+  ctx.fillStyle = "#ffca48";
+  ctx.fillText(card.heading, BASE_W / 2, 98);
+
+  const lines = card.text.split("\n");
+  ctx.font = "bold 8.5px monospace";
+  lines.forEach((line, i) => {
+    const y = 132 + i * 16;
+    ctx.fillStyle = "rgba(255, 72, 180, 0.55)";
+    ctx.fillText(line, BASE_W / 2 - 1, y);
+    ctx.fillStyle = "#f2fbff";
+    ctx.fillText(line, BASE_W / 2, y);
+  });
+
+  if (Math.floor(time * 2.5) % 2 === 0) {
+    ctx.font = "bold 8px monospace";
+    ctx.fillStyle = "#7cf6ff";
+    ctx.fillText("[ PRESS SPACE OR CLICK TO CONTINUE ]", BASE_W / 2, 194);
+  }
+}
+
+function drawEndOverlay(ctx, title, sub, time) {
+  ctx.fillStyle = "rgba(12, 4, 12, 0.74)";
+  ctx.fillRect(0, 0, BASE_W, BASE_H);
+  ctx.textAlign = "center";
+  ctx.font = "bold 20px monospace";
+  ctx.fillStyle = "#ff3b28";
+  ctx.fillText(title, BASE_W / 2 - 1, 126);
+  ctx.fillStyle = "#fff0f4";
+  ctx.fillText(title, BASE_W / 2, 126);
+  if (Math.floor(time * 2.5) % 2 === 0) {
+    ctx.font = "bold 9px monospace";
+    ctx.fillStyle = "#ffd778";
+    ctx.fillText(sub, BASE_W / 2, 156);
+  }
+}
+
+function wrapTextLines(ctx, text, maxW) {
+  const out = [];
+  for (const para of String(text || "").split("\n")) {
+    const words = para.split(/\s+/).filter(Boolean);
+    let line = "";
+    for (const w of words) {
+      const test = line ? `${line} ${w}` : w;
+      if (ctx.measureText(test).width > maxW && line) {
+        out.push(line);
+        line = w;
+      } else {
+        line = test;
+      }
+    }
+    if (line) out.push(line);
+  }
+  return out;
+}
+
+// Native Full-Screen Vertical Portrait CRT OSD (for edge-to-edge iPhone portrait!)
+// Docks compact HUD cleanly below the notch & top micro-bar, and lifts subtitles
+// comfortably above the semi-transparent bottom-left/bottom-right thumb controls.
+export function renderPortraitCRTOSD(ctx, state, time, W, H) {
+  const room = state.currentRoom;
+  const cfg = state.dungeon.levelConfig;
+  const pl = state.player;
+  const apexInRoom = state.dungeon.apex && state.dungeon.apex.roomKey === `${room.gx},${room.gy}`;
+  const topY = 48; // sits cleanly below Dynamic Island + translucent top utility pills!
+
+  ctx.save();
+
+  // 1. Compact Top HUD Strip (Left: Level + Hearts + VHS + Sanity + Light, Right: Minimap)
+  const mapW = 54;
+  const mapH = 34;
+  const leftW = W - mapW - 14;
+  ctx.fillStyle = "rgba(8, 6, 16, 0.70)";
+  ctx.fillRect(5, topY, leftW, 38);
+  ctx.strokeStyle = "rgba(255, 202, 72, 0.28)";
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(5.5, topY + 0.5, leftW - 1, 37);
+
+  // Channel + Level Title
+  ctx.textAlign = "left";
+  ctx.font = "bold 8px monospace";
+  ctx.fillStyle = "#ffca42";
+  ctx.fillText("EXT3", 9, topY + 9);
+  ctx.fillStyle = "#ffe8ab";
+  ctx.fillText(`${cfg.code} ${cfg.name.slice(0, 12)}`, 33, topY + 9);
+
+  // Room Hazard / Bacteria Warning
+  ctx.font = "bold 6.2px monospace";
+  if (apexInRoom) {
+    ctx.fillStyle = Math.floor(time * 8) % 2 === 0 ? "#ff3b28" : "#ffe266";
+    ctx.fillText("!! BACTERIA IN ROOM — RUN !!", 9, topY + 17.5);
+  } else {
+    ctx.fillStyle = room.isDark ? "#66e8ff" : "#d8c4ff";
+    ctx.fillText(`${room.id} // ${room.hazardTag.slice(0, 19)}`, 9, topY + 17.5);
+  }
+
+  // Hearts + 3 VHS Cassette Goal Slots
+  for (let i = 0; i < pl.maxHp; i++) {
+    const hx = 9 + i * 8;
+    const hy = topY + 21;
+    const filled = i < pl.hp;
+    ctx.fillStyle = filled ? "#ff3e24" : "rgba(255, 90, 90, 0.24)";
+    ctx.fillRect(hx, hy, 6, 5.5);
+    if (filled) {
+      ctx.fillStyle = "#ffe666";
+      ctx.fillRect(hx + 1.5, hy + 1.5, 1.5, 1.5);
+    }
+  }
+  const allTapes = state.tapesCollected >= state.totalTapes;
+  ctx.font = "bold 6.2px monospace";
+  ctx.fillStyle = allTapes ? (Math.floor(time * 5) % 2 === 0 ? "#ffe866" : "#7cf6ff") : "#7cf6ff";
+  ctx.fillText(allTapes ? "EXIT TV!" : "VHS:", 36, topY + 26);
+  const slotX = allTapes ? 72 : 55;
+  for (let i = 0; i < state.totalTapes; i++) {
+    const got = i < state.tapesCollected;
+    const sx = slotX + i * 9;
+    ctx.fillStyle = got ? "#ffe248" : "rgba(82, 118, 138, 0.45)";
+    ctx.fillRect(sx, topY + 21, 7, 5.5);
+    ctx.fillStyle = got ? "#141022" : "rgba(18, 22, 34, 0.7)";
+    ctx.fillRect(sx + 1, topY + 22.8, 1.6, 1.6);
+    ctx.fillRect(sx + 4.2, topY + 22.8, 1.6, 1.6);
+  }
+
+  // Compact Sanity & Crank Light Bars
+  const sanPct = Math.max(0, Math.min(1, pl.sanity / 100));
+  const batPct = Math.max(0, Math.min(1, pl.battery / 100));
+  ctx.font = "bold 6px monospace";
+  ctx.fillStyle = sanPct < 0.3 ? "#ff4268" : "#78f0ff";
+  ctx.fillText("SAN", 9, topY + 34.5);
+  ctx.fillStyle = "rgba(42, 68, 86, 0.65)";
+  ctx.fillRect(25, topY + 30, 38, 4.5);
+  ctx.fillStyle = sanPct < 0.3 ? "#ff3b48" : "#3ce8ff";
+  ctx.fillRect(25, topY + 30, Math.round(38 * sanPct), 4.5);
+
+  ctx.fillStyle = pl.cranking ? "#9effb8" : "#ffd154";
+  ctx.fillText(pl.cranking ? "CRK" : "LIT", 68, topY + 34.5);
+  ctx.fillStyle = "rgba(68, 56, 26, 0.65)";
+  ctx.fillRect(85, topY + 30, 38, 4.5);
+  ctx.fillStyle = pl.cranking ? "#7eff8e" : (batPct < 0.22 ? "#ff4824" : "#ffe248");
+  ctx.fillRect(85, topY + 30, Math.round(38 * batPct), 4.5);
+
+  // 2. Compact Top-Right Minimap
+  const mx = W - mapW - 5;
+  const my = topY;
+  ctx.fillStyle = "rgba(6, 8, 18, 0.74)";
+  ctx.fillRect(mx, my, mapW, mapH);
+  ctx.strokeStyle = "rgba(116, 232, 255, 0.45)";
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(mx + 0.5, my + 0.5, mapW - 1, mapH - 1);
+
+  const rooms = state.dungeon.rooms;
+  const apexKey = state.dungeon.apex ? state.dungeon.apex.roomKey : null;
+  const cellW = 7;
+  const cellH = 5;
+  const mcx = mx + mapW / 2;
+  const mcy = my + mapH / 2;
+  for (const r of rooms.values()) {
+    const neighborVisited =
+      rooms.get(`${r.gx + 1},${r.gy}`)?.visited ||
+      rooms.get(`${r.gx - 1},${r.gy}`)?.visited ||
+      rooms.get(`${r.gx},${r.gy + 1}`)?.visited ||
+      rooms.get(`${r.gx},${r.gy - 1}`)?.visited;
+    if (!r.visited && !neighborVisited) continue;
+    const dx = r.gx - room.gx;
+    const dy = r.gy - room.gy;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 2) continue;
+    const rx = mcx + dx * (cellW + 1.5) - cellW / 2;
+    const ry = mcy + dy * (cellH + 1.5) - cellH / 2;
+    const key = `${r.gx},${r.gy}`;
+    if (r === room) ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#fff4c2" : "#ffba42";
+    else if (!r.visited) ctx.fillStyle = "rgba(110, 150, 185, 0.34)";
+    else if (r.role === "exit") ctx.fillStyle = "#ffaa33";
+    else if (r.upgradePedestal && !r.upgradePedestal.collected) ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#ff68e8" : "#ffe866";
+    else if (r.rescueDog && !r.rescueDog.rescued) ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#ff82b8" : "#ffffff";
+    else if (r.role === "tape" && r.pickups.some((p) => p.type === "tape" && !p.collected)) ctx.fillStyle = "#3ceeff";
+    else if (r.mode === "sidescroll") ctx.fillStyle = "#76e8a4";
+    else ctx.fillStyle = "rgba(226, 174, 198, 0.72)";
+    ctx.fillRect(Math.round(rx), Math.round(ry), cellW, cellH);
+    if (key === apexKey && Math.floor(time * 7) % 2 === 0) {
+      ctx.fillStyle = "#ff2438";
+      ctx.fillRect(Math.round(rx + 2), Math.round(ry + 1), 3, 3);
+    }
+  }
+
+  // 2b. Compact Gear / Mysterious Treat / Poodle Zoomies Pill Strip (when unlocked or carrying treats)
+  const pUp = state.upgrades || {};
+  const pBadges = [];
+  if (pUp.spring_boots) pBadges.push("BOOTS");
+  if (pUp.sonic_soda) pBadges.push("B-SODA");
+  if (pUp.uv_lens) pBadges.push("UV");
+  const pDog = state.dog;
+  let stripText = "";
+  let stripCol = "#ffd998";
+  if (pDog && pDog.rescued) {
+    if (pDog.assistTimer > 0) {
+      stripText = `PUP ZOOM ${pDog.assistTimer.toFixed(0)}s • TREATS:${pDog.treats}`;
+      stripCol = "#9cfaff";
+    } else {
+      stripText = `PUP READY • TREATS:${pDog.treats}`;
+      stripCol = "#a8ffba";
+    }
+  } else if (pDog && pDog.treats > 0) {
+    stripText = `MYST. TREATS:${pDog.treats}`;
+  }
+  if (pBadges.length) {
+    stripText = stripText ? `${stripText} • [${pBadges.join(" ")}]` : `GEAR: [${pBadges.join(" ")}]`;
+  }
+  const tutOffsetY = stripText ? 12 : 0;
+  if (stripText) {
+    ctx.fillStyle = "rgba(8, 6, 18, 0.72)";
+    ctx.fillRect(5, topY + 40, W - 10, 10);
+    ctx.font = "bold 5.8px monospace";
+    ctx.textAlign = "left";
+    ctx.fillStyle = stripCol;
+    ctx.fillText(stripText.slice(0, 34), 9, topY + 47);
+  }
+
+  // 3. Progressive Tutorial Banner (compact portrait width right under HUD!)
+  if (state.mode === "playing" && state.tutorial && state.tutorial.active) {
+    const tut = state.tutorial;
+    const step = tut.steps[tut.stepIdx];
+    if (step) {
+      const isDone = tut.completeFlash > 0;
+      const bw = W - 12;
+      const bx = 6;
+      const by = topY + 42 + tutOffsetY;
+      ctx.fillStyle = "rgba(8, 7, 18, 0.80)";
+      ctx.fillRect(bx, by, bw, 25);
+      ctx.strokeStyle = isDone ? "rgba(88, 255, 146, 0.95)" : "rgba(104, 242, 255, 0.78)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 24);
+      ctx.textAlign = "center";
+      ctx.font = "bold 6.8px monospace";
+      ctx.fillStyle = isDone ? "#82ffaa" : "#ffffff";
+      ctx.fillText(isDone ? `✓ ${step.doneLabel}` : step.prompt, W / 2, by + 11);
+      ctx.font = "bold 5.8px monospace";
+      ctx.fillStyle = isDone ? "#b8ffd0" : "#8ef0ff";
+      ctx.fillText((isDone ? "NEXT TIP..." : step.hint).slice(0, 36), W / 2, by + 20);
+    }
+  }
+
+  // 4. Glowing CRT Subtitles (sits comfortably ABOVE the floating semi-transparent thumb controls!)
+  if (state.mode !== "title" && state.subtitle && state.subtitleTimer > 0) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, state.subtitleTimer * 1.4);
+    ctx.font = "bold 7px monospace";
+    ctx.textAlign = "center";
+    const lines = wrapTextLines(ctx, state.subtitle, W - 24).slice(0, 3);
+    const baseY = H - 104 - (lines.length - 1) * 10;
+    lines.forEach((line, idx) => {
+      const y = baseY + idx * 10;
+      const suffix = idx === lines.length - 1 && Math.floor(time * 3.5) % 2 === 0 ? " █" : "";
+      const txt = line + suffix;
+      const tw = ctx.measureText(txt).width + 10;
+      ctx.fillStyle = "rgba(8, 6, 16, 0.72)";
+      ctx.fillRect(Math.round(W / 2 - tw / 2), y - 7, Math.round(tw), 9.5);
+      ctx.fillStyle = "rgba(255, 86, 214, 0.72)";
+      ctx.fillText(txt, W / 2 - 0.8, y);
+      ctx.fillStyle = "rgba(88, 224, 255, 0.72)";
+      ctx.fillText(txt, W / 2 + 0.8, y);
+      ctx.fillStyle = "#fff6fd";
+      ctx.fillText(txt, W / 2, y);
+    });
+    ctx.restore();
+  }
+
+  // 5. Portrait-Centered Overlays (Title / Story Transmission / End)
+  if (state.mode === "title") {
+    ctx.fillStyle = "rgba(8, 6, 16, 0.58)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = "center";
+    const cy = Math.round(H * 0.40);
+    ctx.font = "bold 16px monospace";
+    ctx.fillStyle = "#ff3e14";
+    ctx.fillText("EXT3 // BACKROOMS", W / 2 - 1.5, cy);
+    ctx.fillStyle = "#18b8ff";
+    ctx.fillText("EXT3 // BACKROOMS", W / 2 + 1.5, cy);
+    ctx.fillStyle = "#fff5e4";
+    ctx.fillText("EXT3 // BACKROOMS", W / 2, cy);
+    ctx.font = "bold 7.5px monospace";
+    ctx.fillStyle = "#ffd778";
+    ctx.fillText("99 PROCEDURAL LIMINAL LEVELS", W / 2, cy + 18);
+    ctx.fillStyle = "#a2f2ff";
+    ctx.fillText("FIND 3 VHS TAPES → EXIT CRT TV", W / 2, cy + 36);
+    ctx.fillStyle = "#ff9cb4";
+    ctx.fillText("HOLD LIGHT • RUN FROM BACTERIA", W / 2, cy + 48);
+    if (Math.floor(time * 2.4) % 2 === 0) {
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 8.5px monospace";
+      ctx.fillText("[ TAP ANYWHERE TO ENTER LV00 ]", W / 2, cy + 78);
+    }
+  } else if (state.storyCard) {
+    const card = state.storyCard;
+    ctx.fillStyle = "rgba(5, 6, 14, 0.88)";
+    ctx.fillRect(0, 0, W, H);
+    const cy = Math.round(H * 0.34);
+    ctx.fillStyle = "rgba(82, 236, 255, 0.08)";
+    ctx.fillRect(10, cy - 20, W - 20, 128);
+    ctx.strokeStyle = "rgba(110, 240, 255, 0.65)";
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(10.5, cy - 19.5, W - 21, 127);
+    ctx.textAlign = "center";
+    ctx.font = "bold 7px monospace";
+    ctx.fillStyle = "#ffca48";
+    ctx.fillText(card.heading.slice(0, 30), W / 2, cy - 4);
+    ctx.font = "bold 7.2px monospace";
+    const lines = wrapTextLines(ctx, card.text, W - 32);
+    lines.forEach((line, i) => {
+      const y = cy + 18 + i * 13;
+      ctx.fillStyle = "#f2fbff";
+      ctx.fillText(line, W / 2, y);
+    });
+    if (Math.floor(time * 2.5) % 2 === 0) {
+      ctx.font = "bold 7px monospace";
+      ctx.fillStyle = "#7cf6ff";
+      ctx.fillText("[ TAP TO CONTINUE ]", W / 2, cy + 96);
+    }
+  } else if (state.mode === "gameover" || state.mode === "victory") {
+    const title = state.mode === "gameover" ? "SIGNAL LOST" : "ESCAPED LV99";
+    const sub = state.mode === "gameover" ? "TAP TO REWIND" : "END OF TAPE — TAP TO REPLAY";
+    ctx.fillStyle = "rgba(12, 4, 12, 0.76)";
+    ctx.fillRect(0, 0, W, H);
+    const cy = Math.round(H * 0.42);
+    ctx.textAlign = "center";
+    ctx.font = "bold 16px monospace";
+    ctx.fillStyle = "#ff3b28";
+    ctx.fillText(title, W / 2 - 1, cy);
+    ctx.fillStyle = "#fff0f4";
+    ctx.fillText(title, W / 2, cy);
+    if (Math.floor(time * 2.5) % 2 === 0) {
+      ctx.font = "bold 8px monospace";
+      ctx.fillStyle = "#ffd778";
+      ctx.fillText(sub, W / 2, cy + 26);
+    }
+  }
+
+  ctx.restore();
+}
+
+
+
+// ============================================================================
+// 10x DIGITAL FIDELITY: THEMED WALL PROPS, FLOOR DECOR, EASTER EGGS,
+// PERSPECTIVE PRISMS & ALIVE WHIMSY ATMOSPHERE!
+// ============================================================================
+function drawWallProps(ctx, room, pal, theme, time) {
+  const props = room.decor && room.decor.wallProps;
+  if (!props) return;
+  for (const p of props) {
+    const x = ROOM_OX + p.x;
+    const y = 21;
+    if (p.kind === "exit_sign") {
+      // Glowing retro green/red EXIT box sign!
+      ctx.fillStyle = "#16241c";
+      ctx.fillRect(x - 11, y - 2, 22, 9);
+      ctx.strokeStyle = "#48ff94";
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(x - 10.5, y - 1.5, 21, 8);
+      ctx.font = "bold 6px monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#7effb2";
+      ctx.fillText("EXIT", x, y + 4.5);
+      const g = ctx.createRadialGradient(x, y + 3, 2, x, y + 6, 20);
+      g.addColorStop(0, "rgba(72, 255, 148, 0.24)");
+      g.addColorStop(1, "rgba(72, 255, 148, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - 20, y - 10, 40, 34);
+    } else if (p.kind === "painting") {
+      // Crooked framed 1920s oil painting
+      ctx.save();
+      ctx.translate(x, y + 4);
+      ctx.rotate(0.05);
+      ctx.fillStyle = "#e8c468";
+      ctx.fillRect(-10, -6, 20, 12);
+      ctx.fillStyle = "#2b3d54";
+      ctx.fillRect(-8, -4, 16, 8);
+      ctx.fillStyle = "#d99e62";
+      ctx.fillRect(-8, 1, 16, 3);
+      ctx.fillStyle = "#fff1a8";
+      ctx.fillRect(3, -3, 2, 2);
+      ctx.restore();
+    } else if (p.kind === "sconce" || p.kind === "barn_lantern") {
+      const fl = 0.82 + 0.18 * Math.sin(time * 7 + x);
+      const g = ctx.createRadialGradient(x, y + 4, 1, x, y + 5, 22);
+      g.addColorStop(0, `rgba(255, 222, 130, ${0.42 * fl})`);
+      g.addColorStop(1, "rgba(255, 190, 90, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - 22, y - 12, 44, 38);
+      ctx.fillStyle = "#8a6228";
+      ctx.fillRect(x - 2, y + 1, 4, 7);
+      ctx.fillStyle = "#fff4b8";
+      ctx.fillRect(x - 3, y - 1, 6, 4);
+    } else if (p.kind === "room_num") {
+      ctx.fillStyle = "#e6be64";
+      ctx.fillRect(x - 9, y, 18, 8);
+      ctx.fillStyle = "#281018";
+      ctx.font = "bold 6px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(String(p.num), x, y + 6);
+    } else if (p.kind === "neon_bar" || p.kind === "marquee") {
+      const col = Math.floor(time * 2 + x) % 2 === 0 ? "#ff38c8" : "#3cf4ff";
+      const g = ctx.createRadialGradient(x, y + 4, 2, x, y + 5, 24);
+      g.addColorStop(0, col === "#ff38c8" ? "rgba(255,56,200,0.34)" : "rgba(60,244,255,0.34)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - 24, y - 12, 48, 36);
+      ctx.fillStyle = col;
+      ctx.fillRect(x - 12, y + 2, 24, 2.5);
+      if (p.kind === "marquee") {
+        ctx.font = "bold 5.5px monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#fff8d8";
+        ctx.fillText("PIZZA!", x, y + 10);
+      }
+    } else if (p.kind === "breaker" || p.kind === "gauge") {
+      ctx.fillStyle = "#2d323a";
+      ctx.fillRect(x - 7, y - 1, 14, 12);
+      ctx.strokeStyle = "#828e9e";
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(x - 6.5, y - 0.5, 13, 11);
+      ctx.fillStyle = Math.floor(time * 4 + x) % 2 === 0 ? "#ff4238" : "#48ff88";
+      ctx.fillRect(x - 4, y + 2, 2.5, 2.5);
+      ctx.fillStyle = "#ffe066";
+      ctx.fillRect(x + 1, y + 2, 3.5, 5);
+    } else if (p.kind === "rain_window" || p.kind === "sun_window") {
+      const isSun = p.kind === "sun_window";
+      ctx.fillStyle = "#2b3642";
+      ctx.fillRect(x - 13, y - 2, 26, 13);
+      ctx.fillStyle = isSun ? "#ffe896" : "#224a78";
+      ctx.fillRect(x - 11, y, 22, 9);
+      ctx.fillStyle = isSun ? "rgba(255, 255, 230, 0.7)" : "rgba(148, 224, 255, 0.55)";
+      if (!isSun) {
+        for (let r = 0; r < 5; r++) {
+          const ry = (y + ((time * 24 + r * 3.7 + x) % 8));
+          ctx.fillRect(x - 9 + r * 4.5, ry, 1, 2.5);
+        }
+      } else {
+        ctx.fillRect(x - 11, y + 4, 22, 1);
+        ctx.fillRect(x, y, 1, 9);
+      }
+    } else if (p.kind === "abc_banner" || p.kind === "crayon_sun") {
+      const cols = ["#ff5278", "#ffe248", "#48e8ff", "#7eff8e"];
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = cols[i];
+        ctx.beginPath();
+        ctx.moveTo(x - 14 + i * 7, y);
+        ctx.lineTo(x - 7 + i * 7, y);
+        ctx.lineTo(x - 10.5 + i * 7, y + 7);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (p.kind === "clock" || p.kind === "pool_clock") {
+      ctx.fillStyle = "#f4f2eb";
+      ctx.beginPath();
+      ctx.arc(x, y + 4, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#2b2832";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x, y + 4);
+      ctx.lineTo(x + Math.cos(time * 0.5) * 3.5, y + 4 + Math.sin(time * 0.5) * 3.5);
+      ctx.stroke();
+    } else if (p.kind === "tile_arch") {
+      ctx.fillStyle = "rgba(18, 34, 48, 0.35)";
+      ctx.beginPath();
+      ctx.arc(x, y + 5, 8, Math.PI, 0);
+      ctx.lineTo(x + 8, y + 12);
+      ctx.lineTo(x - 8, y + 12);
+      ctx.closePath();
+      ctx.fill();
+    } else if (p.kind === "bulletin" || p.kind === "sticky_wall") {
+      ctx.fillStyle = "#9c6d3b";
+      ctx.fillRect(x - 11, y - 1, 22, 11);
+      ctx.fillStyle = "#ffe866";
+      ctx.fillRect(x - 8, y + 1, 4, 4);
+      ctx.fillStyle = "#8cf6ff";
+      ctx.fillRect(x - 2, y + 2, 5, 4);
+      ctx.fillStyle = "#ff94b8";
+      ctx.fillRect(x + 5, y + 1, 4, 4);
+    }
+  }
+}
+
+function drawRoomDecor(ctx, room, pal, theme, time) {
+  const decor = room.decor;
+  if (!decor) return;
+
+  // Ambient Occlusion wall-floor contact shadow around all 4 edges (instant 3D depth!)
+  const aoL = ctx.createLinearGradient(ROOM_OX, 0, ROOM_OX + 10, 0);
+  aoL.addColorStop(0, "rgba(10, 8, 18, 0.32)");
+  aoL.addColorStop(1, "rgba(10, 8, 18, 0)");
+  ctx.fillStyle = aoL;
+  ctx.fillRect(ROOM_OX, ROOM_OY, 10, ROOM_H);
+
+  const aoR = ctx.createLinearGradient(ROOM_OX + ROOM_W, 0, ROOM_OX + ROOM_W - 10, 0);
+  aoR.addColorStop(0, "rgba(10, 8, 18, 0.32)");
+  aoR.addColorStop(1, "rgba(10, 8, 18, 0)");
+  ctx.fillStyle = aoR;
+  ctx.fillRect(ROOM_OX + ROOM_W - 10, ROOM_OY, 10, ROOM_H);
+
+  const aoB = ctx.createLinearGradient(0, ROOM_OY + ROOM_H, 0, ROOM_OY + ROOM_H - 10);
+  aoB.addColorStop(0, "rgba(10, 8, 18, 0.36)");
+  aoB.addColorStop(1, "rgba(10, 8, 18, 0)");
+  ctx.fillStyle = aoB;
+  ctx.fillRect(ROOM_OX, ROOM_OY + ROOM_H - 10, ROOM_W, 10);
+
+  // Rugs, Runners, Mats & Crosswalks
+  for (const rug of decor.rugs || []) {
+    if (rug.kind === "runner") {
+      const rx = ROOM_OX + rug.x;
+      const ry = ROOM_OY + rug.y;
+      ctx.fillStyle = rug.color;
+      ctx.fillRect(rx, ry, rug.w, rug.h);
+      ctx.strokeStyle = rug.trim;
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(rx + 2.5, ry + 2.5, rug.w - 5, rug.h - 5);
+      // Ornate gold diamond motif down the carpet runner
+      ctx.fillStyle = "rgba(248, 206, 108, 0.36)";
+      for (let dy = ry + 14; dy < ry + rug.h - 14; dy += 22) {
+        ctx.beginPath();
+        ctx.moveTo(rx + rug.w / 2, dy - 6);
+        ctx.lineTo(rx + rug.w / 2 + 8, dy);
+        ctx.lineTo(rx + rug.w / 2, dy + 6);
+        ctx.lineTo(rx + rug.w / 2 - 8, dy);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (rug.kind === "stain") {
+      ctx.fillStyle = "rgba(74, 58, 18, 0.22)";
+      ctx.beginPath();
+      ctx.ellipse(ROOM_OX + rug.x, ROOM_OY + rug.y, rug.w * 0.5, rug.h * 0.5, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (rug.kind === "star_mat") {
+      const rx = ROOM_OX + rug.x;
+      const ry = ROOM_OY + rug.y;
+      ctx.fillStyle = "rgba(62, 134, 248, 0.28)";
+      ctx.fillRect(rx, ry, rug.w, rug.h);
+      ctx.strokeStyle = "rgba(255, 224, 86, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(rx + 1, ry + 1, rug.w - 2, rug.h - 2);
+    } else if (rug.kind === "neon_ring") {
+      ctx.strokeStyle = "rgba(255, 56, 200, 0.42)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ROOM_OX + rug.x, ROOM_OY + rug.y, rug.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(60, 244, 255, 0.36)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(ROOM_OX + rug.x, ROOM_OY + rug.y, rug.r - 6, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (rug.kind === "crosswalk") {
+      ctx.fillStyle = "rgba(235, 242, 255, 0.24)";
+      for (let cx = ROOM_OX + 18; cx < ROOM_OX + ROOM_W - 24; cx += 24) {
+        ctx.fillRect(cx, ROOM_OY + rug.y + 4, 14, 5);
+        ctx.fillRect(cx, ROOM_OY + rug.y + 16, 14, 5);
+      }
+    }
+  }
+
+  // Tactile Scattered Floor Details (swaying wheat, papers, grates, flowers, crayon scribbles!)
+  for (const d of decor.details || []) {
+    const x = ROOM_OX + d.x;
+    const y = ROOM_OY + d.y;
+    if (d.kind === "wheat") {
+      const sway = Math.sin(time * 2.6 + d.x * 0.08) * 2.2;
+      ctx.strokeStyle = "#e8c852";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x - 3, y + 4);
+      ctx.lineTo(x - 3 + sway, y - 5);
+      ctx.moveTo(x, y + 4);
+      ctx.lineTo(x + sway * 1.1, y - 7);
+      ctx.moveTo(x + 3, y + 4);
+      ctx.lineTo(x + 3 + sway * 0.9, y - 4);
+      ctx.stroke();
+    } else if (d.kind === "flower") {
+      ctx.fillStyle = "#52a848";
+      ctx.fillRect(x, y, 1.5, 4);
+      ctx.fillStyle = d.seed % 2 === 0 ? "#fff4a8" : "#ff8cb8";
+      ctx.fillRect(x - 1.5, y - 2, 4, 3);
+    } else if (d.kind === "paper") {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate((d.seed % 7 - 3) * 0.16);
+      ctx.fillStyle = "rgba(246, 242, 224, 0.78)";
+      ctx.fillRect(-4, -3, 8, 6);
+      ctx.fillStyle = "rgba(62, 68, 84, 0.45)";
+      ctx.fillRect(-2.5, -1, 5, 1);
+      ctx.fillRect(-2.5, 1, 3.5, 1);
+      ctx.restore();
+    } else if (d.kind === "grate") {
+      ctx.fillStyle = "rgba(14, 16, 20, 0.56)";
+      ctx.fillRect(x - 7, y - 5, 14, 10);
+      ctx.fillStyle = "rgba(130, 142, 152, 0.52)";
+      for (let gx = x - 5; gx <= x + 5; gx += 3) ctx.fillRect(gx, y - 4, 1, 8);
+    } else if (d.kind === "cable") {
+      ctx.strokeStyle = "rgba(24, 22, 32, 0.65)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x - 10, y);
+      ctx.quadraticCurveTo(x, y + 5, x + 10, y - 2);
+      ctx.stroke();
+    } else if (d.kind === "crayon_scribble") {
+      ctx.strokeStyle = d.seed % 3 === 0 ? "#ff4e88" : d.seed % 3 === 1 ? "#3ceeff" : "#ffe248";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 1.6);
+      ctx.stroke();
+    } else if (d.kind === "confetti") {
+      ctx.fillStyle = d.seed % 2 === 0 ? "#ff42c8" : "#42f4ff";
+      ctx.fillRect(x, y, 2.5, 2.5);
+      ctx.fillStyle = "#ffe842";
+      ctx.fillRect(x + 4, y - 2, 2, 2);
+    } else if (d.kind === "tile_glint") {
+      const gl = 0.25 + 0.45 * Math.sin(time * 3 + d.seed);
+      ctx.fillStyle = `rgba(255, 255, 255, ${gl})`;
+      ctx.fillRect(x, y, 3, 1);
+      ctx.fillRect(x + 1, y - 1, 1, 3);
+    }
+  }
+}
+
+function drawPrismPad(ctx, pad, state, time) {
+  const px = ROOM_OX + pad.x;
+  const py = ROOM_OY + pad.y;
+  const pulse = 0.7 + 0.3 * Math.sin(time * 5.0);
+  const close = state && Math.hypot(state.player.x - pad.x, state.player.y - pad.y) < 38;
+
+  ctx.save();
+  const g = ctx.createRadialGradient(px, py, 2, px, py, 24);
+  g.addColorStop(0, pad.active ? "rgba(255, 224, 86, 0.58)" : "rgba(72, 236, 255, 0.42)");
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(px - 24, py - 24, 48, 48);
+
+  // Rotating Escher diamond prism on the floor!
+  ctx.translate(px, py);
+  ctx.rotate(time * (pad.active ? 1.8 : 0.7));
+  ctx.strokeStyle = pad.active ? "#ffe866" : `rgba(104, 246, 255, ${0.7 + 0.3 * pulse})`;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(-9, -9, 18, 18);
+  ctx.strokeStyle = "#ff42b8";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(-5.5, -5.5, 11, 11);
+  ctx.restore();
+
+  const tag =
+    pad.kind === "iso" ? (pad.active ? "[E] FLAT VIEW" : "[E] 3D TILT") :
+    pad.kind === "tiny" ? (pad.active ? "[E] NORMAL" : "[E] TINY MODE") :
+    (pad.active ? "[E] NORMAL" : "[E] GIANT MODE");
+  ctx.font = "bold 6.2px monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(8, 6, 18, 0.78)";
+  ctx.fillRect(Math.round(px - 28), Math.round(py - 21), 56, 8.5);
+  ctx.fillStyle = close ? "#ffe866" : "#9cfaff";
+  ctx.fillText(tag, Math.round(px), Math.round(py - 14.5));
+}
+
+function drawEasterEgg(ctx, ex, ey, egg, state, time) {
+  const bob = Math.sin(time * 3.8 + ex) * 1.5;
+  const close = state && Math.hypot(state.player.x - egg.x, state.player.y - egg.y) < 38;
+
+  // Faint whimsical golden twinkle
+  if (!egg.found) {
+    const sp = 0.45 + 0.55 * Math.sin(time * 6 + ex);
+    ctx.fillStyle = `rgba(255, 240, 148, ${0.42 * sp})`;
+    ctx.beginPath();
+    ctx.arc(ex, ey - 3, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.save();
+  ctx.translate(Math.round(ex), Math.round(ey + bob));
+  if (egg.id === "rubber_duck") {
+    ctx.fillStyle = "#ffe036";
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 6, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(3, -3.5, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ff6820";
+    ctx.fillRect(5.5, -4, 3, 1.8);
+    ctx.fillStyle = "#121018";
+    ctx.fillRect(3.5, -4.5, 1.2, 1.2);
+  } else if (egg.id === "plush_dino") {
+    ctx.fillStyle = "#52d878";
+    ctx.fillRect(-4, -5, 7, 9);
+    ctx.fillRect(1, -8, 5, 4);
+    ctx.fillStyle = "#ffe866";
+    ctx.fillRect(-6, -4, 2, 2);
+    ctx.fillRect(-6, -1, 2, 2);
+    ctx.fillStyle = "#121018";
+    ctx.fillRect(4, -7, 1.2, 1.2);
+  } else if (egg.id === "gramophone") {
+    ctx.fillStyle = "#6e3e1e";
+    ctx.fillRect(-6, 0, 12, 6);
+    ctx.fillStyle = "#f0c858";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(7, -8);
+    ctx.lineTo(1, -10);
+    ctx.closePath();
+    ctx.fill();
+  } else if (egg.id === "party_note") {
+    ctx.fillStyle = "#ffe854";
+    ctx.fillRect(-5, -5, 10, 10);
+    ctx.fillStyle = "#14101c";
+    ctx.font = "bold 7px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("=)", 0, 2);
+  } else if (egg.id === "paper_boat") {
+    ctx.fillStyle = "#f4f6ff";
+    ctx.beginPath();
+    ctx.moveTo(-7, 1);
+    ctx.lineTo(7, 1);
+    ctx.lineTo(4, 5);
+    ctx.lineTo(-4, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-4, 1);
+    ctx.lineTo(0, -6);
+    ctx.lineTo(4, 1);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    // Squeaky bone / chalk door / arcade sticker
+    ctx.fillStyle = egg.id === "squeaky_bone" ? "#ff58b8" : "#7cf6ff";
+    ctx.fillRect(-5, -4, 10, 8);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-5, -4, 10, 8);
+  }
+  ctx.restore();
+
+  if (close) {
+    ctx.font = "bold 6.2px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(8, 6, 16, 0.82)";
+    ctx.fillRect(Math.round(ex - 26), Math.round(ey - 19), 52, 8.5);
+    ctx.fillStyle = egg.found ? "#a8f6ff" : "#ffe866";
+    ctx.fillText(egg.found ? "SECRET ✓" : "[E] SECRET", Math.round(ex), Math.round(ey - 12.5));
+  }
+}
+
+function drawWhimsyAtmosphere(ctx, room, pal, theme, state, time) {
+  const cfg = state && state.dungeon ? state.dungeon.levelConfig : null;
+  const whimsy = (cfg && cfg.whimsy) || "dust_motes";
+  const ruleId = cfg && cfg.rule ? cfg.rule.id : "";
+
+  ctx.save();
+  // 1. Diagonal golden sunbeams on Lobby / Meadow / Courtyard!
+  if (whimsy === "dust_sunbeams" || whimsy === "wheat_pollen" || whimsy === "petals") {
+    const beamGrad = ctx.createLinearGradient(ROOM_OX + 40, ROOM_OY, ROOM_OX + 170, ROOM_OY + ROOM_H);
+    beamGrad.addColorStop(0, "rgba(255, 246, 196, 0.13)");
+    beamGrad.addColorStop(1, "rgba(255, 246, 196, 0)");
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(ROOM_OX + 44, ROOM_OY);
+    ctx.lineTo(ROOM_OX + 104, ROOM_OY);
+    ctx.lineTo(ROOM_OX + 190, ROOM_OY + ROOM_H);
+    ctx.lineTo(ROOM_OX + 120, ROOM_OY + ROOM_H);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 2. Floating Theme-Specific Whimsy Motes (dust, bubbles, petals, stars, fireflies, sparks!)
+  const count = 14;
+  for (let i = 0; i < count; i++) {
+    const seed = i * 47.3 + (room.decor ? room.decor.seed * 0.01 : 0);
+    let px = ROOM_OX + ((Math.sin(seed) * 0.5 + 0.5) * ROOM_W + Math.sin(time * 0.6 + i) * 14 + ROOM_W) % ROOM_W;
+    let py = ROOM_OY + (((i * 29 + time * (whimsy === "bubbles" || whimsy === "void_embers" ? -14 : 10)) % ROOM_H) + ROOM_H) % ROOM_H;
+    const tw = 0.45 + 0.55 * Math.sin(time * 4.2 + i * 1.9);
+
+    if (whimsy === "bubbles") {
+      ctx.strokeStyle = `rgba(196, 255, 252, ${0.42 * tw})`;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.arc(px, py, 1.8 + (i % 2), 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (whimsy === "petals") {
+      ctx.fillStyle = i % 2 === 0 ? `rgba(255, 176, 206, ${0.65 * tw})` : `rgba(176, 255, 224, ${0.6 * tw})`;
+      ctx.fillRect(px, py, 2.5, 1.5);
+    } else if (whimsy === "crayon_stars") {
+      ctx.fillStyle = i % 3 === 0 ? "#ffe866" : i % 3 === 1 ? "#ff6ca8" : "#6cf6ff";
+      ctx.globalAlpha = 0.55 * tw;
+      ctx.fillRect(px - 1.5, py, 3, 1);
+      ctx.fillRect(px, py - 1.5, 1, 3);
+      ctx.globalAlpha = 1;
+    } else if (whimsy === "neon_sparks" || whimsy === "electric_sparks") {
+      ctx.fillStyle = whimsy === "electric_sparks" ? `rgba(98, 244, 255, ${0.85 * tw})` : (i % 2 === 0 ? `rgba(255, 68, 214, ${0.75 * tw})` : `rgba(72, 246, 255, ${0.75 * tw})`);
+      ctx.fillRect(px, py, 2, 2);
+    } else if (whimsy === "fireflies" || whimsy === "gold_motes" || whimsy === "wheat_pollen") {
+      ctx.fillStyle = `rgba(255, 236, 132, ${0.68 * tw})`;
+      ctx.fillRect(px, py, 2, 2);
+    } else if (whimsy === "void_embers") {
+      ctx.fillStyle = i % 2 === 0 ? `rgba(255, 58, 72, ${0.65 * tw})` : `rgba(72, 236, 255, ${0.55 * tw})`;
+      ctx.fillRect(px, py, 1.8, 1.8);
+    } else {
+      ctx.fillStyle = `rgba(255, 248, 214, ${0.38 * tw})`;
+      ctx.fillRect(px, py, 1.6, 1.6);
+    }
+  }
+
+  // 3. Pipe Dreams Pressurized Wall Steam Jets!
+  for (const v of room.steamVents || []) {
+    const burst = Math.max(0, Math.sin(time * 2.1 + v.phase));
+    if (burst > 0.25) {
+      for (let k = 0; k < 4; k++) {
+        const sx = ROOM_OX + v.x + Math.sin(time * 5 + k) * 4;
+        const sy = ROOM_OY + v.y + k * 9 + ((time * 26) % 10);
+        ctx.fillStyle = `rgba(226, 242, 255, ${(0.22 - k * 0.04) * burst})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 4 + k * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // 4. Level 97 (THE LIGHTHOUSE) — Rotating Golden Lighthouse Searchlight Sweep!
+  if (ruleId === "lighthouse") {
+    const lx = ROOM_OX + ROOM_W / 2;
+    const ly = ROOM_OY + 16;
+    const angle = time * 0.72;
+    const beam = ctx.createRadialGradient(lx, ly, 4, lx, ly, 240);
+    beam.addColorStop(0, "rgba(255, 244, 168, 0.38)");
+    beam.addColorStop(0.6, "rgba(255, 224, 118, 0.16)");
+    beam.addColorStop(1, "rgba(255, 210, 90, 0)");
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(lx, ly);
+    ctx.arc(lx, ly, 240, angle - 0.22, angle + 0.22);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 5. Level 94 (MOTION) — Authentic Day / Night Stop-Motion Cycle!
+  if (ruleId === "motion" && state && state.motionNightBlend > 0.02) {
+    ctx.fillStyle = `rgba(10, 8, 28, ${state.motionNightBlend * 0.56})`;
+    ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+  }
+
+  ctx.restore();
+}
+
+function drawUpgradePedestal(ctx, ux, uy, up, state, time) {
+  const pulse = 0.72 + 0.28 * Math.sin(time * 5.2);
+  const bob = Math.sin(time * 4.4) * 2.5;
+  const close = state && Math.hypot(state.player.x - up.x, state.player.y - up.y) < 42;
+
+  ctx.save();
+  // Radiant holographic plinth glow
+  const g = ctx.createRadialGradient(ux, uy - 4, 2, ux, uy - 4, 30);
+  g.addColorStop(0, `rgba(122, 246, 255, ${0.58 * pulse})`);
+  g.addColorStop(0.55, `rgba(255, 86, 214, ${0.28 * pulse})`);
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(ux - 30, uy - 34, 60, 60);
+
+  // Heavy retro Async laboratory plinth base
+  ctx.fillStyle = "#1b2234";
+  ctx.fillRect(Math.round(ux - 11), Math.round(uy + 2), 22, 7);
+  ctx.fillStyle = "#485878";
+  ctx.fillRect(Math.round(ux - 9), Math.round(uy), 18, 3);
+  ctx.fillStyle = "#8ef6ff";
+  ctx.fillRect(Math.round(ux - 7), Math.round(uy + 1), 14, 1.5);
+
+  // Floating practical artifact icon above plinth!
+  const iy = Math.round(uy - 10 + bob);
+  if (up.id === "spring_boots") {
+    // Coiled golden-cyan Spring Boots!
+    ctx.strokeStyle = "#8ef6ff";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(ux - 4, iy + 5); ctx.lineTo(ux + 4, iy + 3); ctx.lineTo(ux - 4, iy + 1); ctx.lineTo(ux + 4, iy - 1);
+    ctx.stroke();
+    ctx.fillStyle = "#ffe248";
+    ctx.fillRect(Math.round(ux - 6), iy - 6, 12, 6);
+    ctx.fillStyle = "#ff4e88";
+    ctx.fillRect(Math.round(ux - 6), iy - 2, 12, 2);
+  } else if (up.id === "sonic_soda") {
+    // Fizzy cyan/red B-Soda pressurized canister!
+    ctx.fillStyle = "#2ce8ff";
+    ctx.fillRect(Math.round(ux - 5), iy - 7, 10, 13);
+    ctx.fillStyle = "#ff3b68";
+    ctx.fillRect(Math.round(ux - 5), iy - 2, 10, 4);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(Math.round(ux - 4), iy - 8, 8, 2);
+  } else {
+    // UV Phantom Lens crystal prism!
+    ctx.fillStyle = "#b878ff";
+    ctx.beginPath();
+    ctx.moveTo(ux, iy - 8);
+    ctx.lineTo(ux + 7, iy);
+    ctx.lineTo(ux, iy + 7);
+    ctx.lineTo(ux - 7, iy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#9cfaff";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  // Clear floating name & prompt badge
+  ctx.font = "bold 6.2px monospace";
+  ctx.textAlign = "center";
+  const label = close ? `[E] GET ${up.name}` : up.name;
+  const tw = ctx.measureText(label).width + 8;
+  ctx.fillStyle = "rgba(8, 6, 20, 0.86)";
+  ctx.fillRect(Math.round(ux - tw / 2), Math.round(uy - 28), Math.round(tw), 9);
+  ctx.strokeStyle = close ? "#ffe866" : "#7cf6ff";
+  ctx.lineWidth = 0.9;
+  ctx.strokeRect(Math.round(ux - tw / 2) + 0.5, Math.round(uy - 28) + 0.5, Math.round(tw) - 1, 8);
+  ctx.fillStyle = close ? "#ffe866" : "#b8faff";
+  ctx.fillText(label, Math.round(ux), Math.round(uy - 21.5));
+  ctx.restore();
+}
+
+function drawCrackedVault(ctx, vx, vy, cv, state, time) {
+  const hasSoda = !!(state && state.upgrades && state.upgrades.sonic_soda);
+  const close = state && Math.hypot(state.player.x - cv.x, state.player.y - cv.y) < 52;
+  const shimmer = 0.55 + 0.45 * Math.sin(time * 4.5);
+
+  ctx.save();
+  // Reinforced riveted steel vault cube
+  ctx.fillStyle = "rgba(6, 8, 16, 0.45)";
+  ctx.fillRect(Math.round(vx - 11), Math.round(vy + 4), 22, 6);
+  ctx.fillStyle = "#2b3244";
+  ctx.fillRect(Math.round(vx - 11), Math.round(vy - 12), 22, 18);
+  ctx.strokeStyle = "#6e809e";
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(Math.round(vx - 10.5), Math.round(vy - 11.5), 21, 17);
+
+  // Corner steel rivets
+  ctx.fillStyle = "#9cb0cc";
+  ctx.fillRect(Math.round(vx - 9), Math.round(vy - 10), 2, 2);
+  ctx.fillRect(Math.round(vx + 7), Math.round(vy - 10), 2, 2);
+  ctx.fillRect(Math.round(vx - 9), Math.round(vy + 2), 2, 2);
+  ctx.fillRect(Math.round(vx + 7), Math.round(vy + 2), 2, 2);
+
+  // Glowing golden-cyan fracture crack running across the front face!
+  ctx.strokeStyle = hasSoda
+    ? `rgba(108, 255, 198, ${0.7 + 0.3 * shimmer})`
+    : `rgba(255, 196, 82, ${0.55 + 0.4 * shimmer})`;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(vx - 6, vy - 9);
+  ctx.lineTo(vx - 1, vy - 4);
+  ctx.lineTo(vx + 3, vy - 6);
+  ctx.lineTo(vx + 6, vy + 2);
+  ctx.stroke();
+
+  if (close || hasSoda) {
+    const label = hasSoda ? "[SPACE] B-SODA!" : "SEALED [NEED B-SODA]";
+    ctx.font = "bold 5.8px monospace";
+    ctx.textAlign = "center";
+    const tw = ctx.measureText(label).width + 8;
+    ctx.fillStyle = "rgba(8, 6, 18, 0.86)";
+    ctx.fillRect(Math.round(vx - tw / 2), Math.round(vy - 24), Math.round(tw), 8.5);
+    ctx.fillStyle = hasSoda ? "#8effbe" : "#ffbe7a";
+    ctx.fillText(label, Math.round(vx), Math.round(vy - 17.8));
+  }
+  ctx.restore();
+}

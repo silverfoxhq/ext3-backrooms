@@ -1,0 +1,18 @@
+{
+  "name": "EXT3 // Backrooms 99",
+  "short_name": "EXT3",
+  "description": "Jagged CRT Backrooms Survival Crawler — 99 procedural levels, 2D Silo shafts, Exit CRT TV VHS ritual, and hidden secrets.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#07060a",
+  "theme_color": "#07060a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

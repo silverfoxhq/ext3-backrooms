@@ -1,0 +1,2386 @@
+import { LiminalAudio } from "./audio.js";
+import { CRTPostProcessor } from "./crtShader.js";
+import { generateDungeon, ROOM_COLS, ROOM_ROWS, TILE, TILE_SIZE } from "./dungeon.js";
+import { getLevelConfig } from "./levels.js";
+import { BASE_H, BASE_W, renderCRTOSD, renderPortraitCRTOSD, renderRoomLayer, ROOM_H, ROOM_OX, ROOM_W } from "./roomRenderer.js";
+import { SpriteBank } from "./sprites.js";
+import { getTransitionStory, MYSTERIOUS_TREAT_LINES, POODLE_RESCUE_STORY } from "./story.js";
+
+const glCanvas = document.getElementById("gl-canvas");
+const crt = new CRTPostProcessor(glCanvas);
+const audio = new LiminalAudio();
+const sprites = new SpriteBank();
+
+const RES_PRESETS = [
+  { w: 320, h: 240, label: "320×240" },
+  { w: 384, h: 288, label: "384×288" },
+  { w: 480, h: 360, label: "480×360" },
+];
+const bufCanvas = document.createElement("canvas");
+bufCanvas.width = BASE_W;
+bufCanvas.height = BASE_H;
+const bufCtx = bufCanvas.getContext("2d");
+bufCtx.imageSmoothingEnabled = false;
+
+const outCanvas = document.createElement("canvas");
+outCanvas.width = BASE_W;
+outCanvas.height = BASE_H;
+const outCtx = outCanvas.getContext("2d");
+outCtx.imageSmoothingEnabled = false;
+
+const portCanvas = document.createElement("canvas");
+portCanvas.width = 192;
+portCanvas.height = 416;
+const portCtx = portCanvas.getContext("2d");
+portCtx.imageSmoothingEnabled = false;
+
+const portraitCam = { x: (BASE_W - 192) / 2 };
+
+const keys = new Set();
+let rightMouseHeld = false;
+
+const touchInput = {
+  active: false,
+  mode: "auto", // "auto" | "on" | "off"
+  stickPointerId: null,
+  stickX: 0,
+  stickY: 0,
+  crankPointerId: null,
+  cranking: false,
+};
+
+const TOUCH_TUTORIAL_STEPS = [
+  {
+    id: "move",
+    prompt: "DRAG THE LEFT STICK TO MOVE",
+    hint: "Walk around the Lobby — push Up in Silos to jump & climb",
+    doneLabel: "MOVEMENT READY",
+  },
+  {
+    id: "pulse",
+    prompt: "TAP [PULSE] TO FIGHT MONSTERS",
+    hint: "Defeats small entities & shoves shifting furniture",
+    doneLabel: "PULSE READY",
+  },
+  {
+    id: "dash",
+    prompt: "TAP [DASH] TO PHASE DASH",
+    hint: "Jumps safely over open pitfalls & bursts across water",
+    doneLabel: "PHASE DASH READY",
+  },
+  {
+    id: "flashlight",
+    prompt: "HOLD [CRANK LIGHT] TO BRIGHTEN BEAM",
+    hint: "Hold 2s for max light • Let go & it dims slowly",
+    doneLabel: "CRANK LIGHT READY",
+  },
+  {
+    id: "explore",
+    prompt: "FIND 3 VHS TAPES → TAP [USE] AT EXIT TV",
+    hint: "Grab Almond Water for Sanity • Tap [PAUSE] for Field Guide",
+    doneLabel: "GOOD LUCK — TAP [PAUSE] FOR HELP",
+  },
+];
+
+const TUTORIAL_STEPS = [
+  {
+    id: "move",
+    prompt: "PRESS [WASD] OR ARROWS TO MOVE",
+    hint: "Walk around the Lobby to explore",
+    doneLabel: "MOVEMENT READY",
+  },
+  {
+    id: "pulse",
+    prompt: "PRESS [SPACE] OR CLICK TO PULSE",
+    hint: "Fights small monsters & shoves shifting furniture",
+    doneLabel: "PULSE READY",
+  },
+  {
+    id: "dash",
+    prompt: "PRESS [SHIFT] TO PHASE DASH",
+    hint: "Jumps safely over open pitfalls & dodges monsters",
+    doneLabel: "PHASE DASH READY",
+  },
+  {
+    id: "flashlight",
+    prompt: "HOLD [F] OR RIGHT-CLICK TO CRANK LIGHT",
+    hint: "Hold 2s for full brightness • Let go & it dims slowly",
+    doneLabel: "CRANK LIGHT READY",
+  },
+  {
+    id: "explore",
+    prompt: "COLLECT 3 VHS TAPES → PLUG INTO EXIT CRT TV",
+    hint: "Grab Almond Water for Sanity & enter a glowing doorway!",
+    doneLabel: "GOOD LUCK — PRESS [ESC] FOR CONTROLS",
+  },
+];
+
+const state = {
+  mode: "title", // "title" | "playing" | "gameover" | "victory"
+  paused: false,
+  dungeon: null,
+  currentRoom: null,
+  prevRoom: null,
+  transition: null,
+  storyCard: null, // { text, timer, maxTimer, nextLevel, heading }
+  player: null,
+  dog: {
+    rescued: false,
+    x: ROOM_W / 2 - 20,
+    y: ROOM_H / 2 + 16,
+    vy: 0,
+    dir: "right",
+    treats: 0,
+    assistTimer: 0,    // >0: carrying your flashlight ahead of you (6.5s)
+    cooldown: 0,       // >0: panting/resting cooldown so it's helpful but balanced (14s)
+    bubbleText: "",
+    bubbleTimer: 0,
+    growlCd: 0,
+    moving: false,
+  },
+  tapesCollected: 0,
+  totalTapes: 3,
+  easterEggsFound: 0,
+  upgrades: {
+    spring_boots: false,
+    sonic_soda: false,
+    uv_lens: false,
+  },
+  motionNightBlend: 0,
+  perspective: {
+    isoTarget: 0,
+    isoBlend: 0,
+    targetScale: 1.0,
+    playerScale: 1.0,
+  },
+  elapsed: 0,
+  pulses: [],
+  particles: [],
+  trails: [],
+  subtitle: "",
+  subtitleTimer: 0,
+  tearBoost: 0,
+  flash: 0,
+  drawPlayerInThisRoom: true,
+  sanityTickCd: 0,
+  tutorial: {
+    active: true,
+    stepIdx: 0,
+    completeFlash: 0,
+    moveDist: 0,
+    lightHeld: 0,
+    steps: TUTORIAL_STEPS,
+  },
+};
+
+function resetTutorial() {
+  state.tutorial.active = true;
+  state.tutorial.stepIdx = 0;
+  state.tutorial.completeFlash = 0;
+  state.tutorial.moveDist = 0;
+  state.tutorial.lightHeld = 0;
+  try { localStorage.removeItem("ext3_tut_done"); } catch {}
+}
+
+function completeTutorialStep(stepId) {
+  const tut = state.tutorial;
+  if (!tut.active || tut.completeFlash > 0) return;
+  const cur = tut.steps[tut.stepIdx];
+  if (!cur || cur.id !== stepId) return;
+  tut.completeFlash = 0.72;
+  audio.playPickup(false);
+}
+
+try {
+  if (localStorage.getItem("ext3_tut_done") === "1") {
+    state.tutorial.active = false;
+  }
+} catch {}
+
+function syncLevelDialUI(levelNum) {
+  const slider = document.getElementById("opt-level");
+  const label = document.getElementById("val-level");
+  const tLbl = document.getElementById("t-lbl-lvl");
+  const code = `LV${String(levelNum).padStart(2, "0")}`;
+  if (slider) slider.value = String(levelNum);
+  if (label) label.textContent = code;
+  if (tLbl) tLbl.textContent = code;
+}
+
+function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false) {
+  const clamped = Math.max(0, Math.min(99, Math.floor(levelNum)));
+  const dungeon = generateDungeon(clamped, customSeed);
+  const cfg = dungeon.levelConfig;
+  const keepSanity = state.player && clamped > 0 ? Math.max(55, state.player.sanity) : 100;
+  const keepBatt = state.player && clamped > 0 ? Math.max(40, state.player.battery) : 35;
+
+  state.dungeon = dungeon;
+  state.currentRoom = dungeon.rooms.get(dungeon.startKey);
+  state.prevRoom = null;
+  state.transition = null;
+  state.storyCard = null;
+  state.tapesCollected = 0;
+  state.totalTapes = dungeon.totalTapes;
+  state.perspective = { isoTarget: 0, isoBlend: 0, targetScale: 1.0, playerScale: 1.0 };
+  state.motionNightBlend = 0;
+  state.pulses = [];
+  state.particles = [];
+  state.trails = [];
+  state.tearBoost = 0.65;
+  state.flash = 0;
+  if (clamped === 0) state.elapsed = 0;
+
+  if (resetCompanion || clamped === 0) {
+    state.dog.rescued = false;
+    state.dog.treats = 0;
+    state.dog.assistTimer = 0;
+    state.dog.cooldown = 0;
+    state.dog.bubbleText = "";
+    state.dog.bubbleTimer = 0;
+    if (resetCompanion) {
+      state.upgrades = { spring_boots: false, sonic_soda: false, uv_lens: false };
+    }
+  }
+  // Hide already-owned upgrade pedestals if re-visiting an earlier level
+  for (const rm of dungeon.rooms.values()) {
+    if (rm.upgradePedestal && state.upgrades[rm.upgradePedestal.id]) {
+      rm.upgradePedestal.collected = true;
+    }
+  }
+  // If already rescued and jumping back into Level 3, don't duplicate the stray runt
+  if (state.dog.rescued) {
+    for (const rm of dungeon.rooms.values()) {
+      if (rm.rescueDog) rm.rescueDog.rescued = true;
+    }
+  }
+
+  state.player = {
+    x: ROOM_W / 2,
+    y: ROOM_H / 2 + 12,
+    vy: 0,
+    grounded: false,
+    jumpsLeft: 1,
+    onLadder: false,
+    inWater: false,
+    safeX: ROOM_W / 2,
+    safeY: ROOM_H / 2 + 12,
+    dir: "down",
+    moving: false,
+    hp: 3,
+    maxHp: 3,
+    sanity: keepSanity,
+    battery: keepBatt,       // 0..100 progressive crank charge (determines brightness!)
+    cranking: false,         // true while holding F / Right-Click
+    flashlightOn: false,     // true whenever crank charge > 2%
+    overchargeTimer: 0,      // brief slow-dim boost after grabbing a Battery Pack
+    crankSfxCd: 0,
+    invuln: 0,
+    pulseCd: 0,
+    dashCd: 0,
+    dashTimer: 0,
+    dashDx: 0,
+    dashDy: 1,
+    rippleCd: 0,
+    jumpWasHeld: false,
+  };
+
+  state.dog.x = state.player.x - 18;
+  state.dog.y = state.player.y + 4;
+  state.dog.vy = 0;
+
+  syncLevelDialUI(clamped);
+  audio.setTheme(cfg.theme, cfg.musicPitchShift);
+  showSubtitle(cfg.whisper, 5.8);
+}
+
+function triggerHaptic(kind) {
+  try {
+    if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.haptic) {
+      window.webkit.messageHandlers.haptic.postMessage(kind);
+    }
+  } catch {}
+}
+
+function showSubtitle(text, duration = 4.6) {
+  state.subtitle = text;
+  state.subtitleTimer = duration;
+}
+
+function spawnParticles(x, y, colors, count = 12, speed = 58) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = speed * (0.35 + Math.random() * 0.85);
+    state.particles.push({
+      x,
+      y,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp,
+      color: colors[i % colors.length],
+      size: 2 + Math.floor(Math.random() * 2),
+      age: 0,
+      life: 0.25 + Math.random() * 0.35,
+    });
+  }
+}
+
+function damagePlayer(amount = 1, msg = null) {
+  const pl = state.player;
+  if (pl.invuln > 0) return;
+  pl.hp -= amount;
+  pl.invuln = 1.2;
+  state.flash = 1.0;
+  state.tearBoost = Math.max(state.tearBoost, 0.92);
+  audio.playHit(false);
+  triggerHaptic("damage");
+  spawnParticles(pl.x, pl.y, ["#ff3b14", "#ff2878", "#ffffff"], 16, 78);
+  if (msg) showSubtitle(msg, 3.6);
+  if (pl.hp <= 0) {
+    state.mode = "gameover";
+    showSubtitle("tape chewed — signal lost", 6);
+  }
+}
+
+function triggerCrank() {
+  if (state.mode !== "playing" || state.paused || state.transition) return;
+  const pl = state.player;
+  if (pl.crankCd > 0) return;
+  pl.crankCd = 0.24;
+  pl.battery = Math.min(100, pl.battery + 18);
+  audio.playCrank();
+  spawnParticles(pl.x, pl.y - 6, ["#ffe248", "#ffffff", "#52ff88"], 6, 42);
+  completeTutorialStep("crank");
+}
+
+function triggerPulse() {
+  if (state.mode !== "playing" || state.paused || state.transition) return;
+  const pl = state.player;
+  if (pl.pulseCd > 0) return;
+  pl.pulseCd = 0.42;
+  audio.playPulse();
+  triggerHaptic("pulse");
+  state.tearBoost = Math.max(state.tearBoost, 0.32);
+  completeTutorialStep("pulse");
+
+  const hasSoda = Boolean(state.upgrades && state.upgrades.sonic_soda);
+  const maxR = hasSoda ? 84 : 56;
+  state.pulses.push({ x: pl.x, y: pl.y, age: 0, life: hasSoda ? 0.36 : 0.3, maxR });
+  spawnParticles(pl.x, pl.y - 4, ["#ff3b14", "#18b4ff", "#ffe842", "#ff2ea8"], hasSoda ? 18 : 10, hasSoda ? 96 : 72);
+
+  const room = state.currentRoom;
+  // Reinforced Cracked Security Vault (Animal Well / Baldi upgrade gate!)
+  if (room.crackedVault && !room.crackedVault.broken) {
+    const v = room.crackedVault;
+    if (Math.hypot(v.x - pl.x, v.y - pl.y) < maxR + 18) {
+      if (hasSoda) {
+        v.broken = true;
+        audio.playHit(true);
+        audio.playPickup(true);
+        triggerHaptic("vhs");
+        state.tearBoost = Math.max(state.tearBoost, 0.65);
+        spawnParticles(v.x, v.y, ["#ffe866", "#ff66aa", "#6cf6ff", "#ffffff"], 26, 95);
+        room.pickups.push({ type: "treat", x: v.x - 10, y: v.y + 4, collected: false });
+        room.pickups.push({ type: "almond", x: v.x + 10, y: v.y + 4, collected: false });
+        showSubtitle("* KABOOM! B-Soda Blast shattered the Cracked Seal!\n* Secret supplies spilled out!", 4.4);
+      } else {
+        audio.playCrack();
+        spawnParticles(v.x, v.y, ["#9aa8bc", "#ffe066"], 8, 45);
+        showSubtitle("* Too sturdy for a normal pulse!\n* (Looks like you need the B-Soda Sonic Blast — LV02)", 4.2);
+      }
+    }
+  }
+  // Shatter glitch walls
+  for (let r = 0; r < ROOM_ROWS; r++) {
+    for (let c = 0; c < ROOM_COLS; c++) {
+      if (room.grid[r][c] === TILE.GLITCH_WALL) {
+        const cx = c * TILE_SIZE + TILE_SIZE / 2;
+        const cy = r * TILE_SIZE + TILE_SIZE / 2;
+        if (Math.hypot(cx - pl.x, cy - pl.y) < maxR + 10) {
+          room.grid[r][c] = TILE.FLOOR;
+          spawnParticles(cx, cy, ["#ff3b14", "#24e8ff", "#ff2ea8", "#ffe842"], 16, 85);
+          state.tearBoost = Math.max(state.tearBoost, 0.55);
+          audio.playHit(true);
+        }
+      }
+    }
+  }
+
+  // Shove & stun shifting furniture!
+  for (const f of room.furniture) {
+    const dx = f.x - pl.x;
+    const dy = f.y - pl.y;
+    const d = Math.hypot(dx, dy);
+    if (d < maxR + 12) {
+      f.stunTimer = 2.4;
+      f.moving = false;
+      const nx = Math.round(dx / (d || 1)) * TILE_SIZE;
+      const ny = Math.round(dy / (d || 1)) * TILE_SIZE;
+      const tx = Math.max(24, Math.min(ROOM_W - 24, f.x + nx));
+      const ty = Math.max(24, Math.min(ROOM_H - 24, f.y + ny));
+      if (!isSolidTile(room, tx, ty)) {
+        f.targetX = tx;
+        f.targetY = ty;
+        f.moving = true;
+        audio.playFurnitureScrape();
+      }
+    }
+  }
+
+  // Clear nearby Watcher static orbs
+  for (let i = room.projectiles.length - 1; i >= 0; i--) {
+    const orb = room.projectiles[i];
+    if (Math.hypot(orb.x - pl.x, orb.y - pl.y) < maxR + 8) {
+      spawnParticles(orb.x, orb.y, ["#3cf4ff", "#ff2a88"], 8, 60);
+      room.projectiles.splice(i, 1);
+    }
+  }
+
+  // Fight off SMALL monsters (killable!)
+  for (const e of room.enemies) {
+    if (e.hp <= 0) continue;
+    const dx = e.x - pl.x;
+    const dy = e.y - pl.y;
+    const d = Math.hypot(dx, dy);
+    if (d < maxR + 14) {
+      e.hp -= 1;
+      e.awake = true;
+      e.hitFlash = 0.16;
+      e.stunTimer = hasSoda ? 0.72 : 0.4;
+      const nx = dx / (d || 1);
+      const ny = dy / (d || 1);
+      const knock = hasSoda ? 255 : 135;
+      e.vx = nx * knock;
+      e.vy = ny * knock;
+      audio.playHit(true);
+      spawnParticles(e.x, e.y - 6, ["#ff3b14", "#0d6eff", "#ffe028", "#6cf2ff"], e.hp <= 0 ? 22 : 10, 82);
+    }
+  }
+
+  // GIANT APEX STALKER: unkillable! Pulse only briefly flinches/pushes it so you can escape!
+  const ax = state.dungeon.apex;
+  const roomKey = `${room.gx},${room.gy}`;
+  if (ax && ax.roomKey === roomKey) {
+    const dx = ax.x - pl.x;
+    const dy = ax.y - pl.y;
+    const d = Math.hypot(dx, dy);
+    if (d < maxR + 22) {
+      ax.hitFlash = 0.22;
+      ax.stunTimer = 0.48;
+      ax.vx = (dx / (d || 1)) * 90;
+      ax.vy = (dy / (d || 1)) * 90;
+      audio.playApexDread();
+      showSubtitle("your pulse barely staggers it — run!", 2.8);
+      spawnParticles(ax.x, ax.y - 14, ["#ff2618", "#1cd8ff", "#090510"], 14, 90);
+    }
+  }
+}
+
+function triggerDash() {
+  if (state.mode !== "playing" || state.paused || state.transition) return;
+  const pl = state.player;
+  if (pl.dashCd > 0) return;
+  let dx = 0;
+  let dy = 0;
+  if (keys.has("KeyW") || keys.has("ArrowUp")) dy -= 1;
+  if (keys.has("KeyS") || keys.has("ArrowDown")) dy += 1;
+  if (keys.has("KeyA") || keys.has("ArrowLeft")) dx -= 1;
+  if (keys.has("KeyD") || keys.has("ArrowRight")) dx += 1;
+  if (dx === 0 && dy === 0 && (Math.abs(touchInput.stickX) > 0.16 || Math.abs(touchInput.stickY) > 0.16)) {
+    dx = touchInput.stickX;
+    dy = touchInput.stickY;
+  }
+  if (dx === 0 && dy === 0) {
+    if (pl.dir === "up") dy = -1;
+    else if (pl.dir === "down") dy = 1;
+    else if (pl.dir === "left") dx = -1;
+    else dx = 1;
+  }
+  const len = Math.hypot(dx, dy) || 1;
+  pl.dashDx = dx / len;
+  pl.dashDy = dy / len;
+  pl.dashTimer = state.upgrades.spring_boots ? 0.22 : 0.17;
+  pl.dashCd = 0.68;
+  pl.invuln = Math.max(pl.invuln, 0.2);
+  audio.playDash();
+  triggerHaptic("dash");
+  state.tearBoost = Math.max(state.tearBoost, 0.24);
+  completeTutorialStep("dash");
+}
+
+function triggerDogTreat() {
+  if (state.mode !== "playing" || state.paused || state.transition || state.storyCard) return;
+  const dog = state.dog;
+  if (!dog.rescued) {
+    if (dog.treats > 0) {
+      showSubtitle("* You hold up a Mysterious Dog Treat.\n* (...Nothing happens. Yet.)", 3.2);
+    } else {
+      showSubtitle("* Your treat pocket is empty.", 2.4);
+    }
+    return;
+  }
+  if (dog.assistTimer > 0) {
+    showSubtitle(`* Pup already has ZOOMIES + flashlight (${Math.ceil(dog.assistTimer)}s left)!`, 2.2);
+    return;
+  }
+  if (dog.cooldown > 0) {
+    showSubtitle(`* Pup is catching his breath (${Math.ceil(dog.cooldown)}s cooldown)`, 2.4);
+    return;
+  }
+  if (dog.treats <= 0) {
+    showSubtitle("* Out of treats! Search alcoves for more crunchy bones.", 3.0);
+    return;
+  }
+  dog.treats -= 1;
+  dog.assistTimer = 6.5;
+  dog.bubbleText = "ZOOMIES! ♥";
+  dog.bubbleTimer = 2.4;
+  audio.playDogBark(true);
+  triggerHaptic("rescue");
+  spawnParticles(dog.x, dog.y - 8, ["#ffe494", "#ffffff", "#ff6892", "#7cf6ff"], 18, 72);
+  showSubtitle("* TREAT BOOST! Pup grabbed your light + ZOOMIES (+22% speed) for 6.5s!", 3.8);
+}
+
+function triggerInteract() {
+  if (state.mode !== "playing" || state.paused || state.transition || state.storyCard) return;
+  const room = state.currentRoom;
+  const pl = state.player;
+
+  // 1. Rescue the shivering black-and-white miniature poodle runt on Level 03!
+  if (room.rescueDog && !room.rescueDog.rescued) {
+    const d = Math.hypot(pl.x - room.rescueDog.x, pl.y - room.rescueDog.y);
+    if (d < 40) {
+      room.rescueDog.rescued = true;
+      state.dog.rescued = true;
+      state.dog.x = room.rescueDog.x;
+      state.dog.y = room.rescueDog.y;
+      state.dog.treats = Math.max(state.dog.treats + 2, 2);
+      state.dog.assistTimer = 0;
+      state.dog.cooldown = 0;
+      state.dog.bubbleText = "♥ RESCUED!";
+      state.dog.bubbleTimer = 3.2;
+      audio.playDogBark(true);
+      audio.playPickup(true);
+      triggerHaptic("rescue");
+      spawnParticles(room.rescueDog.x, room.rescueDog.y - 6, ["#ffffff", "#ff6892", "#ffe494", "#7cf6ff"], 22, 74);
+      state.tearBoost = Math.max(state.tearBoost, 0.35);
+      showSubtitle(POODLE_RESCUE_STORY, 6.8);
+      return;
+    }
+  }
+
+  // 2. Hidden Whimsical Easter Egg inspection!
+  if (room.easterEgg) {
+    const egg = room.easterEgg;
+    if (Math.hypot(pl.x - egg.x, pl.y - egg.y) < 42) {
+      audio.playEasterEgg(egg.sfx);
+      triggerHaptic("rescue");
+      spawnParticles(egg.x, egg.y - 4, ["#ffe866", "#ff6ca8", "#7cf6ff", "#ffffff"], 18, 68);
+      if (!egg.found) {
+        egg.found = true;
+        state.easterEggsFound += 1;
+        if (egg.reward === "sanity") pl.sanity = Math.min(100, pl.sanity + 22);
+        else if (egg.reward === "treat") { pl.sanity = Math.min(100, pl.sanity + 15); state.dog.treats += 1; }
+        else if (egg.reward === "treats2") { state.dog.treats += 2; if (state.dog.rescued) { state.dog.bubbleText = "YIP!! ♥"; state.dog.bubbleTimer = 2.6; audio.playDogBark(true); } }
+        else if (egg.reward === "battery") { pl.battery = 100; pl.overchargeTimer = 10; }
+      }
+      showSubtitle(egg.text, 5.4);
+      return;
+    }
+  }
+
+  // 3. Interactive Perspective Prism Pad (3D Isometric Tilt / Tiny Mode / Giant Mode!)
+  if (room.prismPad) {
+    const pad = room.prismPad;
+    if (Math.hypot(pl.x - pad.x, pl.y - pad.y) < 42) {
+      pad.active = !pad.active;
+      audio.playPerspectiveWarp();
+      triggerHaptic("pulse");
+      state.tearBoost = Math.max(state.tearBoost, 0.52);
+      spawnParticles(pad.x, pad.y, ["#3cf4ff", "#ff42b8", "#ffe866", "#ffffff"], 20, 74);
+      if (pad.kind === "iso") {
+        state.perspective.isoTarget = pad.active ? 1.0 : 0.0;
+        showSubtitle(pad.active ? "PERSPECTIVE WARP: 3D ISOMETRIC DIORAMA!" : "PERSPECTIVE RESTORED: FLAT OVERHEAD", 3.4);
+      } else if (pad.kind === "tiny") {
+        state.perspective.targetScale = pad.active ? 0.62 : 1.0;
+        showSubtitle(pad.active ? "SCALE SHIFT: DOLLHOUSE MINI MODE!" : "SCALE RESTORED: NORMAL SIZE", 3.4);
+      } else {
+        state.perspective.targetScale = pad.active ? 1.34 : 1.0;
+        showSubtitle(pad.active ? "SCALE SHIFT: GIANT WANDERER MODE!" : "SCALE RESTORED: NORMAL SIZE", 3.4);
+      }
+      return;
+    }
+  }
+
+  // 4. Exit CRT TV + VCR Deck — Plug in VHS Tapes one by one (1/3 -> 2/3 -> 3/3)!
+  if (room.exitPortal && !room.exitPortal.ritualActive) {
+    const ep = room.exitPortal;
+    const d = Math.hypot(pl.x - ep.x, pl.y - ep.y);
+    if (d < 46) {
+      if (ep.insertedTapes < state.tapesCollected && ep.insertedTapes < state.totalTapes) {
+        ep.insertedTapes += 1;
+        ep.glowPower = ep.insertedTapes / state.totalTapes;
+        audio.playVHSInsert(ep.insertedTapes);
+        triggerHaptic("vhs");
+        state.tearBoost = Math.max(state.tearBoost, 0.45);
+        spawnParticles(ep.x, ep.y + 4, ["#52f4ff", "#ffe248", "#ff42a8", "#ffffff"], 18, 72);
+        if (ep.insertedTapes >= state.totalTapes) {
+          ep.ritualActive = true;
+          ep.ritualTimer = 1.75;
+          audio.playTVWarp();
+          state.tearBoost = 0.85;
+          showSubtitle("ALL 3 VHS TAPES INSERTED — CRT SIGNAL LOCKED!\nSTEPPING INTO CHANNEL EXT3...", 3.0);
+        } else {
+          const leftInPocket = state.tapesCollected - ep.insertedTapes;
+          showSubtitle(
+            leftInPocket > 0
+              ? `VHS TAPE ${ep.insertedTapes}/${state.totalTapes} PLUGGED IN! press [E] for next tape`
+              : `VHS TAPE ${ep.insertedTapes}/${state.totalTapes} PLUGGED IN — find ${state.totalTapes - state.tapesCollected} more tape(s)!`,
+            3.8
+          );
+        }
+        return;
+      } else if (state.tapesCollected < state.totalTapes) {
+        const need = state.totalTapes - state.tapesCollected;
+        showSubtitle(`EXIT CRT TV LOCKED — collect ${need} more VHS tape(s) on this level!`, 3.6);
+        audio.playHit(false);
+        return;
+      }
+    }
+  }
+
+  // 3. Read glowing CRT Lore Terminals
+  if (room.terminal) {
+    const d = Math.hypot(pl.x - room.terminal.x, pl.y - room.terminal.y);
+    if (d < 42) {
+      room.terminal.read = true;
+      showSubtitle(room.terminal.text, 5.8);
+      state.tearBoost = Math.max(state.tearBoost, 0.42);
+      audio.playPickup(false);
+    }
+  }
+}
+
+function isSolidTile(room, x, y) {
+  const c = Math.floor(x / TILE_SIZE);
+  const r = Math.floor(y / TILE_SIZE);
+  if (c < 0 || c >= ROOM_COLS || r < 0 || r >= ROOM_ROWS) return true;
+  const t = room.grid[r][c];
+  return t >= TILE.DEEP_VOID;
+}
+
+function isBlockedByFurniture(room, x, y, radius = 7) {
+  for (const f of room.furniture) {
+    if (Math.abs(x - f.x) < 10 + radius * 0.5 && Math.abs(y - f.y) < 8 + radius * 0.5) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isWaterAt(room, x, y) {
+  const c = Math.floor(x / TILE_SIZE);
+  const r = Math.floor(y / TILE_SIZE);
+  if (c < 0 || c >= ROOM_COLS || r < 0 || r >= ROOM_ROWS) return false;
+  return room.grid[r][c] === TILE.WATER;
+}
+
+function moveWithCollision(room, entity, dx, dy, radius = 7, checkFurn = true) {
+  const nx = entity.x + dx;
+  if (
+    !isSolidTile(room, nx - radius, entity.y - radius * 0.6) &&
+    !isSolidTile(room, nx + radius, entity.y - radius * 0.6) &&
+    !isSolidTile(room, nx - radius, entity.y + radius * 0.6) &&
+    !isSolidTile(room, nx + radius, entity.y + radius * 0.6) &&
+    (!checkFurn || !isBlockedByFurniture(room, nx, entity.y, radius))
+  ) {
+    entity.x = nx;
+  }
+  const ny = entity.y + dy;
+  if (
+    !isSolidTile(room, entity.x - radius, ny - radius * 0.6) &&
+    !isSolidTile(room, entity.x + radius, ny - radius * 0.6) &&
+    !isSolidTile(room, entity.x - radius, ny + radius * 0.6) &&
+    !isSolidTile(room, entity.x + radius, ny + radius * 0.6) &&
+    (!checkFurn || !isBlockedByFurniture(room, entity.x, ny, radius))
+  ) {
+    entity.y = ny;
+  }
+}
+
+function checkDoorTransitions() {
+  const room = state.currentRoom;
+  const pl = state.player;
+  const midX = ROOM_W / 2;
+  const midY = ROOM_H / 2;
+
+  let dir = null;
+  if (room.mode === "sidescroll") {
+    const groundY = ROOM_H - 22;
+    const pressDown = keys.has("KeyS") || keys.has("ArrowDown") || touchInput.stickY > 0.52;
+    if (room.doors.N && pl.y < 20 && Math.abs(pl.x - 156) < 26) {
+      dir = { dx: 0, dy: -1, entrySide: "S" };
+    } else if (room.doors.S && pl.y > groundY - 16 && Math.abs(pl.x - midX) < 22 && pressDown) {
+      dir = { dx: 0, dy: 1, entrySide: "N" };
+    } else if (room.doors.W && pl.x < 13 && pl.y > groundY - 40) {
+      dir = { dx: -1, dy: 0, entrySide: "E" };
+    } else if (room.doors.E && pl.x > ROOM_W - 13 && pl.y > groundY - 40) {
+      dir = { dx: 1, dy: 0, entrySide: "W" };
+    }
+  } else {
+    if (room.doors.N && pl.y < 11 && Math.abs(pl.x - midX) < 18) dir = { dx: 0, dy: -1, entrySide: "S" };
+    else if (room.doors.S && pl.y > ROOM_H - 11 && Math.abs(pl.x - midX) < 18) dir = { dx: 0, dy: 1, entrySide: "N" };
+    else if (room.doors.W && pl.x < 11 && Math.abs(pl.y - midY) < 18) dir = { dx: -1, dy: 0, entrySide: "E" };
+    else if (room.doors.E && pl.x > ROOM_W - 11 && Math.abs(pl.y - midY) < 18) dir = { dx: 1, dy: 0, entrySide: "W" };
+  }
+
+  if (!dir) return;
+  const nextRoom = state.dungeon.rooms.get(`${room.gx + dir.dx},${room.gy + dir.dy}`);
+  if (!nextRoom) return;
+
+  const prevMode = room.mode;
+  state.prevRoom = room;
+  state.currentRoom = nextRoom;
+  nextRoom.visited = true;
+  state.transition = { dx: dir.dx, dy: dir.dy, progress: 0 };
+
+  // Compute clean spawn coordinates whether entering OVERHEAD or SIDE-SCROLLER SILO!
+  if (nextRoom.mode === "sidescroll") {
+    const groundY = ROOM_H - 22;
+    pl.vy = 0;
+    pl.onLadder = false;
+    pl.grounded = true;
+    if (dir.entrySide === "N") {
+      // Dropped in through top hatch onto central silo ladder!
+      pl.x = 156;
+      pl.y = 28;
+      pl.onLadder = true;
+      pl.grounded = false;
+    } else if (dir.entrySide === "S") {
+      pl.x = midX;
+      pl.y = groundY - 9;
+    } else if (dir.entrySide === "W") {
+      pl.x = 22;
+      pl.y = groundY - 9;
+    } else {
+      pl.x = ROOM_W - 22;
+      pl.y = groundY - 9;
+    }
+  } else {
+    pl.vy = 0;
+    pl.onLadder = false;
+    pl.grounded = false;
+    if (dir.entrySide === "S") { pl.x = midX; pl.y = ROOM_H - 18; }
+    else if (dir.entrySide === "N") { pl.x = midX; pl.y = 18; }
+    else if (dir.entrySide === "E") { pl.x = ROOM_W - 18; pl.y = midY; }
+    else { pl.x = 18; pl.y = midY; }
+  }
+
+  pl.safeX = pl.x;
+  pl.safeY = pl.y;
+  pl.inWater = false;
+  state.perspective.isoTarget = nextRoom.prismPad && nextRoom.prismPad.active && nextRoom.prismPad.kind === "iso" ? 1 : 0;
+  state.perspective.targetScale = 1.0;
+
+  // Bring rescued miniature poodle smoothly into the new room!
+  if (state.dog.rescued) {
+    state.dog.x = Math.max(16, Math.min(ROOM_W - 16, pl.x - dir.dx * 16));
+    state.dog.y = nextRoom.mode === "sidescroll" ? pl.y : Math.max(16, Math.min(ROOM_H - 16, pl.y - dir.dy * 16));
+    state.dog.vy = 0;
+    if (nextRoom.isDark && state.dog.treats > 0 && state.dog.cooldown <= 0 && state.dog.assistTimer <= 0) {
+      state.dog.bubbleText = "WOOF! [T] LIGHT";
+      state.dog.bubbleTimer = 2.8;
+      audio.playDogBark(false);
+    }
+  }
+
+  state.pulses = [];
+  state.particles = [];
+  state.trails = [];
+  state.tearBoost = Math.max(state.tearBoost, prevMode !== nextRoom.mode ? 0.92 : 0.72);
+  audio.playTransition();
+  completeTutorialStep("explore");
+
+  const nextKey = `${nextRoom.gx},${nextRoom.gy}`;
+  if (state.dungeon.apex && state.dungeon.apex.roomKey === nextKey) {
+    state.dungeon.apex.announcedInRoom = true;
+    state.dungeon.apex.roarVisual = 0.7;
+    audio.playApexDread();
+    triggerHaptic("roar");
+    showSubtitle("!! the bacteria spotted you — run !!", 4.2);
+  } else if (nextRoom.rescueDog && !nextRoom.rescueDog.rescued) {
+    audio.playDogWhimper();
+    showSubtitle("a tiny black-and-white miniature poodle is shivering here!\nwalk over and press [E] to pick up the little runt", 5.4);
+  } else if (nextRoom.mode === "sidescroll") {
+    showSubtitle("2D SIDE-VIEW SILO // [A/D] RUN • [W] JUMP & CLIMB LADDERS • [S] DOWN", 4.6);
+  } else if (prevMode === "sidescroll" && nextRoom.mode === "topdown") {
+    showSubtitle("OVERHEAD VIEW RESTORED", 2.4);
+  } else if (nextRoom.role === "exit" && state.tapesCollected < state.totalTapes) {
+    showSubtitle(`EXIT CRT TV // plug in ${state.totalTapes} VHS tapes to escape\n(you have ${state.tapesCollected}/${state.totalTapes} — press [E] at the VCR)`, 4.8);
+  } else if (nextRoom.role === "exit") {
+    showSubtitle("ALL 3 VHS TAPES READY!\nwalk to the EXIT CRT TV and press [E] to plug them in!", 5.0);
+  } else if (nextRoom.isDark) {
+    showSubtitle(
+      state.dog.rescued && state.dog.treats > 0
+        ? "blackout sector — hold [F] crank light or press [T] for pup light!"
+        : "blackout sector — hold [F] to crank & brighten light",
+      3.8
+    );
+  }
+}
+
+function updateApexStalker(dt) {
+  const ax = state.dungeon.apex;
+  if (!ax) return;
+  const curRoom = state.currentRoom;
+  const curKey = `${curRoom.gx},${curRoom.gy}`;
+  const pl = state.player;
+
+  ax.hitFlash = Math.max(0, ax.hitFlash - dt);
+  ax.stunTimer = Math.max(0, ax.stunTimer - dt);
+  ax.roarVisual = Math.max(0, (ax.roarVisual || 0) - dt);
+
+  if (ax.roomKey === curKey) {
+    // Bacteria spots you! Emit pixelated roar + static shockwave + VHS tracking tear!
+    if (!ax.announcedInRoom) {
+      ax.announcedInRoom = true;
+      ax.roarVisual = 0.7;
+      audio.playApexDread();
+      state.tearBoost = Math.max(state.tearBoost, 0.9);
+      showSubtitle("!! the bacteria spotted you — run !!", 3.8);
+    }
+    const dx = pl.x - ax.x;
+    const dy = pl.y - ax.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    state.tearBoost = Math.max(state.tearBoost, Math.max(0.24, (1 - dist / 220) * 0.78));
+
+    if (ax.stunTimer > 0) {
+      ax.x = Math.max(20, Math.min(ROOM_W - 20, ax.x + ax.vx * dt));
+      ax.y = Math.max(20, Math.min(ROOM_H - 20, ax.y + ax.vy * dt));
+      ax.vx *= 0.88;
+      ax.vy *= 0.88;
+    } else {
+      // Relentless eerie stalking pace (slower than player's 92px/s sprint + Phase Dash so it's fair & thrilling!)
+      let sp = 54 + Math.min(20, state.dungeon.floorNum * 0.22);
+      // Tactical 80%+ flashlight beam (or UV Lens / Poodle light) slows Bacteria slightly when aimed right at it!
+      const beamStrong = pl.battery >= 80 || (state.dog.rescued && state.dog.assistTimer > 0);
+      if (beamStrong && dist < (state.upgrades.uv_lens ? 170 : 135)) {
+        const aimAng = pl.dir === "up" ? -Math.PI / 2 : pl.dir === "down" ? Math.PI / 2 : pl.dir === "left" ? Math.PI : 0;
+        const toAx = Math.atan2(ax.y - pl.y, ax.x - pl.x);
+        const diff = Math.abs(Math.atan2(Math.sin(toAx - aimAng), Math.cos(toAx - aimAng)));
+        if (diff < 0.48) {
+          sp *= state.upgrades.uv_lens ? 0.65 : 0.75;
+          ax.hitFlash = Math.max(ax.hitFlash, 0.06);
+        }
+      }
+      const sway = Math.sin(state.elapsed * 2.8) * 0.18;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      ax.x += (nx - ny * sway) * sp * dt;
+      ax.y += (ny + nx * sway) * sp * dt;
+      ax.x = Math.max(18, Math.min(ROOM_W - 18, ax.x));
+      ax.y = Math.max(18, Math.min(ROOM_H - 18, ax.y));
+    }
+
+    // Contact with giant Apex Stalker!
+    if (dist < 22 && pl.invuln <= 0) {
+      damagePlayer(1, "caught by the apex stalker — keep running!");
+      pl.sanity = Math.max(0, pl.sanity - 14);
+    }
+  } else {
+    ax.announcedInRoom = false;
+    // Periodically prowl one room closer toward the player (never enters safe start room immediately)
+    ax.roamTimer -= dt;
+    if (ax.roamTimer <= 0) {
+      ax.roamTimer = Math.max(4.5, 8.5 - state.dungeon.floorNum * 0.04);
+      const aRoom = state.dungeon.rooms.get(ax.roomKey);
+      if (aRoom) {
+        const neighbors = [];
+        const dirs = [
+          { k: "N", dx: 0, dy: -1 },
+          { k: "S", dx: 0, dy: 1 },
+          { k: "E", dx: 1, dy: 0 },
+          { k: "W", dx: -1, dy: 0 },
+        ];
+        for (const d of dirs) {
+          if (!aRoom.doors[d.k]) continue;
+          const nk = `${aRoom.gx + d.dx},${aRoom.gy + d.dy}`;
+          const nb = state.dungeon.rooms.get(nk);
+          if (nb && nb.role !== "start" && nb.mode !== "sidescroll") {
+            const distToPl = Math.abs(nb.gx - curRoom.gx) + Math.abs(nb.gy - curRoom.gy);
+            neighbors.push({ key: nk, dist: distToPl, fromDx: -d.dx, fromDy: -d.dy });
+          }
+        }
+        if (neighbors.length > 0) {
+          neighbors.sort((a, b) => a.dist - b.dist);
+          // 70% hunts closer, 30% wanders unpredictably
+          const pick = Math.random() < 0.7 ? neighbors[0] : neighbors[Math.floor(Math.random() * neighbors.length)];
+          ax.roomKey = pick.key;
+          // Spawn near the doorway it entered through so it never teleports on top of player
+          ax.x = ROOM_W / 2 + pick.fromDx * (ROOM_W * 0.36);
+          ax.y = ROOM_H / 2 + pick.fromDy * (ROOM_H * 0.36);
+        }
+      }
+    }
+  }
+}
+
+function updateSideScrollMovement(dt, room, pl) {
+  const left = keys.has("KeyA") || keys.has("ArrowLeft") || touchInput.stickX < -0.22;
+  const right = keys.has("KeyD") || keys.has("ArrowRight") || touchInput.stickX > 0.22;
+  const up = keys.has("KeyW") || keys.has("ArrowUp") || touchInput.stickY < -0.44;
+  const down = keys.has("KeyS") || keys.has("ArrowDown") || touchInput.stickY > 0.48;
+
+  const ix = (right ? 1 : 0) - (left ? 1 : 0);
+  if (ix < 0) pl.dir = "left";
+  else if (ix > 0) pl.dir = "right";
+
+  // Check if overlapping any climbable silo ladder
+  const touchingLadder = (room.ladders || []).find(
+    (l) => Math.abs(pl.x - (l.x + l.w / 2)) < l.w * 0.72 && pl.y + 8 >= l.yTop && pl.y - 8 <= l.yBot
+  );
+  if (touchingLadder && (up || down)) {
+    pl.onLadder = true;
+    pl.vy = 0;
+  } else if (!touchingLadder) {
+    pl.onLadder = false;
+  }
+
+  // Check flooded lower water trench (slows walking by ~45%!)
+  const wz = room.waterZone;
+  const inWater = !!(wz && pl.x >= wz.x && pl.x <= wz.x + wz.w && pl.y + 9 >= wz.y);
+  pl.inWater = inWater;
+
+  const prevX = pl.x;
+  const prevY = pl.y;
+
+  if (pl.dashTimer > 0) {
+    pl.dashTimer -= dt;
+    const dashDir = pl.dashDx !== 0 ? Math.sign(pl.dashDx) : (pl.dir === "left" ? -1 : 1);
+    pl.x += dashDir * 240 * dt;
+    pl.vy = 0;
+    const spriteKey = pl.dir === "left" ? "playerLeft" : "playerRight";
+    state.trails.push({ x: pl.x, y: pl.y, alpha: 0.8, spriteKey });
+    pl.moving = true;
+  } else if (pl.onLadder && touchingLadder) {
+    // Climb up & down ladders smoothly (Mario/Donkey Kong feel!)
+    const climbSp = 84;
+    const moveY = (down ? 1 : 0) - (up ? 1 : 0);
+    pl.y += moveY * climbSp * dt;
+    pl.x += ix * 62 * dt;
+    // Gently center toward ladder rungs while climbing vertically
+    if (moveY !== 0 && ix === 0) {
+      const lx = touchingLadder.x + touchingLadder.w / 2;
+      pl.x += (lx - pl.x) * Math.min(1, dt * 10);
+      audio.playLadderStep();
+    }
+    pl.grounded = false;
+    pl.moving = moveY !== 0 || ix !== 0;
+  } else {
+    // Run + Mario Jump + Gravity + One-Way Steel Catwalks!
+    const runSp = inWater ? 52 : 102;
+    pl.x += ix * runSp * dt;
+    pl.moving = ix !== 0;
+    if (ix !== 0 && pl.grounded) {
+      audio.playStep(inWater);
+      if (inWater && pl.rippleCd <= 0) {
+        pl.rippleCd = 0.24;
+        room.ripples.push({ x: pl.x, y: pl.y + 6, r: 3, age: 0, life: 0.72 });
+      }
+    }
+
+    // Jump on W / ArrowUp when grounded — OR Spring Boots Mid-Air Double Jump!
+    if (up && !pl.jumpWasHeld) {
+      if (pl.grounded) {
+        pl.vy = inWater ? -195 : -248;
+        pl.grounded = false;
+        pl.jumpsLeft = state.upgrades.spring_boots ? 1 : 0;
+        audio.playJump(false);
+        spawnParticles(pl.x, pl.y + 8, ["#e8f2ff", "#ffca48"], 6, 44);
+      } else if (pl.jumpsLeft > 0) {
+        pl.vy = -242;
+        pl.jumpsLeft -= 1;
+        audio.playJump(true);
+        triggerHaptic("dash");
+        spawnParticles(pl.x, pl.y + 8, ["#6cf6ff", "#ffe866", "#ffffff"], 12, 62);
+      }
+    }
+
+    pl.vy = Math.min(340, pl.vy + 580 * dt);
+    const oldBottom = pl.y + 8;
+    pl.y += pl.vy * dt;
+    const newBottom = pl.y + 8;
+    pl.grounded = false;
+
+    for (const plat of room.platforms || []) {
+      const withinX = pl.x + 5 >= plat.x && pl.x - 5 <= plat.x + plat.w;
+      if (!withinX) continue;
+      // Drop through upper catwalks if holding S, never drop through solid bottom floor!
+      if (!plat.solidFloor && down) continue;
+      if (pl.vy >= 0 && oldBottom <= plat.y + 5 && newBottom >= plat.y) {
+        pl.y = plat.y - 8;
+        pl.vy = 0;
+        pl.grounded = true;
+        pl.jumpsLeft = state.upgrades.spring_boots ? 2 : 1;
+        break;
+      }
+    }
+  }
+
+  pl.jumpWasHeld = up;
+  pl.x = Math.max(8, Math.min(ROOM_W - 8, pl.x));
+  pl.y = Math.max(10, Math.min(ROOM_H - 28, pl.y));
+  state.tutorial.moveDist += Math.hypot(pl.x - prevX, pl.y - prevY);
+  if (state.tutorial.moveDist >= 26) completeTutorialStep("move");
+}
+
+function updateDogCompanion(dt, room, pl) {
+  const dog = state.dog;
+  if (!dog.rescued) return;
+
+  dog.bubbleTimer = Math.max(0, dog.bubbleTimer - dt);
+  dog.growlCd = Math.max(0, dog.growlCd - dt);
+
+  if (dog.assistTimer > 0) {
+    dog.assistTimer -= dt;
+    if (dog.assistTimer <= 0) {
+      dog.assistTimer = 0;
+      dog.cooldown = 14.0; // balanced rest cooldown so dark rooms stay tense!
+      dog.bubbleText = "*pant*";
+      dog.bubbleTimer = 2.0;
+      showSubtitle("pup returned your flashlight — resting for 14s", 2.8);
+    }
+  } else if (dog.cooldown > 0) {
+    dog.cooldown = Math.max(0, dog.cooldown - dt);
+  }
+
+  // Passive danger sense: quietly growls if Bacteria is in an adjacent room!
+  const ax = state.dungeon.apex;
+  if (ax && dog.growlCd <= 0 && ax.roomKey !== `${room.gx},${room.gy}`) {
+    const [agx, agy] = ax.roomKey.split(",").map(Number);
+    if (Math.abs(agx - room.gx) + Math.abs(agy - room.gy) === 1) {
+      dog.growlCd = 7.5;
+      dog.bubbleText = "grrr... !";
+      dog.bubbleTimer = 2.2;
+      audio.playDogGrowl();
+    }
+  }
+
+  // Target position:
+  // - Assisting with flashlight: trots ~28px AHEAD of the player shining his bright beam!
+  // - Following normally: trots ~20px BEHIND the player!
+  let tx = pl.x;
+  let ty = pl.y;
+  const fx = pl.dir === "left" ? -1 : pl.dir === "right" ? 1 : 0;
+  const fy = pl.dir === "up" ? -1 : pl.dir === "down" ? 1 : 0;
+
+  if (room.mode === "sidescroll") {
+    const lead = dog.assistTimer > 0 ? 28 : -20;
+    const faceSign = pl.dir === "left" ? -1 : 1;
+    tx = Math.max(14, Math.min(ROOM_W - 14, pl.x + faceSign * lead));
+    ty = pl.y + 1;
+  } else if (dog.assistTimer > 0) {
+    tx = Math.max(16, Math.min(ROOM_W - 16, pl.x + fx * 30));
+    ty = Math.max(16, Math.min(ROOM_H - 16, pl.y + fy * 28));
+  } else {
+    tx = Math.max(16, Math.min(ROOM_W - 16, pl.x - fx * 20 - (fx === 0 ? 14 : 0)));
+    ty = Math.max(16, Math.min(ROOM_H - 16, pl.y - fy * 18 + 4));
+  }
+
+  const dx = tx - dog.x;
+  const dy = ty - dog.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist > 3) {
+    const sp = Math.min(145, 58 + dist * 2.4);
+    dog.x += (dx / dist) * sp * dt;
+    dog.y += (dy / dist) * sp * dt;
+    if (Math.abs(dx) > 1.5) dog.dir = dx < 0 ? "left" : "right";
+    dog.moving = true;
+  } else {
+    dog.moving = false;
+    if (pl.dir === "left" || pl.dir === "right") dog.dir = pl.dir;
+  }
+}
+
+function update(dt) {
+  state.tearBoost = Math.max(0, state.tearBoost - dt * 1.45);
+  state.flash = Math.max(0, state.flash - dt * 3.2);
+  if (state.subtitleTimer > 0 && !state.paused) state.subtitleTimer = Math.max(0, state.subtitleTimer - dt);
+
+  if (state.mode !== "playing" || state.paused) return;
+  state.elapsed += dt;
+
+  // Story Transmission Interstitial Card between levels (Prey x Portal x Backrooms narrative!)
+  if (state.storyCard) {
+    state.storyCard.timer -= dt;
+    if (state.storyCard.timer <= 0) {
+      const nextLvl = state.storyCard.nextLevel;
+      state.storyCard = null;
+      if (nextLvl > 99) {
+        state.mode = "victory";
+        showSubtitle("TAPE EJECTED — YOU ESCAPED CHANNEL EXT3!", 10);
+      } else {
+        startNewRun(nextLvl);
+      }
+    }
+    return;
+  }
+
+  // Advance progressive tutorial step-complete confirmation flash
+  if (state.tutorial.active && state.tutorial.completeFlash > 0) {
+    state.tutorial.completeFlash -= dt;
+    if (state.tutorial.completeFlash <= 0) {
+      state.tutorial.completeFlash = 0;
+      state.tutorial.stepIdx++;
+      if (state.tutorial.stepIdx >= state.tutorial.steps.length) {
+        state.tutorial.active = false;
+        try { localStorage.setItem("ext3_tut_done", "1"); } catch {}
+      }
+    }
+  }
+
+  if (state.transition) {
+    state.transition.progress += dt * 3.4;
+    if (state.transition.progress >= 1) {
+      state.transition = null;
+      state.prevRoom = null;
+    }
+    return;
+  }
+
+  const room = state.currentRoom;
+  const pl = state.player;
+  pl.invuln = Math.max(0, pl.invuln - dt);
+  pl.pulseCd = Math.max(0, pl.pulseCd - dt);
+  pl.dashCd = Math.max(0, pl.dashCd - dt);
+  pl.rippleCd = Math.max(0, pl.rippleCd - dt);
+  pl.crankSfxCd = Math.max(0, pl.crankSfxCd - dt);
+  pl.overchargeTimer = Math.max(0, pl.overchargeTimer - dt);
+
+  // Smooth Perspective-Warp interpolation (Isometric Tilt + Dollhouse/Giant Scale!)
+  state.perspective.isoBlend += (state.perspective.isoTarget - state.perspective.isoBlend) * Math.min(1, dt * 6.5);
+  state.perspective.playerScale += (state.perspective.targetScale - state.perspective.playerScale) * Math.min(1, dt * 6.5);
+
+  const levelRuleId = state.dungeon.levelConfig.rule ? state.dungeon.levelConfig.rule.id : "";
+
+  // Level 94 (MOTION) authentic Wikidot Day / Night cycle (night halts the music!)
+  if (levelRuleId === "motion") {
+    const cycle = (Math.sin(state.elapsed * 0.28) + 1) * 0.5; // ~22s smooth day/night wave
+    state.motionNightBlend = Math.max(0, Math.min(1, (cycle - 0.35) * 1.8));
+  } else {
+    state.motionNightBlend = 0;
+  }
+
+  // Progressive Dynamo Crank Flashlight (charges 30% faster on Level 03 Electrical Station!)
+  const holdingCrank = keys.has("KeyF") || rightMouseHeld || touchInput.cranking;
+  pl.cranking = holdingCrank;
+  if (holdingCrank) {
+    const wasFull = pl.battery >= 99.5;
+    const chargeRate = levelRuleId === "voltage" ? 65.0 : 50.0;
+    pl.battery = Math.min(100, pl.battery + dt * chargeRate);
+    if (!wasFull && pl.crankSfxCd <= 0) {
+      pl.crankSfxCd = 0.28;
+      audio.playCrank();
+      triggerHaptic("crank");
+    }
+    state.tutorial.lightHeld += dt;
+    if (state.tutorial.lightHeld >= 0.75) completeTutorialStep("flashlight");
+  } else {
+    // Punchier, shorter battery life (~3.3s from full) so cranking & repelling monsters feels tactical!
+    const dimRate = pl.overchargeTimer > 0 ? 14.0 : 30.0;
+    pl.battery = Math.max(0, pl.battery - dt * dimRate);
+  }
+  pl.flashlightOn = pl.battery > 2.0;
+
+  // Lore-Accurate Sanity System (Almond Water + Poolrooms Sublime Waters + Meadow Sunlit Calm!)
+  const apexHere = state.dungeon.apex && state.dungeon.apex.roomKey === `${room.gx},${room.gy}`;
+  audio.setDynamicState(apexHere, levelRuleId === "motion" && state.motionNightBlend > 0.62);
+
+  let sanityDrain = levelRuleId === "quiet" ? 0.38 : 0.72;
+  if (levelRuleId === "sunlit" && !room.isDark) sanityDrain = -1.5; // Meadow / Courtyard calms & heals!
+  if (levelRuleId === "sublime" && pl.inWater) sanityDrain = -3.4;  // Poolrooms warm water heals sanity!
+  if (room.isDark && pl.battery < 25 && state.dog.assistTimer <= 0) sanityDrain += 3.2;
+  if (levelRuleId === "motion" && state.motionNightBlend > 0.62) sanityDrain += 1.6;
+  if (apexHere) sanityDrain += 2.6;
+  pl.sanity = Math.max(0, Math.min(100, pl.sanity - sanityDrain * dt));
+
+  // Low Sanity CRT hallucination effects!
+  if (pl.sanity < 38) {
+    state.tearBoost = Math.max(state.tearBoost, (1 - pl.sanity / 38) * 0.42);
+  }
+  if (pl.sanity <= 0) {
+    state.sanityTickCd -= dt;
+    if (state.sanityTickCd <= 0) {
+      state.sanityTickCd = 4.2;
+      damagePlayer(1, "sanity depleted — drink almond water!");
+    }
+  }
+
+  // Exit CRT TV 3-VHS Ritual Warp Animation (glows bright cyan-gold onto the character!)
+  if (room.exitPortal && room.exitPortal.ritualActive) {
+    const ep = room.exitPortal;
+    ep.ritualTimer -= dt;
+    ep.glowPower = 1.0 + (1 - Math.max(0, ep.ritualTimer) / 1.75) * 0.8;
+    state.tearBoost = Math.max(state.tearBoost, 0.48);
+    pl.moving = false;
+    pl.dir = "up";
+    if (Math.random() < 0.45) {
+      spawnParticles(ep.x + (Math.random() - 0.5) * 26, ep.y, ["#7cf6ff", "#ffe87a", "#ffffff"], 2, 48);
+    }
+    if (ep.ritualTimer <= 0) {
+      const doneLvl = state.dungeon.floorNum;
+      const storyText = getTransitionStory(doneLvl);
+      state.storyCard = {
+        heading: `EXT3 // TAPE SYNC COMPLETE — ${state.dungeon.levelConfig.code}`,
+        text: storyText,
+        timer: 4.2,
+        maxTimer: 4.2,
+        nextLevel: doneLvl + 1,
+      };
+      state.tearBoost = 0.9;
+    }
+    return;
+  }
+
+  // Player Movement (branches cleanly between 2D Side-Scroller Silo & Top-Down Overhead!)
+  if (room.mode === "sidescroll") {
+    updateSideScrollMovement(dt, room, pl);
+  } else {
+    let ix = 0;
+    let iy = 0;
+    if (keys.has("KeyW") || keys.has("ArrowUp")) iy -= 1;
+    if (keys.has("KeyS") || keys.has("ArrowDown")) iy += 1;
+    if (keys.has("KeyA") || keys.has("ArrowLeft")) ix -= 1;
+    if (keys.has("KeyD") || keys.has("ArrowRight")) ix += 1;
+    if (ix === 0 && iy === 0 && (Math.abs(touchInput.stickX) > 0.14 || Math.abs(touchInput.stickY) > 0.14)) {
+      ix = touchInput.stickX;
+      iy = touchInput.stickY;
+    }
+
+    const inWaterNow = isWaterAt(room, pl.x, pl.y);
+    pl.inWater = inWaterNow;
+
+    if (pl.dashTimer > 0) {
+      pl.dashTimer -= dt;
+      // Phase Dash sails right over pitfalls & bursts through water!
+      moveWithCollision(room, pl, pl.dashDx * 255 * dt, pl.dashDy * 255 * dt, 6.5, true);
+      const spriteKey =
+        pl.dir === "up" ? "playerUp" :
+        pl.dir === "left" ? "playerLeft" :
+        pl.dir === "right" ? "playerRight" : "playerDown";
+      state.trails.push({ x: pl.x, y: pl.y, alpha: 0.8, spriteKey });
+      pl.moving = true;
+    } else if (ix !== 0 || iy !== 0) {
+      const len = Math.hypot(ix, iy);
+      ix /= len;
+      iy /= len;
+      if (Math.abs(ix) > Math.abs(iy)) pl.dir = ix < 0 ? "left" : "right";
+      else pl.dir = iy < 0 ? "up" : "down";
+
+      // Water slows walking by ~45%; Neon Overdrive +12%; Poodle Treat Zoomies +22%!
+      const neonBoost = levelRuleId === "neon" ? 1.12 : 1.0;
+      const zoomiesBoost = state.dog.rescued && state.dog.assistTimer > 0 ? 1.22 : 1.0;
+      const speed = (inWaterNow ? 52 : 94) * neonBoost * zoomiesBoost;
+      const prevX = pl.x;
+      const prevY = pl.y;
+      moveWithCollision(room, pl, ix * speed * dt, iy * speed * dt, 6.5, true);
+      state.tutorial.moveDist += Math.hypot(pl.x - prevX, pl.y - prevY);
+      if (state.tutorial.moveDist >= 26) completeTutorialStep("move");
+      pl.moving = true;
+      const stepPitch = state.perspective.playerScale < 0.8 ? 1.45 : state.perspective.playerScale > 1.15 ? 0.72 : 1.0;
+      audio.playStep(inWaterNow, stepPitch);
+
+      if (inWaterNow && pl.rippleCd <= 0) {
+        pl.rippleCd = 0.24;
+        room.ripples.push({ x: pl.x, y: pl.y + 4, r: 3, age: 0, life: 0.75 });
+      }
+    } else {
+      pl.moving = false;
+    }
+
+    pl.x = Math.max(8, Math.min(ROOM_W - 8, pl.x));
+    pl.y = Math.max(8, Math.min(ROOM_H - 8, pl.y));
+
+    // Pitfalls & Cracked Collapsing Tiles check
+    const pc = Math.floor(pl.x / TILE_SIZE);
+    const pr = Math.floor(pl.y / TILE_SIZE);
+    if (pr >= 0 && pr < ROOM_ROWS && pc >= 0 && pc < ROOM_COLS) {
+      const curTile = room.grid[pr][pc];
+      if (curTile === TILE.FLOOR || curTile === TILE.WATER) {
+        pl.safeX = pl.x;
+        pl.safeY = pl.y;
+      } else if (curTile === TILE.CRACKED && pl.dashTimer <= 0) {
+        const ck = `${pr},${pc}`;
+        if (!room.cracks.has(ck)) {
+          room.cracks.set(ck, 0.52);
+          audio.playCrack();
+          spawnParticles(pc * TILE_SIZE + 12, pr * TILE_SIZE + 12, ["#d8c6a8", "#685848"], 6, 40);
+        }
+      } else if (curTile === TILE.PITFALL && pl.dashTimer <= 0) {
+        // Fell into an open pitfall!
+        audio.playPitfall();
+        pl.x = pl.safeX;
+        pl.y = pl.safeY;
+        damagePlayer(1, "fell into a pitfall — phase dash [shift] across!");
+      }
+    }
+  }
+
+  // Update Rescued Miniature Poodle Companion AI!
+  updateDogCompanion(dt, room, pl);
+
+  // Advance collapsing cracked floor timers
+  for (const [ck, remaining] of room.cracks.entries()) {
+    const next = remaining - dt;
+    if (next <= 0) {
+      const [cr, cc] = ck.split(",").map(Number);
+      room.grid[cr][cc] = TILE.PITFALL;
+      room.cracks.delete(ck);
+      spawnParticles(cc * TILE_SIZE + 12, cr * TILE_SIZE + 12, ["#1c1226", "#ff4268", "#d8c6a8"], 12, 62);
+    } else {
+      room.cracks.set(ck, next);
+    }
+  }
+
+  // Update Shifting Living Furniture!
+  for (const f of room.furniture) {
+    if (f.stunTimer > 0) {
+      f.stunTimer -= dt;
+    }
+    if (f.moving) {
+      const dx = f.targetX - f.x;
+      const dy = f.targetY - f.y;
+      const d = Math.hypot(dx, dy);
+      const step = 72 * dt;
+      if (d <= step) {
+        f.x = f.targetX;
+        f.y = f.targetY;
+        f.moving = false;
+      } else {
+        f.x += (dx / d) * step;
+        f.y += (dy / d) * step;
+      }
+      // Gently nudge player out of sliding furniture's way
+      const pd = Math.hypot(pl.x - f.x, pl.y - f.y);
+      if (pd < 16) {
+        moveWithCollision(room, pl, ((pl.x - f.x) / (pd || 1)) * 110 * dt, ((pl.y - f.y) / (pd || 1)) * 110 * dt, 6, false);
+      }
+    } else if (f.stunTimer <= 0) {
+      f.shiftTimer -= dt;
+      if (f.shiftTimer <= 0) {
+        f.shiftTimer = 1.6 + Math.random() * 1.4;
+        const stepTiles = 1 + (Math.random() < 0.45 ? 1 : 0);
+        const mx = f.axis === "x" ? f.dir * TILE_SIZE * stepTiles : 0;
+        const my = f.axis === "y" ? f.dir * TILE_SIZE * stepTiles : 0;
+        const tx = Math.max(28, Math.min(ROOM_W - 28, f.x + mx));
+        const ty = Math.max(28, Math.min(ROOM_H - 28, f.y + my));
+        const tc = Math.floor(tx / TILE_SIZE);
+        const tr = Math.floor(ty / TILE_SIZE);
+        if (tr >= 1 && tr < ROOM_ROWS - 1 && tc >= 1 && tc < ROOM_COLS - 1 && room.grid[tr][tc] === TILE.FLOOR) {
+          f.targetX = tc * TILE_SIZE + TILE_SIZE / 2;
+          f.targetY = tr * TILE_SIZE + TILE_SIZE / 2;
+          f.moving = true;
+          audio.playFurnitureScrape();
+        } else {
+          f.dir *= -1;
+        }
+      }
+    }
+  }
+
+  checkDoorTransitions();
+
+  // Pickups: VHS Tapes, Almond Water, Batteries, Dog Treats!
+  for (const p of room.pickups) {
+    if (p.collected) continue;
+    if (Math.hypot(pl.x - p.x, pl.y - p.y) < 18) {
+      p.collected = true;
+      if (p.type === "almond") {
+        pl.sanity = Math.min(100, pl.sanity + 45);
+        if (pl.hp < pl.maxHp) pl.hp = Math.min(pl.maxHp, pl.hp + 1);
+        audio.playDrink();
+        spawnParticles(p.x, p.y, ["#42d8f5", "#ffe494", "#ffffff"], 16, 65);
+        showSubtitle("* Glug glug. Tastes like wet drywall & vanilla — Sanity restored!", 3.4);
+        completeTutorialStep("explore");
+      } else if (p.type === "battery") {
+        pl.battery = 100;
+        pl.overchargeTimer = 5.5;
+        audio.playPickup(false);
+        spawnParticles(p.x, p.y, ["#ffe248", "#52ff88", "#ffffff"], 14, 65);
+        showSubtitle("* Battery cell snapped in! 100% tactical beam!", 3.0);
+        completeTutorialStep("explore");
+      } else if (p.type === "treat") {
+        state.dog.treats += 1;
+        audio.playPickup(false);
+        if (state.dog.rescued) {
+          audio.playDogBark(false);
+          showSubtitle(`* Crunchy Dog Treat (${state.dog.treats} total) — press [T] for Light + Zoomies!`, 3.4);
+        } else {
+          const line = MYSTERIOUS_TREAT_LINES[(state.dog.treats - 1) % MYSTERIOUS_TREAT_LINES.length];
+          showSubtitle(line, 4.2);
+        }
+        spawnParticles(p.x, p.y, ["#ffe494", "#ff9b42", "#ffffff"], 12, 58);
+      } else {
+        state.tapesCollected++;
+        audio.playPickup(true);
+        triggerHaptic("pickup");
+        state.tearBoost = Math.max(state.tearBoost, 0.58);
+        spawnParticles(p.x, p.y, ["#ffe233", "#3ceeff", "#ff3b14", "#ffffff"], 22, 80);
+        if (state.tapesCollected >= state.totalTapes) {
+          showSubtitle("ALL 3 VHS TAPES RECOVERED!\nfind the EXIT CRT TV and press [E] to plug them in!", 5.4);
+        } else {
+          showSubtitle(`recovered ${p.label} (${state.tapesCollected}/${state.totalTapes})\ncollect all 3 VHS tapes for the EXIT CRT TV`, 4.4);
+        }
+      }
+    }
+  }
+
+  // Collect Practical Traversal Upgrade Pedestals (Spring Boots / B-Soda Blast / UV Lens!)
+  if (room.upgradePedestal && !room.upgradePedestal.collected) {
+    const upg = room.upgradePedestal;
+    if (Math.hypot(pl.x - upg.x, pl.y - upg.y) < 22) {
+      upg.collected = true;
+      state.upgrades[upg.id] = true;
+      audio.playPickup(true);
+      audio.playPerspectiveWarp();
+      triggerHaptic("rescue");
+      state.tearBoost = Math.max(state.tearBoost, 0.55);
+      spawnParticles(upg.x, upg.y - 6, [upg.color, "#ffffff", "#ffe866"], 28, 86);
+      showSubtitle(upg.desc, 6.2);
+    }
+  }
+
+  // Tactical Crank Flashlight Monster-Repel Check!
+  // Shining a bright beam (>=42% charge or Poodle's bright beam) makes monsters recoil & scatter out of your way!
+  const beamStrong = pl.battery >= 42 || (state.dog.rescued && state.dog.assistTimer > 0);
+  const beamOriginX = state.dog.rescued && state.dog.assistTimer > 0 ? state.dog.x : pl.x;
+  const beamOriginY = state.dog.rescued && state.dog.assistTimer > 0 ? state.dog.y : pl.y;
+  const beamAim =
+    pl.dir === "up" ? -Math.PI / 2 :
+    pl.dir === "down" ? Math.PI / 2 :
+    pl.dir === "left" ? Math.PI : 0;
+
+  // Update Small Monsters (including Silo catwalk patrol & Flashlight Blindness Recoil!)
+  let closestPhantom = 999;
+  for (const e of room.enemies) {
+    if (e.hp <= 0) continue;
+    e.hitFlash = Math.max(0, e.hitFlash - dt);
+    e.stunTimer = Math.max(0, e.stunTimer - dt);
+    e.blindTimer = Math.max(0, (e.blindTimer || 0) - dt);
+
+    const dx = pl.x - e.x;
+    const dy = pl.y - e.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    if (e.type === "phantom") closestPhantom = Math.min(closestPhantom, dist);
+
+    // Check if caught inside our bright directional Flashlight Cone!
+    if (beamStrong && room.mode !== "sidescroll") {
+      const bdx = e.x - beamOriginX;
+      const bdy = e.y - beamOriginY;
+      const bDist = Math.hypot(bdx, bdy);
+      if (bDist < (state.upgrades.uv_lens ? 156 : 126)) {
+        let angDiff = Math.atan2(bdy, bdx) - beamAim;
+        while (angDiff > Math.PI) angDiff -= Math.PI * 2;
+        while (angDiff < -Math.PI) angDiff += Math.PI * 2;
+        if (Math.abs(angDiff) < 0.56) {
+          e.blindTimer = 0.55;
+          e.awake = true;
+          const fleeSp = state.upgrades.uv_lens ? 118 : 88;
+          moveWithCollision(room, e, (bdx / (bDist || 1)) * fleeSp * dt, (bdy / (bDist || 1)) * fleeSp * dt, 8, false);
+          if (Math.random() < 0.16) {
+            spawnParticles(e.x, e.y - 6, ["#fff8b8", "#7cf6ff"], 2, 34);
+          }
+          continue;
+        }
+      }
+    }
+
+    if (room.mode === "sidescroll" && typeof e.patrolMinX === "number") {
+      // Side-scroller catwalk patrol!
+      if (e.stunTimer > 0) {
+        e.x = Math.max(e.patrolMinX, Math.min(e.patrolMaxX, e.x + e.vx * dt));
+        e.vx *= 0.88;
+      } else {
+        if (!e.vx) e.vx = 38;
+        e.x += e.vx * dt;
+        if (e.x <= e.patrolMinX) { e.x = e.patrolMinX; e.vx = Math.abs(e.vx); }
+        if (e.x >= e.patrolMaxX) { e.x = e.patrolMaxX; e.vx = -Math.abs(e.vx); }
+      }
+      if (dist < 14 && pl.invuln <= 0) damagePlayer(1);
+      continue;
+    }
+
+    if (e.stunTimer > 0) {
+      moveWithCollision(room, e, e.vx * dt, e.vy * dt, 8, false);
+      e.vx *= 0.86;
+      e.vy *= 0.86;
+    } else if (e.type === "smudge") {
+      if (!e.awake && dist < 88) e.awake = true;
+      if (e.awake) {
+        const sp = 36 + Math.min(24, state.dungeon.floorNum * 0.35);
+        moveWithCollision(room, e, (dx / dist) * sp * dt, (dy / dist) * sp * dt, 9, true);
+      }
+    } else if (e.type === "skitter") {
+      // Bursty erratic spider darts!
+      e.actionCd -= dt;
+      if (e.actionCd <= 0) {
+        e.actionCd = 1.2 + Math.random() * 0.7;
+        e.dashTimer = 0.32;
+        const a = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.5;
+        e.vx = Math.cos(a) * 118;
+        e.vy = Math.sin(a) * 118;
+      }
+      if (e.dashTimer > 0) {
+        e.dashTimer -= dt;
+        moveWithCollision(room, e, e.vx * dt, e.vy * dt, 7, true);
+      }
+    } else if (e.type === "watcher") {
+      // Hovers at mid-range and fires slow dodgeable static orbs
+      if (dist > 90) moveWithCollision(room, e, (dx / dist) * 24 * dt, (dy / dist) * 24 * dt, 8, false);
+      e.actionCd -= dt;
+      if (e.actionCd <= 0 && dist < 190) {
+        e.actionCd = Math.max(1.5, 2.5 - state.dungeon.floorNum * 0.01);
+        room.projectiles.push({
+          x: e.x,
+          y: e.y - 4,
+          vx: (dx / dist) * 78,
+          vy: (dy / dist) * 78,
+          life: 2.6,
+        });
+      }
+    } else {
+      // Phantom glides through walls
+      const sp = 35 + Math.min(22, state.dungeon.floorNum * 0.3);
+      const sway = Math.sin(state.elapsed * 3.5 + e.phase) * 0.45;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      e.x = Math.max(12, Math.min(ROOM_W - 12, e.x + (nx - ny * sway) * sp * dt));
+      e.y = Math.max(12, Math.min(ROOM_H - 12, e.y + (ny + nx * sway) * sp * dt));
+    }
+
+    if (dist < 14 && pl.invuln <= 0) {
+      damagePlayer(1);
+    }
+  }
+
+  // Update Watcher Static Orbs
+  for (let i = room.projectiles.length - 1; i >= 0; i--) {
+    const orb = room.projectiles[i];
+    orb.life -= dt;
+    orb.x += orb.vx * dt;
+    orb.y += orb.vy * dt;
+    if (orb.life <= 0 || orb.x < 4 || orb.x > ROOM_W - 4 || orb.y < 4 || orb.y > ROOM_H - 4) {
+      room.projectiles.splice(i, 1);
+      continue;
+    }
+    if (Math.hypot(orb.x - pl.x, orb.y - pl.y) < 11 && pl.invuln <= 0) {
+      room.projectiles.splice(i, 1);
+      damagePlayer(1);
+    }
+  }
+
+  if (closestPhantom < 95) {
+    state.tearBoost = Math.max(state.tearBoost, (1 - closestPhantom / 95) * 0.4);
+  }
+
+  // Update THE GIANT APEX STALKER across the level!
+  updateApexStalker(dt);
+
+  // Ripples, pulses, trails, particles
+  for (let i = room.ripples.length - 1; i >= 0; i--) {
+    const rp = room.ripples[i];
+    rp.age += dt;
+    rp.r += dt * 16;
+    if (rp.age >= rp.life) room.ripples.splice(i, 1);
+  }
+  for (let i = state.pulses.length - 1; i >= 0; i--) {
+    state.pulses[i].age += dt;
+    if (state.pulses[i].age >= state.pulses[i].life) state.pulses.splice(i, 1);
+  }
+  for (let i = state.trails.length - 1; i >= 0; i--) {
+    state.trails[i].alpha -= dt * 4.5;
+    if (state.trails[i].alpha <= 0) state.trails.splice(i, 1);
+  }
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.age += dt;
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.vx *= 0.92;
+    pt.vy *= 0.92;
+    if (pt.age >= pt.life) state.particles.splice(i, 1);
+  }
+}
+
+function render(time) {
+  bufCtx.clearRect(0, 0, BASE_W, BASE_H);
+
+  if (state.transition && state.prevRoom) {
+    const p = state.transition.progress;
+    const ease = 1 - Math.pow(1 - p, 3);
+    const ox = -state.transition.dx * BASE_W * ease;
+    const oy = -state.transition.dy * BASE_H * ease;
+    state.drawPlayerInThisRoom = false;
+    renderRoomLayer(bufCtx, state.prevRoom, time, sprites, state, ox, oy);
+    state.drawPlayerInThisRoom = true;
+    renderRoomLayer(
+      bufCtx,
+      state.currentRoom,
+      time,
+      sprites,
+      state,
+      ox + state.transition.dx * BASE_W,
+      oy + state.transition.dy * BASE_H
+    );
+  } else {
+    state.drawPlayerInThisRoom = true;
+    renderRoomLayer(bufCtx, state.currentRoom, time, sprites, state, 0, 0);
+  }
+
+  const isPortraitFull =
+    touchInput.active &&
+    glCanvas.clientHeight > glCanvas.clientWidth * 1.12;
+
+  if (isPortraitFull) {
+    // True Full-Screen Vertical Portrait CRT with 2x Zoomed Smooth Follow-Camera!
+    const aspect = Math.max(1.25, Math.min(2.25, glCanvas.clientHeight / Math.max(1, glCanvas.clientWidth)));
+    const portW = 196;
+    const portH = Math.round(portW * aspect);
+    if (portCanvas.width !== portW || portCanvas.height !== portH) {
+      portCanvas.width = portW;
+      portCanvas.height = portH;
+      portCtx.imageSmoothingEnabled = false;
+    }
+
+    // Smooth horizontal follow-camera centered on player inside the 384-wide room!
+    const targetCamX = Math.max(0, Math.min(BASE_W - portW, ROOM_OX + state.player.x - portW / 2));
+    if (state.transition) {
+      portraitCam.x = targetCamX;
+    } else {
+      portraitCam.x += (targetCamX - portraitCam.x) * 0.18;
+    }
+
+    // Fill edge-to-edge portrait background with the room's dark CRT wall color
+    const bgCol = (state.currentRoom && state.currentRoom.palette && state.currentRoom.palette.outerBg) || "#0b0912";
+    portCtx.fillStyle = bgCol;
+    portCtx.fillRect(0, 0, portW, portH);
+
+    // Place full 288px room height comfortably in the vertical sweet spot below Dynamic Island + HUD
+    const roomTopY = Math.max(88, Math.round((portH - BASE_H) * 0.58));
+    portCtx.drawImage(
+      bufCanvas,
+      Math.round(portraitCam.x), 0, portW, BASE_H,
+      0, roomTopY, portW, BASE_H
+    );
+
+    // Subtle atmospheric vignette gradient behind the floating bottom controls
+    const botGrad = portCtx.createLinearGradient(0, portH - 120, 0, portH);
+    botGrad.addColorStop(0, "rgba(6, 5, 12, 0)");
+    botGrad.addColorStop(1, "rgba(6, 5, 12, 0.52)");
+    portCtx.fillStyle = botGrad;
+    portCtx.fillRect(0, portH - 120, portW, 120);
+
+    // Crisp portrait-native CRT OSD (HUD, minimap, tutorial, subtitles, overlays)
+    renderPortraitCRTOSD(portCtx, state, time, portW, portH);
+
+    // Gentle CRT curvature (0.24) so full-screen vertical phone glass never clips corners!
+    crt.render(portCanvas, time, state.tearBoost, state.flash, 0.24);
+  } else {
+    renderCRTOSD(bufCtx, state, time);
+    if (outCanvas.width !== BASE_W || outCanvas.height !== BASE_H) {
+      outCtx.imageSmoothingEnabled = false;
+      outCtx.clearRect(0, 0, outCanvas.width, outCanvas.height);
+      outCtx.drawImage(bufCanvas, 0, 0, outCanvas.width, outCanvas.height);
+      crt.render(outCanvas, time, state.tearBoost, state.flash, 1.0);
+    } else {
+      crt.render(bufCanvas, time, state.tearBoost, state.flash, 1.0);
+    }
+  }
+
+  if (touchInput.active) syncTouchUI();
+}
+
+// --- Input, Pause Menu, CRT Tuner & Native iOS Multi-Touch Controller ---
+const pauseOverlay = document.getElementById("pause-overlay");
+const btnPause = document.getElementById("btn-pause");
+const btnResume = document.getElementById("btn-resume");
+const btnReplayTut = document.getElementById("btn-replay-tut");
+const btnPauseTouch = document.getElementById("btn-pause-touch");
+const btnPauseTuner = document.getElementById("btn-pause-tuner");
+const btnPauseMute = document.getElementById("btn-pause-mute");
+const btnPauseNew = document.getElementById("btn-pause-new");
+
+const tunerPanel = document.getElementById("tuner-panel");
+const btnTuner = document.getElementById("btn-tuner");
+const btnClose = document.getElementById("tuner-close");
+const btnMute = document.getElementById("btn-mute");
+const btnSeed = document.getElementById("btn-seed");
+
+// Touch Deck Elements
+const stickZone = document.getElementById("stick-zone");
+const stickNub = document.getElementById("stick-nub");
+const stickCaption = document.getElementById("stick-caption");
+const btnTouchPulse = document.getElementById("btn-touch-pulse");
+const btnTouchDash = document.getElementById("btn-touch-dash");
+const btnTouchUse = document.getElementById("btn-touch-use");
+const tUseMain = document.getElementById("t-use-main");
+const tUseSub = document.getElementById("t-use-sub");
+const btnTouchTreat = document.getElementById("btn-touch-treat");
+const tTreatMain = document.getElementById("t-treat-main");
+const tTreatSub = document.getElementById("t-treat-sub");
+const btnTouchLight = document.getElementById("btn-touch-light");
+const tLightFill = document.getElementById("t-light-fill");
+const tLightMain = document.getElementById("t-light-main");
+const tLightSub = document.getElementById("t-light-sub");
+const tBtnPause = document.getElementById("t-btn-pause");
+const tBtnTuner = document.getElementById("t-btn-tuner");
+const tBtnLvlPrev = document.getElementById("t-btn-lvl-prev");
+const tBtnLvlNext = document.getElementById("t-btn-lvl-next");
+const tBtnMute = document.getElementById("t-btn-mute");
+
+function resetTouchState() {
+  touchInput.stickPointerId = null;
+  touchInput.stickX = 0;
+  touchInput.stickY = 0;
+  touchInput.crankPointerId = null;
+  touchInput.cranking = false;
+  if (stickNub) stickNub.style.transform = "translate3d(0, 0, 0)";
+  if (stickZone) stickZone.classList.remove("active");
+  if (btnTouchLight) btnTouchLight.classList.remove("pressed", "cranking");
+}
+
+function applyTouchMode(mode) {
+  touchInput.mode = mode;
+  const isTouchDevice =
+    window.matchMedia("(pointer: coarse)").matches ||
+    "ontouchstart" in window ||
+    navigator.maxTouchPoints > 0;
+  const enable = mode === "on" || (mode === "auto" && isTouchDevice);
+  touchInput.active = enable;
+  document.body.classList.toggle("touch-mode", enable);
+  state.tutorial.steps = enable ? TOUCH_TUTORIAL_STEPS : TUTORIAL_STEPS;
+  if (btnPauseTouch) {
+    btnPauseTouch.textContent = `TOUCH PAD: ${mode.toUpperCase()}`;
+  }
+  if (!enable) resetTouchState();
+  // Re-fit WebGL CRT canvas cleanly after layout shift
+  requestAnimationFrame(() => crt.resize());
+}
+
+function syncTouchUI() {
+  const pl = state.player;
+  const room = state.currentRoom;
+  if (!pl || !room) return;
+
+  if (stickCaption) {
+    stickCaption.textContent = room.mode === "sidescroll" ? "RUN / CLIMB / JUMP" : "MOVE";
+  }
+
+  // Live Crank Light Gauge on the Hold button!
+  if (tLightFill && btnTouchLight) {
+    const pct = Math.max(0, Math.min(100, Math.round(pl.battery)));
+    tLightFill.style.width = `${pct}%`;
+    btnTouchLight.classList.toggle("cranking", pl.cranking);
+    if (tLightMain) {
+      tLightMain.textContent = pl.cranking
+        ? (pct >= 99 ? "LIGHT MAX 100%!" : `CRANKING ${pct}%`)
+        : `HOLD LIGHT (${pct}%)`;
+    }
+    if (tLightSub) {
+      tLightSub.textContent = pl.cranking ? "HOLD TO SUSTAIN" : "HOLD 2s FOR MAX";
+    }
+  }
+
+  // Contextual USE button lights up when near Upgrade Pedestal, Rescue, Exit CRT TV, or Terminal!
+  if (btnTouchUse && tUseMain && tUseSub) {
+    let ready = false;
+    let main = "USE";
+    let sub = state.dog.rescued ? "TV / PUP" : "TV / LOG";
+    if (room.upgradePedestal && !room.upgradePedestal.collected && Math.hypot(pl.x - room.upgradePedestal.x, pl.y - room.upgradePedestal.y) < 46) {
+      ready = true;
+      main = "UPGRADE!";
+      sub = room.upgradePedestal.name.slice(0, 10);
+    } else if (room.rescueDog && !room.rescueDog.rescued && Math.hypot(pl.x - room.rescueDog.x, pl.y - room.rescueDog.y) < 48) {
+      ready = true;
+      main = "PICK UP!";
+      sub = "RESCUE PUP";
+    } else if (room.easterEgg && Math.hypot(pl.x - room.easterEgg.x, pl.y - room.easterEgg.y) < 44) {
+      ready = true;
+      main = "SECRET!";
+      sub = room.easterEgg.label.slice(0, 10);
+    } else if (room.prismPad && Math.hypot(pl.x - room.prismPad.x, pl.y - room.prismPad.y) < 44) {
+      ready = true;
+      main = room.prismPad.kind === "iso" ? "3D WARP" : "SCALE";
+      sub = room.prismPad.active ? "RESET" : "ACTIVATE";
+    } else if (room.exitPortal && !room.exitPortal.ritualActive && Math.hypot(pl.x - room.exitPortal.x, pl.y - room.exitPortal.y) < 54) {
+      const ep = room.exitPortal;
+      if (ep.insertedTapes < state.tapesCollected) {
+        ready = true;
+        main = "PLUG VHS!";
+        sub = `TAPE ${ep.insertedTapes + 1}/${state.totalTapes}`;
+      } else {
+        main = "EXIT TV";
+        sub = `NEED ${state.totalTapes - state.tapesCollected} VHS`;
+      }
+    } else if (room.terminal && Math.hypot(pl.x - room.terminal.x, pl.y - room.terminal.y) < 46) {
+      ready = true;
+      main = "READ";
+      sub = "CRT LOG";
+    }
+    btnTouchUse.classList.toggle("ready", ready);
+    tUseMain.textContent = main;
+    tUseSub.textContent = sub;
+  }
+
+  // Live Mysterious Treats / Poodle Button (ZERO spoilers before Level 03 rescue!)
+  if (btnTouchTreat && tTreatMain && tTreatSub) {
+    const dog = state.dog;
+    if (!dog.rescued) {
+      btnTouchTreat.classList.remove("active-light");
+      btnTouchTreat.classList.toggle("dimmed", dog.treats === 0);
+      tTreatMain.textContent = dog.treats > 0 ? `??? ×${dog.treats}` : "???";
+      tTreatSub.textContent = dog.treats > 0 ? "MYST. TREAT" : "EMPTY";
+    } else if (dog.assistTimer > 0) {
+      btnTouchTreat.classList.add("active-light");
+      btnTouchTreat.classList.remove("dimmed");
+      tTreatMain.textContent = `ZOOM ${dog.assistTimer.toFixed(1)}s`;
+      tTreatSub.textContent = `TREATS: ${dog.treats}`;
+    } else if (dog.cooldown > 0) {
+      btnTouchTreat.classList.remove("active-light");
+      btnTouchTreat.classList.add("dimmed");
+      tTreatMain.textContent = `REST ${Math.ceil(dog.cooldown)}s`;
+      tTreatSub.textContent = `TREATS: ${dog.treats}`;
+    } else {
+      btnTouchTreat.classList.remove("active-light");
+      btnTouchTreat.classList.toggle("dimmed", dog.treats === 0);
+      tTreatMain.textContent = `TREAT (${dog.treats})`;
+      tTreatSub.textContent = dog.treats > 0 ? "LIGHT+BOOST" : "NO TREATS";
+    }
+  }
+}
+
+function syncMuteLabels() {
+  const txt = audio.muted ? "AUDIO: OFF" : "AUDIO: ON";
+  btnMute.textContent = txt;
+  if (btnPauseMute) btnPauseMute.textContent = txt;
+  if (tBtnMute) tBtnMute.textContent = audio.muted ? "MUTE" : "SFX";
+}
+
+function setPaused(val) {
+  state.paused = val;
+  if (pauseOverlay) pauseOverlay.classList.toggle("hidden", !val);
+  if (val) {
+    keys.clear();
+    rightMouseHeld = false;
+    resetTouchState();
+    toggleTuner(false);
+  }
+}
+
+function toggleTuner(force) {
+  const show = typeof force === "boolean" ? force : tunerPanel.classList.contains("hidden");
+  tunerPanel.classList.toggle("hidden", !show);
+  if (show && state.paused) {
+    state.paused = false;
+    if (pauseOverlay) pauseOverlay.classList.add("hidden");
+  }
+}
+
+btnPause.addEventListener("click", () => {
+  audio.unlock();
+  if (state.mode === "title") state.mode = "playing";
+  setPaused(!state.paused);
+});
+btnResume.addEventListener("click", () => setPaused(false));
+btnReplayTut.addEventListener("click", () => {
+  resetTutorial();
+  setPaused(false);
+});
+if (btnPauseTouch) {
+  btnPauseTouch.addEventListener("click", () => {
+    const next = touchInput.mode === "auto" ? "on" : touchInput.mode === "on" ? "off" : "auto";
+    applyTouchMode(next);
+  });
+}
+btnPauseTuner.addEventListener("click", () => {
+  setPaused(false);
+  toggleTuner(true);
+});
+btnPauseMute.addEventListener("click", () => {
+  audio.unlock();
+  audio.setMuted(!audio.muted);
+  syncMuteLabels();
+});
+btnPauseNew.addEventListener("click", () => {
+  audio.unlock();
+  state.mode = "playing";
+  setPaused(false);
+  startNewRun(state.dungeon.floorNum, Math.floor(Math.random() * 1e9));
+});
+
+btnTuner.addEventListener("click", () => toggleTuner());
+btnClose.addEventListener("click", () => toggleTuner(false));
+btnMute.addEventListener("click", () => {
+  audio.unlock();
+  audio.setMuted(!audio.muted);
+  syncMuteLabels();
+});
+btnSeed.addEventListener("click", () => {
+  audio.unlock();
+  state.mode = "playing";
+  startNewRun(state.dungeon.floorNum, Math.floor(Math.random() * 1e9));
+});
+
+const bindSlider = (id, valId, cb, fmt = (v) => `${Math.round(v * 100)}%`) => {
+  const el = document.getElementById(id);
+  const out = document.getElementById(valId);
+  if (!el || !out) return;
+  el.addEventListener("input", () => {
+    const v = parseFloat(el.value);
+    out.textContent = fmt(v);
+    cb(v);
+  });
+};
+
+bindSlider(
+  "opt-level",
+  "val-level",
+  (v) => {
+    audio.unlock();
+    state.mode = "playing";
+    startNewRun(Math.round(v));
+  },
+  (v) => `LV${String(Math.round(v)).padStart(2, "0")}`
+);
+bindSlider(
+  "opt-res",
+  "val-res",
+  (v) => {
+    const preset = RES_PRESETS[Math.round(v)] || RES_PRESETS[1];
+    outCanvas.width = preset.w;
+    outCanvas.height = preset.h;
+    outCtx.imageSmoothingEnabled = false;
+  },
+  (v) => (RES_PRESETS[Math.round(v)] || RES_PRESETS[1]).label
+);
+bindSlider("opt-mask", "val-mask", (v) => (crt.params.maskStrength = v));
+bindSlider("opt-scan", "val-scan", (v) => (crt.params.scanStrength = v));
+bindSlider("opt-blur", "val-blur", (v) => (crt.params.edgeBlur = v));
+bindSlider("opt-chroma", "val-chroma", (v) => (crt.params.chroma = v));
+bindSlider("opt-glitch", "val-glitch", (v) => (crt.params.glitch = v));
+bindSlider("opt-bloom", "val-bloom", (v) => (crt.params.bloom = v));
+
+window.addEventListener("keydown", (e) => {
+  audio.unlock();
+  if (e.code === "Tab") {
+    e.preventDefault();
+    toggleTuner();
+    return;
+  }
+  if (e.code === "Escape" || e.code === "KeyP") {
+    if (!tunerPanel.classList.contains("hidden")) {
+      toggleTuner(false);
+      return;
+    }
+    if (state.mode === "playing") {
+      setPaused(!state.paused);
+    }
+    return;
+  }
+  if (state.paused) return;
+  if (state.mode === "title") {
+    state.mode = "playing";
+    state.tearBoost = 0.65;
+    audio.playTransition();
+    return;
+  }
+  if ((state.mode === "gameover" || state.mode === "victory") && (e.code === "Space" || e.code === "Enter")) {
+    state.mode = "playing";
+    startNewRun(0, null, true);
+    return;
+  }
+  if (state.storyCard && (e.code === "Space" || e.code === "Enter" || e.code === "KeyE")) {
+    state.storyCard.timer = 0.01;
+    return;
+  }
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+    e.preventDefault();
+  }
+  keys.add(e.code);
+  if (e.code === "Space" || e.code === "KeyJ") triggerPulse();
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") triggerDash();
+  if (e.code === "KeyE") triggerInteract();
+  if (e.code === "KeyT") triggerDogTreat();
+  if (e.code === "BracketLeft") startNewRun(Math.max(0, state.dungeon.floorNum - 1));
+  if (e.code === "BracketRight") startNewRun(Math.min(99, state.dungeon.floorNum + 1));
+});
+
+window.addEventListener("keyup", (e) => {
+  keys.delete(e.code);
+});
+
+glCanvas.addEventListener("contextmenu", (e) => e.preventDefault());
+glCanvas.addEventListener("pointerdown", (e) => {
+  audio.unlock();
+  if (state.paused) return;
+  if (e.button === 2) {
+    rightMouseHeld = true;
+    return;
+  }
+  if (state.mode === "title") {
+    state.mode = "playing";
+    state.tearBoost = 0.65;
+    audio.playTransition();
+    return;
+  }
+  if (state.storyCard) {
+    state.storyCard.timer = 0.01;
+    return;
+  }
+  if (state.mode === "gameover" || state.mode === "victory") {
+    state.mode = "playing";
+    startNewRun(0, null, true);
+    return;
+  }
+  triggerPulse();
+});
+window.addEventListener("pointerup", (e) => {
+  if (e.button === 2) rightMouseHeld = false;
+});
+window.addEventListener("blur", () => {
+  keys.clear();
+  rightMouseHeld = false;
+  resetTouchState();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && audio.started) {
+    audio.unlock();
+  }
+});
+
+// --- Bind Native iOS / Handheld Multi-Touch Controls ---
+function startIfTitleOrAdvanceCard() {
+  audio.unlock();
+  if (state.mode === "title") {
+    state.mode = "playing";
+    state.tearBoost = 0.65;
+    audio.playTransition();
+    return true;
+  }
+  if (state.storyCard) {
+    state.storyCard.timer = 0.01;
+    return true;
+  }
+  if (state.mode === "gameover" || state.mode === "victory") {
+    state.mode = "playing";
+    startNewRun(0, null, true);
+    return true;
+  }
+  return false;
+}
+
+if (stickZone && stickNub) {
+  const updateStickFromEvent = (e) => {
+    const rect = stickZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.36;
+    let dx = e.clientX - cx;
+    let dy = e.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    touchInput.stickX = dx / maxR;
+    touchInput.stickY = dy / maxR;
+    stickNub.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+  };
+
+  stickZone.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    startIfTitleOrAdvanceCard();
+    if (touchInput.stickPointerId !== null) return;
+    touchInput.stickPointerId = e.pointerId;
+    try { stickZone.setPointerCapture(e.pointerId); } catch {}
+    stickZone.classList.add("active");
+    updateStickFromEvent(e);
+  });
+  stickZone.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== touchInput.stickPointerId) return;
+    e.preventDefault();
+    updateStickFromEvent(e);
+  });
+  const endStick = (e) => {
+    if (e.pointerId !== touchInput.stickPointerId) return;
+    touchInput.stickPointerId = null;
+    touchInput.stickX = 0;
+    touchInput.stickY = 0;
+    stickZone.classList.remove("active");
+    stickNub.style.transform = "translate3d(0, 0, 0)";
+  };
+  stickZone.addEventListener("pointerup", endStick);
+  stickZone.addEventListener("pointercancel", endStick);
+}
+
+const bindTapButton = (el, onPress) => {
+  if (!el) return;
+  el.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    el.classList.add("pressed");
+    if (startIfTitleOrAdvanceCard()) return;
+    onPress();
+  });
+  const release = () => el.classList.remove("pressed");
+  el.addEventListener("pointerup", release);
+  el.addEventListener("pointercancel", release);
+  el.addEventListener("pointerleave", release);
+};
+
+bindTapButton(btnTouchPulse, () => triggerPulse());
+bindTapButton(btnTouchDash, () => triggerDash());
+bindTapButton(btnTouchUse, () => triggerInteract());
+bindTapButton(btnTouchTreat, () => triggerDogTreat());
+
+if (btnTouchLight) {
+  btnTouchLight.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    startIfTitleOrAdvanceCard();
+    touchInput.crankPointerId = e.pointerId;
+    touchInput.cranking = true;
+    try { btnTouchLight.setPointerCapture(e.pointerId); } catch {}
+    btnTouchLight.classList.add("pressed");
+  });
+  const endCrank = (e) => {
+    if (e.pointerId !== touchInput.crankPointerId) return;
+    touchInput.crankPointerId = null;
+    touchInput.cranking = false;
+    btnTouchLight.classList.remove("pressed");
+  };
+  btnTouchLight.addEventListener("pointerup", endCrank);
+  btnTouchLight.addEventListener("pointercancel", endCrank);
+}
+
+if (tBtnPause) {
+  tBtnPause.addEventListener("click", () => {
+    audio.unlock();
+    if (state.mode === "title") state.mode = "playing";
+    setPaused(!state.paused);
+  });
+}
+if (tBtnTuner) {
+  tBtnTuner.addEventListener("click", () => {
+    audio.unlock();
+    toggleTuner();
+  });
+}
+if (tBtnLvlPrev) {
+  tBtnLvlPrev.addEventListener("click", () => {
+    audio.unlock();
+    state.mode = "playing";
+    startNewRun(Math.max(0, state.dungeon.floorNum - 1));
+  });
+}
+if (tBtnLvlNext) {
+  tBtnLvlNext.addEventListener("click", () => {
+    audio.unlock();
+    state.mode = "playing";
+    startNewRun(Math.min(99, state.dungeon.floorNum + 1));
+  });
+}
+if (tBtnMute) {
+  tBtnMute.addEventListener("click", () => {
+    audio.unlock();
+    audio.setMuted(!audio.muted);
+    syncMuteLabels();
+  });
+}
+
+// Auto-activate touch deck on first real touch if in "auto" mode
+window.addEventListener("touchstart", () => {
+  audio.unlock();
+  if (touchInput.mode === "auto" && !touchInput.active) {
+    applyTouchMode("auto");
+  }
+}, { passive: true });
+
+window.__EXT3__ = { state, crt, startNewRun, getLevelConfig, triggerPulse, triggerCrank, triggerInteract, triggerDogTreat, applyTouchMode };
+
+// Start on iconic Level 00: THE LOBBY!
+startNewRun(0);
+state.tearBoost = 0;
+
+// Optional URL preview mode for visual verification (?level=0&preview=...&touch=1)
+const params = new URLSearchParams(window.location.search);
+const lvlParam = params.get("level");
+const preview = params.get("preview");
+const touchParam = params.get("touch");
+applyTouchMode(touchParam === "1" ? "on" : touchParam === "0" ? "off" : "auto");
+if (lvlParam !== null) {
+  startNewRun(parseInt(lvlParam, 10) || 0);
+  state.tearBoost = 0;
+}
+if (preview) {
+  state.mode = "playing";
+  if (preview === "dark") {
+    const darkRoom = [...state.dungeon.rooms.values()].find((r) => r.isDark) || state.currentRoom;
+    darkRoom.isDark = true;
+    darkRoom.visited = true;
+    state.currentRoom = darkRoom;
+    state.player.x = ROOM_W / 2 - 46;
+    state.player.y = ROOM_H / 2;
+    state.player.dir = "right";
+    state.player.battery = 86;
+    keys.add("KeyF");
+    state.player.cranking = true;
+    state.player.flashlightOn = true;
+    state.tutorial.active = false;
+    showSubtitle("blackout sector — crank flashlight charging...", 10);
+  } else if (preview === "stalker") {
+    const r = [...state.dungeon.rooms.values()].find((rm) => rm.furniture.length > 0) || state.currentRoom;
+    r.visited = true;
+    state.currentRoom = r;
+    state.dungeon.apex.roomKey = `${r.gx},${r.gy}`;
+    state.dungeon.apex.x = ROOM_W / 2 + 54;
+    state.dungeon.apex.y = ROOM_H / 2 + 6;
+    state.dungeon.apex.announcedInRoom = true;
+    state.dungeon.apex.roarVisual = 0.38;
+    state.player.x = ROOM_W / 2 - 58;
+    state.player.y = ROOM_H / 2 + 10;
+    state.player.sanity = 62;
+    state.tutorial.active = false;
+    state.tearBoost = 0.45;
+    showSubtitle("!! the bacteria spotted you — run !!", 10);
+  } else if (preview === "play") {
+    state.player.x = ROOM_W / 2 - 20;
+    state.player.y = ROOM_H / 2 + 12;
+  } else if (preview === "tutorial") {
+    resetTutorial();
+    state.player.x = ROOM_W / 2;
+    state.player.y = ROOM_H / 2 + 14;
+  } else if (preview === "pause") {
+    state.player.x = ROOM_W / 2;
+    state.player.y = ROOM_H / 2 + 14;
+    setPaused(true);
+  } else if (preview === "silo") {
+    const siloRoom = [...state.dungeon.rooms.values()].find((r) => r.mode === "sidescroll") || state.currentRoom;
+    siloRoom.visited = true;
+    state.currentRoom = siloRoom;
+    state.player.x = 65;
+    state.player.y = 132;
+    state.player.grounded = true;
+    state.player.dir = "right";
+    state.tutorial.active = false;
+    showSubtitle("2D SIDE-VIEW SILO // [A/D] RUN • [W] JUMP & CLIMB LADDERS", 10);
+  } else if (preview === "poodle") {
+    const pupRoom = [...state.dungeon.rooms.values()].find((r) => r.rescueDog) || state.currentRoom;
+    pupRoom.visited = true;
+    state.currentRoom = pupRoom;
+    if (pupRoom.rescueDog) {
+      state.player.x = pupRoom.rescueDog.x + 28;
+      state.player.y = pupRoom.rescueDog.y + 4;
+      state.player.dir = "left";
+    }
+    state.tutorial.active = false;
+    showSubtitle("a tiny black-and-white miniature poodle is shivering here!\npress [E] to pick up the little runt", 10);
+  } else if (preview === "poodle_dark") {
+    const darkRoom = [...state.dungeon.rooms.values()].find((r) => r.isDark && r.mode === "topdown") || state.currentRoom;
+    darkRoom.isDark = true;
+    darkRoom.visited = true;
+    state.currentRoom = darkRoom;
+    state.player.x = ROOM_W / 2 - 44;
+    state.player.y = ROOM_H / 2;
+    state.player.dir = "right";
+    state.player.battery = 10;
+    state.dog.rescued = true;
+    state.dog.treats = 2;
+    state.dog.assistTimer = 5.4;
+    state.dog.x = state.player.x + 30;
+    state.dog.y = state.player.y;
+    state.dog.dir = "right";
+    state.dog.bubbleText = "YIP! LIGHT ON!";
+    state.dog.bubbleTimer = 5;
+    state.tutorial.active = false;
+    showSubtitle("pup grabbed your flashlight! (5s left • [T] costs 1 treat)", 10);
+  } else if (preview === "exittv") {
+    const exRoom = [...state.dungeon.rooms.values()].find((r) => r.role === "exit") || state.currentRoom;
+    exRoom.visited = true;
+    state.currentRoom = exRoom;
+    state.tapesCollected = 3;
+    if (exRoom.exitPortal) {
+      exRoom.exitPortal.insertedTapes = 3;
+      exRoom.exitPortal.glowPower = 1.2;
+      state.player.x = exRoom.exitPortal.x;
+      state.player.y = exRoom.exitPortal.y + 34;
+      state.player.dir = "up";
+    }
+    state.tutorial.active = false;
+    showSubtitle("ALL 3 VHS TAPES PLUGGED INTO EXIT CRT TV — SIGNAL LOCKED!", 10);
+  } else if (preview === "persp") {
+    const pRoom = [...state.dungeon.rooms.values()].find((r) => r.prismPad) || state.currentRoom;
+    pRoom.visited = true;
+    state.currentRoom = pRoom;
+    if (pRoom.prismPad) {
+      pRoom.prismPad.kind = "iso";
+      pRoom.prismPad.active = true;
+      state.perspective.isoTarget = 1.0;
+      state.perspective.isoBlend = 1.0;
+      state.player.x = pRoom.prismPad.x;
+      state.player.y = pRoom.prismPad.y + 24;
+    }
+    state.tutorial.active = false;
+    showSubtitle("PERSPECTIVE WARP: 3D ISOMETRIC DIORAMA!", 10);
+  } else if (preview === "upgrade") {
+    const uRoom = [...state.dungeon.rooms.values()].find((r) => r.upgradePedestal) || state.currentRoom;
+    uRoom.visited = true;
+    state.currentRoom = uRoom;
+    if (uRoom.upgradePedestal) {
+      state.player.x = uRoom.upgradePedestal.x - 32;
+      state.player.y = uRoom.upgradePedestal.y + 8;
+      state.player.dir = "right";
+    }
+    state.dog.treats = 2;
+    state.tutorial.active = false;
+    showSubtitle("* Oh! Mysterious dog treats in your pocket — wonder if they'll come in handy.", 10);
+  } else if (preview === "vault") {
+    const vRoom = [...state.dungeon.rooms.values()].find((r) => r.crackedVault) || state.currentRoom;
+    vRoom.visited = true;
+    state.currentRoom = vRoom;
+    state.player.x = vRoom.crackedVault ? vRoom.crackedVault.x - 36 : ROOM_W / 2 - 30;
+    state.player.y = vRoom.crackedVault ? vRoom.crackedVault.y + 4 : ROOM_H / 2;
+    state.player.dir = "right";
+    state.player.battery = 92;
+    state.player.flashlightOn = true;
+    state.player.cranking = true;
+    keys.add("KeyF");
+    if (vRoom.enemies.length === 0) {
+      vRoom.enemies.push({ type: "skitter", x: state.player.x + 54, y: state.player.y + 2, vx: 0, vy: 0, hp: 2, maxHp: 2, awake: true, stunTimer: 0, blindTimer: 0.5, hitFlash: 0, actionCd: 1, dashTimer: 0, phase: 0.2 });
+    } else {
+      vRoom.enemies[0].x = state.player.x + 54;
+      vRoom.enemies[0].y = state.player.y + 2;
+      vRoom.enemies[0].awake = true;
+      vRoom.enemies[0].blindTimer = 0.5;
+    }
+    state.tutorial.active = false;
+    showSubtitle("* Tactical beam blinds small entities! Sealed vault ahead needs B-Soda Blast!", 10);
+  } else if (preview === "showcase") {
+    const r = [...state.dungeon.rooms.values()].find((rm) => rm.easterEgg && rm.enemies.length > 0)
+      || [...state.dungeon.rooms.values()].find((rm) => rm.easterEgg)
+      || state.currentRoom;
+    r.visited = true;
+    state.currentRoom = r;
+    state.player.x = ROOM_W / 2 - 26;
+    state.player.y = ROOM_H / 2 + 8;
+    state.player.dir = "down";
+    state.tutorial.active = false;
+    showSubtitle(`${state.dungeon.levelConfig.code} ${state.dungeon.levelConfig.name} — ${state.dungeon.levelConfig.rule.label}`, 10);
+  }
+}
+
+let lastTs = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTs) / 1000);
+  lastTs = now;
+  update(dt);
+  render(now / 1000);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);

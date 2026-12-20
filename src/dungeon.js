@@ -1,0 +1,1060 @@
+// Procedural 99-Level Backrooms Dungeon Generator
+// Builds distinct connected room mazes for Levels 01..99, with per-room hazard
+// identities: MONSTER LAIR, PITFALL DROP (collapsing + open pitfalls),
+// SHIFTING HALL (living moving furniture), and MIXED ANOMALY.
+
+import { getLevelConfig, THEME_FAMILIES } from "./levels.js";
+import { getTerminalStory } from "./story.js";
+
+export const ROOM_COLS = 13;
+export const ROOM_ROWS = 9;
+export const TILE_SIZE = 24; // 13*24 = 312, 9*24 = 216 inside 384x288
+
+export const UPGRADE_DEFS = {
+  spring_boots: {
+    id: "spring_boots",
+    name: "SPRING BOOTS",
+    short: "BOOTS",
+    level: 1,
+    color: "#6cf6ff",
+    desc: "* Equipped SPRING BOOTS!\n* Double-Jump in Silos [W in mid-air] & vault farther over pits!",
+  },
+  sonic_soda: {
+    id: "sonic_soda",
+    name: "B-SODA SONIC BLAST",
+    short: "B-SODA",
+    level: 2,
+    color: "#ff66aa",
+    desc: "* Acquired B-SODA SONIC BLAST!\n* [SPACE] super-shoves monsters & shatters Reinforced Cracked Seals!",
+  },
+  uv_lens: {
+    id: "uv_lens",
+    name: "UV PHANTOM LENS",
+    short: "UV-LENS",
+    level: 4,
+    color: "#ffe866",
+    desc: "* Installed UV PHANTOM LENS!\n* Crank Light [F] reveals secret Phantom Bridges & scares entities faster!",
+  },
+};
+
+export const TILE = {
+  FLOOR: 0,
+  WATER: 1,       // Shallow luminous water (wadeable with splashes & caustics)
+  CRACKED: 2,     // Fragile floor — trembles when stepped on, collapses into PITFALL!
+  PITFALL: 3,     // Open abyssal hole! Walk into it = fall + lose 1 heart (Phase Dash over!)
+  DEEP_VOID: 4,   // Stormy whirlpool / wall obstacle (impassable barrier)
+  PILLAR: 5,      // Ceramic / architectural column
+  PIPE: 6,        // Industrial pool/boiler pipe
+  GLITCH_WALL: 7, // Shatterable chromatic static block (break with Space Pulse!)
+  PALM: 8,        // Potted courtyard palm with warm floor uplight
+  CORAL: 9,       // Bioluminescent nocturnal reef cluster
+  PHANTOM_BRIDGE: 10, // Animal Well invisible bridge! Solidifies when lit by UV Lens flashlight!
+};
+
+export const ROOM_HAZARDS = {
+  SAFE: "SAFE ENTRY",
+  MONSTERS: "ENTITY ZONE",
+  PITFALLS: "COLLAPSING FLOOR",
+  SHIFTING: "SHIFTING FURNITURE",
+  DARK_ZONE: "BLACKOUT SECTOR",
+  FLOODED: "FLOODED CROSSING",
+  SILO: "SILO CLIMB [SIDE-VIEW]",
+  PERSP: "PERSPECTIVE ANOMALY",
+  PUP_RESCUE: "STRAY WHIMPER [PICK UP]",
+  MIXED: "UNSTABLE ANOMALY",
+  EXIT: "EXIT CRT TV [PLUG TAPES]",
+};
+
+const EASTER_EGG_CATALOG = [
+  {
+    id: "rubber_duck",
+    label: "RUBBER DUCK",
+    sfx: "quack",
+    reward: "sanity",
+    text: "QUACK! a tiny yellow rubber duck bobbing happily.\n(+22 sanity — even the backrooms has whimsy!)",
+  },
+  {
+    id: "party_note",
+    label: "STICKY NOTE =)",
+    sfx: "chime",
+    reward: "treat",
+    text: "STICKY NOTE: '=)' come to level fun! just kidding...\nhere's a bonus dog treat & +15 sanity instead!",
+  },
+  {
+    id: "plush_dino",
+    label: "PLUSH DINO",
+    sfx: "quack",
+    reward: "sanity",
+    text: "LEVEL 18 PLUSH DINO! smells faintly of crayons & rain.\n(+25 sanity — childhood memories feel warmer now)",
+  },
+  {
+    id: "gramophone",
+    label: "1920s GRAMOPHONE",
+    sfx: "waltz",
+    reward: "sanity",
+    text: "A dusty brass gramophone plays a ghostly 1920s ballroom chord.\n(+20 sanity — the hotel remembers its favorite song)",
+  },
+  {
+    id: "squeaky_bone",
+    label: "SQUEAKY TOY",
+    sfx: "quack",
+    reward: "treats2",
+    text: "SQUEAK! a tiny neon squeaky toy tucked behind the molding!\n(+2 dog treats — your miniature poodle loves this!)",
+  },
+  {
+    id: "arcade_score",
+    label: "HI-SCORE STICKER",
+    sfx: "chime",
+    reward: "battery",
+    text: "SECRET CABINET: 'EXT3 HI-SCORE: 99,999 — PLAYER ONE'\n(battery supercharged to 100%!)",
+  },
+  {
+    id: "noclip_chalk",
+    label: "CHALK DOOR",
+    sfx: "chime",
+    reward: "sanity",
+    text: "A chalk door drawn on the floor. A.R.C.H.I.V.E.: 'nice try —\nnoclip shortcuts were patched in build 09.' (+20 sanity)",
+  },
+  {
+    id: "paper_boat",
+    label: "ORIGAMI BOAT",
+    sfx: "waltz",
+    reward: "sanity",
+    text: "A tiny folded paper boat carrying a doodle of a little poodle.\n(+22 sanity — someone walked this way before you)",
+  },
+];
+
+const EXTRA_WHISPERS = [
+  "hold [f] or right-click for crank flashlight\ntap [r] to hand-crank battery",
+  "drink almond water bottles to keep your sanity\ndarkness drains your mind fast",
+  "the giant stalker cannot be killed\npulse to stagger it, then run or phase dash",
+  "phase dash [shift] clears open pitfalls\ncracked tiles collapse right behind you",
+  "the furniture slides when you stop watching\npulse [space] to shove it back",
+  "press [tab] crt tuner or [ / ] to jump\nanywhere across levels 00 to 99",
+];
+
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+const DIRS = [
+  { key: "N", dx: 0, dy: -1, opp: "S" },
+  { key: "S", dx: 0, dy: 1, opp: "N" },
+  { key: "E", dx: 1, dy: 0, opp: "W" },
+  { key: "W", dx: -1, dy: 0, opp: "E" },
+];
+
+export function generateDungeon(levelNum = 0, customSeed = null) {
+  const levelConfig = getLevelConfig(levelNum);
+  const seed = customSeed !== null ? (customSeed >>> 0) : levelConfig.defaultSeed;
+  const rng = makeRng(seed);
+  const rooms = new Map();
+  const keyOf = (gx, gy) => `${gx},${gy}`;
+
+  const targetCount = levelConfig.roomCount;
+  const coords = [{ gx: 0, gy: 0, dist: 0 }];
+  rooms.set(keyOf(0, 0), { gx: 0, gy: 0, dist: 0, doors: { N: false, S: false, E: false, W: false } });
+
+  let attempts = 0;
+  while (coords.length < targetCount && attempts < 500) {
+    attempts++;
+    const base = coords[Math.floor(rng() * coords.length)];
+    const dir = DIRS[Math.floor(rng() * DIRS.length)];
+    const nx = base.gx + dir.dx;
+    const ny = base.gy + dir.dy;
+    const nk = keyOf(nx, ny);
+    if (rooms.has(nk)) continue;
+    if (Math.abs(nx) > 3 || Math.abs(ny) > 3) continue;
+
+    let adj = 0;
+    for (const d of DIRS) {
+      if (rooms.has(keyOf(nx + d.dx, ny + d.dy))) adj++;
+    }
+    if (adj > 1 && rng() < 0.72) continue;
+
+    const node = { gx: nx, gy: ny, dist: base.dist + 1, doors: { N: false, S: false, E: false, W: false } };
+    rooms.set(nk, node);
+    coords.push(node);
+  }
+
+  for (const r of rooms.values()) {
+    for (const d of DIRS) {
+      if (rooms.has(keyOf(r.gx + d.dx, r.gy + d.dy))) {
+        r.doors[d.key] = true;
+      }
+    }
+  }
+
+  const sorted = [...rooms.values()].sort((a, b) => b.dist - a.dist);
+  const exitRoom = sorted[0];
+  exitRoom.role = "exit";
+
+  const candidates = sorted.slice(1).filter((r) => !(r.gx === 0 && r.gy === 0));
+  const tapeRooms = [];
+  for (let i = 0; i < Math.min(3, candidates.length); i++) {
+    const idx = Math.floor((i * candidates.length) / 3);
+    const chosen = candidates[idx];
+    if (chosen && !chosen.role) {
+      chosen.role = "tape";
+      tapeRooms.push(chosen);
+    }
+  }
+
+  const startRoom = rooms.get(keyOf(0, 0));
+  startRoom.role = "start";
+
+  // Guarantee variety across the level's rooms so the player encounters
+  // a Mario-style Side-Scroller Silo shaft, flooded water crossing, shifting
+  // furniture, pitfalls, blackout room, AND monsters on every level!
+  const hazardBag = levelConfig.siloHeavy
+    ? [
+        ROOM_HAZARDS.SILO,
+        ROOM_HAZARDS.SILO,
+        ROOM_HAZARDS.SILO,
+        ROOM_HAZARDS.FLOODED,
+        ROOM_HAZARDS.PITFALLS,
+        ROOM_HAZARDS.MONSTERS,
+      ]
+    : [
+        ROOM_HAZARDS.SILO,
+        ROOM_HAZARDS.PERSP,
+        ROOM_HAZARDS.FLOODED,
+        ROOM_HAZARDS.SHIFTING,
+        ROOM_HAZARDS.PITFALLS,
+        ROOM_HAZARDS.DARK_ZONE,
+        ROOM_HAZARDS.MONSTERS,
+      ];
+  let bagIdx = 0;
+  let roomCodeCounter = 1;
+
+  for (const r of rooms.values()) {
+    r.id = `RM-${String(roomCodeCounter++).padStart(2, "0")}`;
+    r.visited = r.role === "start";
+    r.theme = levelConfig.theme;
+    r.palette = levelConfig.palette;
+    r.isDark = false;
+    r.mode = "topdown"; // "topdown" | "sidescroll" (Mario-style Silo ladder climbing!)
+
+    if (r.role === "start") {
+      r.hazardTag = ROOM_HAZARDS.SAFE;
+      r.isDark = levelConfig.theme === THEME_FAMILIES.LIGHTS_OUT;
+    } else if (r.role === "exit") {
+      r.hazardTag = ROOM_HAZARDS.EXIT;
+      r.isDark = levelConfig.theme === THEME_FAMILIES.LIGHTS_OUT || rng() < 0.25;
+    } else {
+      if (bagIdx < hazardBag.length) {
+        r.hazardTag = hazardBag[bagIdx++];
+      } else {
+        const roll = rng();
+        const hp = levelConfig.hazardProfile;
+        if (levelConfig.siloHeavy && roll < 0.55) r.hazardTag = ROOM_HAZARDS.SILO;
+        else if (roll < hp.darkRoomRate * 0.55) r.hazardTag = ROOM_HAZARDS.DARK_ZONE;
+        else if (roll < 0.44) r.hazardTag = ROOM_HAZARDS.PITFALLS;
+        else if (roll < 0.68) r.hazardTag = ROOM_HAZARDS.SHIFTING;
+        else if (roll < 0.88) r.hazardTag = ROOM_HAZARDS.MONSTERS;
+        else r.hazardTag = ROOM_HAZARDS.MIXED;
+      }
+      if (r.hazardTag === ROOM_HAZARDS.SILO) {
+        r.mode = "sidescroll";
+      }
+      r.isDark =
+        r.mode !== "sidescroll" &&
+        (r.hazardTag === ROOM_HAZARDS.DARK_ZONE ||
+          levelConfig.theme === THEME_FAMILIES.LIGHTS_OUT ||
+          (r.hazardTag === ROOM_HAZARDS.MIXED && rng() < 0.4));
+    }
+
+    if (r.mode === "sidescroll") {
+      buildSideScrollSiloRoom(r, rng, levelConfig);
+    } else {
+      buildRoomInterior(r, rng, levelConfig);
+    }
+  }
+
+  // Place 2 hidden whimsical Easter Eggs per level in scenic corners/alcoves!
+  const eggRooms = [...rooms.values()].filter((r) => r.mode === "topdown" && r.role !== "exit");
+  for (let i = 0; i < Math.min(2, eggRooms.length); i++) {
+    const pickRoom = eggRooms[(levelConfig.num * 3 + i * 5) % eggRooms.length];
+    if (!pickRoom || pickRoom.easterEgg) continue;
+    let eggIdx = (levelConfig.num + i * 3) % EASTER_EGG_CATALOG.length;
+    // Theme-matched iconic Easter Eggs!
+    if (levelConfig.num === 37 || levelConfig.theme === THEME_FAMILIES.POOLROOMS) eggIdx = 0;
+    else if (levelConfig.num === 18) eggIdx = 2;
+    else if (levelConfig.num === 5) eggIdx = 3;
+    else if (levelConfig.num === 3) eggIdx = 4;
+    else if (levelConfig.num === 40 || levelConfig.theme === THEME_FAMILIES.ARCADE) eggIdx = 5;
+    else if (levelConfig.num === 0 && i === 0) eggIdx = 1;
+    const def = EASTER_EGG_CATALOG[eggIdx];
+    const ec = i === 0 ? 1 : ROOM_COLS - 2;
+    const er = i === 0 ? 1 : ROOM_ROWS - 2;
+    if (pickRoom.grid[er][ec] >= TILE.DEEP_VOID) pickRoom.grid[er][ec] = TILE.FLOOR;
+    pickRoom.easterEgg = {
+      ...def,
+      x: ec * TILE_SIZE + TILE_SIZE * 0.5,
+      y: er * TILE_SIZE + TILE_SIZE * 0.5,
+      found: false,
+    };
+  }
+
+  // Place Practical Metroidvania-Lite Upgrade Pedestals on Levels 01, 02, and 04!
+  const lvlUpgrade =
+    levelConfig.num === 1 ? UPGRADE_DEFS.spring_boots :
+    levelConfig.num === 2 ? UPGRADE_DEFS.sonic_soda :
+    levelConfig.num === 4 ? UPGRADE_DEFS.uv_lens : null;
+  if (lvlUpgrade) {
+    const upgRoom =
+      [...rooms.values()].find((r) => r.mode === "topdown" && r.role !== "start" && r.role !== "exit" && !r.rescueDog && !r.easterEgg && !r.prismPad) ||
+      [...rooms.values()].find((r) => r.mode === "topdown" && r.role !== "start" && r.role !== "exit" && !r.rescueDog) ||
+      [...rooms.values()].find((r) => r.mode === "topdown" && r.role !== "start" && r.role !== "exit");
+    if (upgRoom) {
+      const midC = Math.floor(ROOM_COLS / 2);
+      const midR = Math.floor(ROOM_ROWS / 2);
+      upgRoom.grid[midR][midC] = TILE.FLOOR;
+      upgRoom.prismPad = null; // keep the Upgrade Pedestal centerpiece clean & unobstructed!
+      upgRoom.upgradePedestal = {
+        ...lvlUpgrade,
+        x: midC * TILE_SIZE + TILE_SIZE / 2,
+        y: midR * TILE_SIZE + TILE_SIZE / 2,
+        collected: false,
+      };
+      upgRoom.hazardTag = `UPGRADE: ${lvlUpgrade.name}`;
+    }
+  }
+
+  // Place 1 Reinforced Cracked Seal Vault (Animal Well / Baldi upgrade gate!)
+  // Teased on Level 00 & 01 ("Need B-Soda Blast!"), smashable on Level 02+!
+  const vaultRoom = [...rooms.values()].find(
+    (r) => r.mode === "topdown" && r.role !== "start" && r.role !== "exit" && !r.upgradePedestal && !r.rescueDog
+  );
+  if (vaultRoom) {
+    const vc = ROOM_COLS - 2;
+    const vr = 2;
+    vaultRoom.grid[vr][vc] = TILE.FLOOR;
+    vaultRoom.crackedVault = {
+      x: vc * TILE_SIZE + TILE_SIZE / 2,
+      y: vr * TILE_SIZE + TILE_SIZE / 2,
+      broken: false,
+    };
+  }
+
+  // GUARANTEE EVERY DEAD-END ROOM (1 door only) HAS A PURPOSEFUL REWARD OR STORY BEAT!
+  for (const r of rooms.values()) {
+    const doorCount = (r.doors.N ? 1 : 0) + (r.doors.S ? 1 : 0) + (r.doors.E ? 1 : 0) + (r.doors.W ? 1 : 0);
+    if (
+      doorCount === 1 &&
+      r.mode === "topdown" &&
+      r.role !== "start" &&
+      r.role !== "tape" &&
+      r.role !== "exit" &&
+      !r.rescueDog &&
+      !r.upgradePedestal &&
+      !r.easterEgg &&
+      !r.crackedVault
+    ) {
+      const midC = Math.floor(ROOM_COLS / 2);
+      const midR = Math.floor(ROOM_ROWS / 2);
+      if (!r.terminal) {
+        r.terminal = {
+          x: midC * TILE_SIZE + TILE_SIZE / 2,
+          y: 2 * TILE_SIZE + TILE_SIZE / 2,
+          text: getTerminalStory(levelConfig.num, Math.abs(r.gx * 7 + r.gy * 11 + 3)),
+          read: false,
+        };
+      }
+      // Guarantee a rewarding stash at the end of every cul-de-sac!
+      r.pickups.push({
+        type: rng() < 0.45 ? "treat" : "almond",
+        x: midC * TILE_SIZE + TILE_SIZE / 2,
+        y: midR * TILE_SIZE + TILE_SIZE / 2,
+        collected: false,
+      });
+    }
+  }
+
+  // LEVEL 03 SPECIAL: Place the shivering black-and-white miniature poodle runt
+  // in an accessible nearby top-down room so the player rescues him on Level 3!
+  if (levelConfig.num === 3) {
+    const pupRoom =
+      [...rooms.values()].find((r) => r.role !== "start" && r.role !== "exit" && r.mode === "topdown" && r.dist <= 2) ||
+      [...rooms.values()].find((r) => r.role !== "start" && r.role !== "exit" && r.mode === "topdown") ||
+      startRoom;
+    if (pupRoom) {
+      const midC = Math.floor(ROOM_COLS / 2);
+      const midR = Math.floor(ROOM_ROWS / 2);
+      // Clear a cozy corner near center-left for the shivering runt
+      const pc = Math.max(2, midC - 2);
+      const pr = midR;
+      pupRoom.grid[pr][pc] = TILE.FLOOR;
+      pupRoom.grid[pr][pc + 1] = TILE.FLOOR;
+      pupRoom.rescueDog = {
+        x: pc * TILE_SIZE + TILE_SIZE / 2,
+        y: pr * TILE_SIZE + TILE_SIZE / 2,
+        rescued: false,
+      };
+      pupRoom.hazardTag = ROOM_HAZARDS.PUP_RESCUE;
+      // Place a starter dog treat right near him so the mechanic clicks immediately!
+      pupRoom.pickups.push({
+        type: "treat",
+        x: (pc + 2) * TILE_SIZE + TILE_SIZE / 2,
+        y: pr * TILE_SIZE + TILE_SIZE / 2,
+        collected: false,
+      });
+    }
+  }
+
+  // Spawn ONE giant unkillable Apex Stalker roaming the level (away from start, exit TV, and silo shafts!)
+  const stalkerSpawn =
+    sorted.find((r) => r.dist >= 2 && r.role !== "start" && r.role !== "exit" && r.mode !== "sidescroll") ||
+    sorted.find((r) => r.role !== "start" && r.role !== "exit" && r.mode !== "sidescroll") ||
+    sorted.find((r) => r.role !== "start" && r.mode !== "sidescroll") ||
+    sorted[0];
+  const apex = {
+    roomKey: keyOf(stalkerSpawn.gx, stalkerSpawn.gy),
+    x: (ROOM_COLS * TILE_SIZE) / 2,
+    y: (ROOM_ROWS * TILE_SIZE) / 2,
+    vx: 0,
+    vy: 0,
+    roamTimer: 5.5,
+    stunTimer: 0,
+    hitFlash: 0,
+    phase: 0,
+    announcedInRoom: false,
+  };
+
+  return {
+    seed,
+    floorNum: levelConfig.num,
+    levelConfig,
+    rooms,
+    apex,
+    totalTapes: tapeRooms.length,
+    startKey: keyOf(0, 0),
+  };
+}
+
+function buildRoomInterior(room, rng, levelConfig) {
+  const grid = Array.from({ length: ROOM_ROWS }, () => Array(ROOM_COLS).fill(TILE.FLOOR));
+  const midC = Math.floor(ROOM_COLS / 2); // 6
+  const midR = Math.floor(ROOM_ROWS / 2); // 4
+  const theme = room.theme;
+
+  // 1. Theme-specific architectural layout
+  if (theme === THEME_FAMILIES.POOLROOMS) {
+    const v = Math.floor(rng() * 3);
+    if (room.role === "start" || v === 0) {
+      for (let r = 2; r <= 6; r++) {
+        for (let c = 3; c <= 9; c++) {
+          if (Math.abs(c - midC) <= 2 && Math.abs(r - midR) <= 1) continue;
+          grid[r][c] = TILE.WATER;
+        }
+      }
+      grid[1][2] = TILE.PILLAR;
+      grid[1][10] = TILE.PILLAR;
+      grid[7][2] = TILE.PIPE;
+      grid[7][10] = TILE.PIPE;
+    } else if (v === 1) {
+      for (let r = 1; r <= 7; r++) {
+        grid[r][2] = TILE.WATER;
+        grid[r][3] = TILE.WATER;
+        grid[r][9] = TILE.WATER;
+        grid[r][10] = TILE.WATER;
+      }
+      grid[2][5] = TILE.PILLAR;
+      grid[2][7] = TILE.PILLAR;
+      grid[6][5] = TILE.PILLAR;
+      grid[6][7] = TILE.PILLAR;
+    } else {
+      for (let r = 2; r <= 6; r++) {
+        for (let c = 2; c <= 10; c++) {
+          if (rng() < 0.42) grid[r][c] = TILE.WATER;
+        }
+      }
+      grid[1][1] = TILE.DEEP_VOID;
+      grid[1][11] = TILE.DEEP_VOID;
+      grid[7][1] = TILE.PIPE;
+      grid[7][11] = TILE.PIPE;
+    }
+  } else if (theme === THEME_FAMILIES.COURTYARD) {
+    grid[1][1] = TILE.PALM;
+    grid[1][11] = TILE.PALM;
+    grid[7][1] = TILE.PALM;
+    grid[7][11] = TILE.PALM;
+    if (rng() < 0.55) {
+      grid[3][4] = TILE.PILLAR;
+      grid[3][8] = TILE.PILLAR;
+      grid[5][4] = TILE.PILLAR;
+      grid[5][8] = TILE.PILLAR;
+    } else {
+      for (let c = 4; c <= 8; c++) {
+        grid[2][c] = TILE.WATER;
+        grid[6][c] = TILE.WATER;
+      }
+    }
+  } else if (theme === THEME_FAMILIES.MOONLIT) {
+    for (let r = 0; r < ROOM_ROWS; r++) {
+      for (let c = 0; c < ROOM_COLS; c++) grid[r][c] = TILE.WATER;
+    }
+    for (let c = 0; c < ROOM_COLS; c++) grid[midR][c] = TILE.FLOOR;
+    for (let r = 0; r < ROOM_ROWS; r++) grid[r][midC] = TILE.FLOOR;
+    for (let r = midR - 1; r <= midR + 1; r++) {
+      for (let c = midC - 1; c <= midC + 1; c++) grid[r][c] = TILE.FLOOR;
+    }
+    grid[1][2] = TILE.CORAL;
+    grid[2][10] = TILE.CORAL;
+    grid[6][2] = TILE.CORAL;
+    grid[7][10] = TILE.CORAL;
+  } else if (theme === THEME_FAMILIES.PIPES) {
+    for (let r = 1; r <= 7; r += 3) {
+      grid[r][2] = TILE.PIPE;
+      grid[r][10] = TILE.PIPE;
+    }
+    if (rng() < 0.5) {
+      for (let r = 2; r <= 6; r++) {
+        grid[r][4] = TILE.WATER;
+        grid[r][8] = TILE.WATER;
+      }
+    }
+  } else if (theme === THEME_FAMILIES.LOBBY || theme === THEME_FAMILIES.OFFICE) {
+    // Procedural Backrooms Level 0 Lobby maze partitions (unique layout every room!)
+    const layoutStyle = Math.floor(rng() * 4);
+    if (layoutStyle === 0) {
+      // Classic staggered yellow office divider walls
+      for (let r = 2; r <= 6; r++) {
+        if (r !== midR) grid[r][3] = TILE.PILLAR;
+        if (r !== midR - 1 && r !== midR + 1) grid[r][9] = TILE.PILLAR;
+      }
+    } else if (layoutStyle === 1) {
+      // Symmetrical four-corner cubicle alcoves
+      for (const [pr, pc] of [[2, 2], [2, 3], [2, 9], [2, 10], [6, 2], [6, 3], [6, 9], [6, 10]]) {
+        grid[pr][pc] = TILE.PILLAR;
+      }
+    } else if (layoutStyle === 2) {
+      // Winding diagonal maze pillars + damp carpet puddle
+      for (let i = 1; i <= 5; i++) {
+        grid[1 + i][2 + i] = TILE.PILLAR;
+        if (i < 4) grid[7 - i][8 + (i % 3)] = TILE.PILLAR;
+      }
+      grid[3][9] = TILE.WATER;
+      grid[4][9] = TILE.WATER;
+    } else {
+      // Central broken partition + static glitch dividers
+      grid[2][4] = TILE.PILLAR;
+      grid[2][8] = TILE.PILLAR;
+      grid[6][4] = TILE.PILLAR;
+      grid[6][8] = TILE.PILLAR;
+      if (room.role !== "start") {
+        grid[3][midC] = TILE.GLITCH_WALL;
+        grid[5][midC] = TILE.GLITCH_WALL;
+      }
+    }
+  } else if (theme === THEME_FAMILIES.HOTEL || theme === THEME_FAMILIES.ARCADE || theme === THEME_FAMILIES.PLAYPLACE) {
+    const v = Math.floor(rng() * 3);
+    if (v === 0) {
+      grid[1][2] = TILE.PILLAR;
+      grid[1][10] = TILE.PILLAR;
+      grid[7][2] = TILE.PILLAR;
+      grid[7][10] = TILE.PILLAR;
+      grid[midR][2] = TILE.PILLAR;
+      grid[midR][10] = TILE.PILLAR;
+    } else if (v === 1) {
+      // Ornate colonnade aisle down center
+      for (const c of [3, 9]) {
+        grid[2][c] = TILE.PILLAR;
+        grid[6][c] = TILE.PILLAR;
+      }
+      if (theme === THEME_FAMILIES.PLAYPLACE) {
+        grid[3][5] = TILE.GLITCH_WALL;
+        grid[5][7] = TILE.GLITCH_WALL;
+      }
+    } else {
+      grid[2][2] = TILE.PILLAR;
+      grid[2][10] = TILE.PILLAR;
+      grid[6][2] = TILE.PILLAR;
+      grid[6][10] = TILE.PILLAR;
+      if (theme === THEME_FAMILIES.ARCADE) {
+        grid[2][midC] = TILE.GLITCH_WALL;
+        grid[6][midC] = TILE.GLITCH_WALL;
+      }
+    }
+  } else if (theme === THEME_FAMILIES.MEADOW) {
+    // Level 10: Bumper Crop — winding dirt paths, barn pillars, and sparkling irrigation ponds!
+    grid[1][1] = TILE.PALM;
+    grid[1][11] = TILE.PALM;
+    grid[7][1] = TILE.PALM;
+    grid[7][11] = TILE.PALM;
+    if (rng() < 0.6) {
+      for (let r = 2; r <= 3; r++) {
+        for (let c = 2; c <= 4; c++) grid[r][c] = TILE.WATER;
+      }
+      grid[6][9] = TILE.PILLAR;
+      grid[6][10] = TILE.PILLAR;
+    } else {
+      grid[2][3] = TILE.PILLAR;
+      grid[2][9] = TILE.PILLAR;
+      grid[6][3] = TILE.PILLAR;
+      grid[6][9] = TILE.PILLAR;
+    }
+  } else if (theme === THEME_FAMILIES.SUBURBS) {
+    grid[1][1] = TILE.PALM;
+    grid[1][11] = TILE.PALM;
+    grid[7][1] = TILE.PALM;
+    grid[7][11] = TILE.PALM;
+    for (let c = 3; c <= 9; c++) {
+      if (c !== midC) {
+        grid[2][c] = TILE.WATER; // rain puddles!
+        grid[6][c] = TILE.WATER;
+      }
+    }
+  } else if (theme === THEME_FAMILIES.LIGHTS_OUT || theme === THEME_FAMILIES.GLITCH_VOID) {
+    grid[2][4] = TILE.GLITCH_WALL;
+    grid[2][8] = TILE.GLITCH_WALL;
+    grid[6][4] = TILE.GLITCH_WALL;
+    grid[6][8] = TILE.GLITCH_WALL;
+  }
+
+  // 2. Inject Room-Specific Hazards: FLOODED CROSSINGS, PITFALLS & CRACKED COLLAPSING FLOOR!
+  if (room.hazardTag === ROOM_HAZARDS.FLOODED) {
+    // Wide flooded trench across the middle of the room so you MUST wade (slowed!) or Phase Dash!
+    for (let r = 1; r <= ROOM_ROWS - 2; r++) {
+      for (let c = 4; c <= 8; c++) {
+        grid[r][c] = TILE.WATER;
+      }
+    }
+    // Small dry stepping stone in center
+    grid[midR][midC] = TILE.FLOOR;
+  }
+
+  const hasPitfalls =
+    room.hazardTag === ROOM_HAZARDS.PITFALLS ||
+    room.hazardTag === ROOM_HAZARDS.MIXED ||
+    (room.role === "exit" && levelConfig.num >= 4);
+
+  if (hasPitfalls) {
+    const pattern = Math.floor(rng() * 3);
+    if (pattern === 0) {
+      // Open void pitfall moat with cracked tile bridges!
+      for (let r = 2; r <= 6; r++) {
+        for (let c = 3; c <= 9; c++) {
+          const onRing = r === 2 || r === 6 || c === 3 || c === 9;
+          if (!onRing) continue;
+          const isBridge = r === midR || c === midC;
+          grid[r][c] = isBridge ? TILE.CRACKED : TILE.PITFALL;
+        }
+      }
+    } else if (pattern === 1) {
+      // Checkerboard cracked floor & open abyssal drop pockets
+      for (let r = 1; r <= 7; r++) {
+        for (let c = 2; c <= 10; c++) {
+          if (Math.abs(c - midC) <= 1 && Math.abs(r - midR) <= 1) continue;
+          if ((r + c) % 3 === 0 && rng() < 0.55) {
+            grid[r][c] = rng() < 0.45 ? TILE.PITFALL : TILE.CRACKED;
+          }
+        }
+      }
+    } else {
+      // Twin chasms with collapsing stepping stones across the middle
+      for (let r = 1; r <= 7; r++) {
+        grid[r][4] = r === midR ? TILE.CRACKED : TILE.PITFALL;
+        grid[r][8] = r === midR ? TILE.CRACKED : TILE.PITFALL;
+      }
+      grid[midR][3] = TILE.CRACKED;
+      grid[midR][9] = TILE.CRACKED;
+    }
+  }
+
+  // Always guarantee safe non-pitfall landing zones at doorways & room center
+  const makeSafe = (r, c) => {
+    if (r >= 0 && r < ROOM_ROWS && c >= 0 && c < ROOM_COLS) {
+      if (grid[r][c] !== TILE.WATER) grid[r][c] = TILE.FLOOR;
+    }
+  };
+  makeSafe(midR, midC);
+  makeSafe(midR, midC - 1);
+  makeSafe(midR, midC + 1);
+  makeSafe(midR - 1, midC);
+  makeSafe(midR + 1, midC);
+
+  if (room.doors.N) { makeSafe(0, midC); makeSafe(1, midC); makeSafe(1, midC - 1); makeSafe(1, midC + 1); }
+  if (room.doors.S) { makeSafe(ROOM_ROWS - 1, midC); makeSafe(ROOM_ROWS - 2, midC); makeSafe(ROOM_ROWS - 2, midC - 1); makeSafe(ROOM_ROWS - 2, midC + 1); }
+  if (room.doors.W) { makeSafe(midR, 0); makeSafe(midR, 1); makeSafe(midR - 1, 1); makeSafe(midR + 1, 1); }
+  if (room.doors.E) { makeSafe(midR, ROOM_COLS - 1); makeSafe(midR, ROOM_COLS - 2); makeSafe(midR - 1, ROOM_COLS - 2); makeSafe(midR + 1, ROOM_COLS - 2); }
+
+  room.grid = grid;
+  room.cracks = new Map(); // "r,c" -> collapse countdown (0.55s -> PITFALL!)
+  room.furniture = [];
+  room.pickups = [];
+  room.terminal = null;
+  room.camPad = null;
+  room.prismPad = null; // Interactive Perspective Warp Pad (Isometric Tilt / Mini-World / Giant-World!)
+  room.easterEgg = null;
+  room.exitPortal = null;
+  room.enemies = [];
+  room.projectiles = [];
+  room.ripples = [];
+  room.floorCache = null; // Pre-baked 10x high-detail room art canvas!
+  room.decor = buildRoomDecor(room, rng, levelConfig);
+  room.steamVents =
+    theme === THEME_FAMILIES.PIPES || levelConfig.rule?.id === "steam"
+      ? [
+          { x: 48, y: 14, phase: rng() * 6 },
+          { x: ROOM_COLS * TILE_SIZE - 48, y: 14, phase: rng() * 6 + 2.5 },
+        ]
+      : [];
+
+  const tileCenter = (c, r) => ({
+    x: c * TILE_SIZE + TILE_SIZE * 0.5,
+    y: r * TILE_SIZE + TILE_SIZE * 0.5,
+  });
+
+  // Perspective-Play Anomaly Pad! Lets players tilt rooms into 3D Isometric Diorama or Scale-Shift!
+  if (
+    room.hazardTag === ROOM_HAZARDS.PERSP ||
+    (levelConfig.rule?.id === "scale" && room.role !== "start" && room.role !== "exit" && rng() < 0.45) ||
+    (levelConfig.rule?.id === "collapse" && room.role !== "start" && rng() < 0.4)
+  ) {
+    const pTypes = ["iso", "tiny", "giant"];
+    const pType = levelConfig.rule?.id === "scale"
+      ? (rng() < 0.55 ? "tiny" : "giant")
+      : pTypes[Math.floor(rng() * pTypes.length)];
+    const pc = tileCenter(midC, Math.max(2, midR - 1));
+    grid[Math.max(2, midR - 1)][midC] = TILE.FLOOR;
+    room.prismPad = {
+      x: pc.x,
+      y: pc.y,
+      kind: pType, // "iso" (3D Isometric Tilt!) | "tiny" (Dollhouse Mini!) | "giant" (Macro Giant!)
+      active: false,
+    };
+  }
+
+  // 3. Spawn Shifting / Living Furniture in SHIFTING or MIXED rooms!
+  const hasShifting =
+    room.hazardTag === ROOM_HAZARDS.SHIFTING ||
+    room.hazardTag === ROOM_HAZARDS.MIXED ||
+    (room.role === "tape" && rng() < 0.55);
+
+  if (hasShifting) {
+    const fCount = room.hazardTag === ROOM_HAZARDS.SHIFTING ? 4 + Math.floor(rng() * 3) : 2 + Math.floor(rng() * 2);
+    const fStyle = levelConfig.palette.furnitureStyle || "bench";
+    let placed = 0;
+    for (let tries = 0; tries < 50 && placed < fCount; tries++) {
+      const c = 2 + Math.floor(rng() * (ROOM_COLS - 4));
+      const r = 1 + Math.floor(rng() * (ROOM_ROWS - 2));
+      if (Math.abs(c - midC) <= 1 && Math.abs(r - midR) <= 1) continue;
+      if (grid[r][c] !== TILE.FLOOR) continue;
+      const pos = tileCenter(c, r);
+      const axis = rng() < 0.5 ? "x" : "y";
+      room.furniture.push({
+        style: fStyle,
+        x: pos.x,
+        y: pos.y,
+        targetX: pos.x,
+        targetY: pos.y,
+        axis,
+        dir: rng() < 0.5 ? 1 : -1,
+        shiftTimer: 0.9 + rng() * 1.4,
+        moving: false,
+        stunTimer: 0,
+      });
+      placed++;
+    }
+  }
+
+  // 4. Terminals, Tapes, Almond Water, Batteries, Exit Portal
+  const findOpenSpot = () => {
+    for (let tries = 0; tries < 35; tries++) {
+      const c = 1 + Math.floor(rng() * (ROOM_COLS - 2));
+      const r = 1 + Math.floor(rng() * (ROOM_ROWS - 2));
+      if (Math.abs(c - midC) <= 1 && Math.abs(r - midR) <= 1) continue;
+      if (grid[r][c] <= TILE.WATER) return tileCenter(c, r);
+    }
+    return tileCenter(2, 2);
+  };
+
+  if (room.role === "start") {
+    const tPos = tileCenter(midC, 1);
+    room.terminal = {
+      x: tPos.x,
+      y: tPos.y + 4,
+      text: levelConfig.whisper,
+      read: false,
+    };
+    // Always supply a starter Almond Water & Battery Pack right in the entry lobby!
+    const aw = tileCenter(2, midR);
+    const bat = tileCenter(ROOM_COLS - 3, midR);
+    grid[midR][2] = TILE.FLOOR;
+    grid[midR][ROOM_COLS - 3] = TILE.FLOOR;
+    room.pickups.push({ type: "almond", x: aw.x, y: aw.y, collected: false });
+    room.pickups.push({ type: "battery", x: bat.x, y: bat.y, collected: false });
+  } else if (room.role === "tape") {
+    const p = tileCenter(midC, midR);
+    room.pickups.push({
+      type: "tape",
+      x: p.x,
+      y: p.y,
+      collected: false,
+      label: `TAPE // ${levelConfig.code}-${room.id}`,
+    });
+  } else if (room.role === "exit") {
+    const p = tileCenter(midC, midR);
+    // Exit CRT TV + VCR Deck where you plug in all 3 VHS Tapes!
+    room.exitPortal = {
+      x: p.x,
+      y: p.y - 4,
+      insertedTapes: 0,
+      ritualActive: false,
+      ritualTimer: 0,
+      glowPower: 0,
+    };
+  } else if (rng() < 0.42) {
+    const tPos = tileCenter(midC, 2);
+    if (grid[2][midC] <= TILE.WATER) {
+      room.terminal = {
+        x: tPos.x,
+        y: tPos.y,
+        text: getTerminalStory(levelConfig.num, Math.abs(room.gx * 5 + room.gy * 3)),
+        read: false,
+      };
+    }
+  }
+
+  // Generous Almond Water & Battery spawns (extra supply drops on Level 01 / 11 / 20!)
+  if (room.role !== "start") {
+    const supplyBoost = levelConfig.rule?.id === "supply" ? 0.25 : 0;
+    if (rng() < 0.56 + supplyBoost) {
+      const pos = findOpenSpot();
+      room.pickups.push({ type: "almond", x: pos.x, y: pos.y, collected: false });
+    }
+    if (room.isDark || rng() < 0.48 + supplyBoost) {
+      const pos = findOpenSpot();
+      room.pickups.push({ type: "battery", x: pos.x, y: pos.y, collected: false });
+    }
+    // Mysterious Dog Treats (spawn subtly from Level 00 onward — no spoilers!)
+    const treatChance = levelConfig.num === 3 ? 0.62 : levelConfig.num >= 2 ? 0.42 : 0.24;
+    if (rng() < treatChance) {
+      const pos = findOpenSpot();
+      room.pickups.push({ type: "treat", x: pos.x, y: pos.y, collected: false });
+    }
+  }
+
+  // 5. Spawn Diverse Monsters (Smudge, Phantom, Skitter, Watcher!)
+  const wantsMonsters =
+    room.role !== "start" &&
+    (room.hazardTag === ROOM_HAZARDS.MONSTERS ||
+      room.hazardTag === ROOM_HAZARDS.MIXED ||
+      room.role === "exit" ||
+      room.role === "tape" ||
+      rng() < 0.35);
+
+  if (wantsMonsters) {
+    const baseCount =
+      room.hazardTag === ROOM_HAZARDS.MONSTERS ? 2 + Math.floor(rng() * 2) :
+      room.role === "exit" ? 2 + Math.min(2, Math.floor(levelConfig.num / 25)) :
+      1 + Math.floor(rng() * 2);
+    const count = Math.min(5, baseCount + Math.floor(levelConfig.num / 35));
+
+    const pool =
+      theme === THEME_FAMILIES.MOONLIT || theme === THEME_FAMILIES.LIGHTS_OUT
+        ? ["phantom", "skitter", "watcher"]
+        : theme === THEME_FAMILIES.ARCADE || theme === THEME_FAMILIES.GLITCH_VOID
+        ? ["watcher", "phantom", "skitter", "smudge"]
+        : ["smudge", "skitter", "phantom", "watcher"];
+
+    let placed = 0;
+    for (let tries = 0; tries < 60 && placed < count; tries++) {
+      const c = 2 + Math.floor(rng() * (ROOM_COLS - 4));
+      const r = 1 + Math.floor(rng() * (ROOM_ROWS - 2));
+      if (Math.abs(c - midC) <= 1 && Math.abs(r - midR) <= 1) continue;
+      if (grid[r][c] > TILE.WATER) continue;
+      const pos = tileCenter(c, r);
+      const type = pool[Math.floor(rng() * pool.length)];
+      const hp = type === "smudge" ? 3 : type === "watcher" ? 3 : 2;
+      room.enemies.push({
+        type,
+        x: pos.x,
+        y: pos.y,
+        vx: 0,
+        vy: 0,
+        hp,
+        maxHp: hp,
+        awake: type !== "smudge",
+        stunTimer: 0,
+        hitFlash: 0,
+        actionCd: 1.0 + rng() * 1.2,
+        dashTimer: 0,
+        phase: rng() * Math.PI * 2,
+      });
+      placed++;
+    }
+  }
+}
+
+// Purposeful 2D Side-Scroller Silo / Ladder Shaft Builder!
+// Every ladder leads directly to either a real exit hatch OR a rewarding upper loft/vault!
+// Also includes a high Spring-Boots Secret Loft (Animal Well "I need an upgrade!" teaser!).
+function buildSideScrollSiloRoom(room, rng, levelConfig) {
+  const grid = Array.from({ length: ROOM_ROWS }, () => Array(ROOM_COLS).fill(TILE.FLOOR));
+  room.grid = grid;
+  room.cracks = new Map();
+  room.furniture = [];
+  room.pickups = [];
+  room.terminal = null;
+  room.camPad = null;
+  room.exitPortal = null;
+  room.enemies = [];
+  room.projectiles = [];
+  room.ripples = [];
+
+  const W = ROOM_COLS * TILE_SIZE; // 312
+  const H = ROOM_ROWS * TILE_SIZE; // 216
+  const groundY = H - 22;          // 194
+
+  // Flooded slow-wading water trench across the lower silo floor!
+  room.waterZone = { x: 86, w: 140, y: groundY - 4, h: 26 };
+
+  // Multi-tier Mario-style catwalk platforms (every reachable platform has a clear purpose!)
+  room.platforms = [
+    { x: 0, y: groundY, w: W, h: 22, solidFloor: true }, // Bottom floor
+    { x: 12, y: 142, w: 112, h: 9 },                     // Mid-left catwalk
+    { x: 188, y: 142, w: 112, h: 9 },                    // Mid-right catwalk
+    { x: 88, y: 94, w: 136, h: 9 },                      // Center bridge
+    { x: 14, y: 50, w: 86, h: 9 },                       // High-left supply loft (has ladder!)
+    { x: 212, y: 34, w: 84, h: 9, springVault: true },   // High-right SPRING BOOTS Secret Vault!
+  ];
+
+  // Purposeful Climbable Ladders — NEVER end into an empty blank ceiling!
+  room.ladders = [
+    { x: 56, yTop: 140, yBot: groundY, w: 18 },   // Bottom -> Mid-left
+    { x: 240, yTop: 140, yBot: groundY, w: 18 },  // Bottom -> Mid-right
+    { x: 108, yTop: 92, yBot: 144, w: 18 },       // Mid-left -> Center bridge
+    { x: 190, yTop: 92, yBot: 144, w: 18 },       // Mid-right -> Center bridge
+    { x: 40, yTop: 48, yBot: 144, w: 18 },        // Mid-left -> High-left supply loft!
+  ];
+
+  if (room.doors.N) {
+    // North door exists: central ladder climbs directly into the illuminated TOP HATCH!
+    room.ladders.push({ x: 147, yTop: 8, yBot: 96, w: 18 });
+  } else {
+    // No North door: build an Upper Observation Deck right at the top of the central ladder
+    // with a guaranteed reward so climbing it ALWAYS leads somewhere meaningful!
+    room.platforms.push({ x: 114, y: 48, w: 84, h: 9 });
+    room.ladders.push({ x: 147, yTop: 46, yBot: 96, w: 18 });
+    room.pickups.push({
+      type: room.role === "tape" ? "tape" : "treat",
+      x: W / 2,
+      y: 34,
+      collected: false,
+      label: `TAPE // ${levelConfig.code}-${room.id}`,
+    });
+  }
+
+  // Pickups perched rewardingly on upper platforms!
+  if (room.role === "tape" && room.doors.N) {
+    room.pickups.push({
+      type: "tape",
+      x: W / 2,
+      y: 78,
+      collected: false,
+      label: `TAPE // ${levelConfig.code}-${room.id}`,
+    });
+  }
+  room.pickups.push({ type: "almond", x: 54, y: 36, collected: false });
+  // High-right Spring Boots Secret Vault reward (double-jump up from Center Bridge!)
+  room.pickups.push({ type: "battery", x: 238, y: 20, collected: false, springReward: true });
+  room.pickups.push({ type: "treat", x: 270, y: 20, collected: false, springReward: true });
+
+  // Small patrolling platformer enemy on the center bridge
+  const enemyType = rng() < 0.5 ? "skitter" : "smudge";
+  room.enemies.push({
+    type: enemyType,
+    x: W / 2 + 24,
+    y: 86,
+    vx: 36,
+    vy: 0,
+    hp: 2,
+    maxHp: 2,
+    awake: true,
+    stunTimer: 0,
+    hitFlash: 0,
+    actionCd: 1.0,
+    dashTimer: 0,
+    phase: rng() * Math.PI * 2,
+    patrolMinX: 96,
+    patrolMaxX: 214,
+  });
+}
+
+// Rich per-room decorative storytelling props (rugs, wall signs, floor clutter, chalk arrows, wheat tufts!)
+function buildRoomDecor(room, rng, levelConfig) {
+  const theme = room.theme;
+  const W = ROOM_COLS * TILE_SIZE;
+  const H = ROOM_ROWS * TILE_SIZE;
+
+  const rugs = [];
+  if (theme === THEME_FAMILIES.HOTEL) {
+    rugs.push({ kind: "runner", x: W / 2 - 22, y: 12, w: 44, h: H - 24, color: "#9e1c34", trim: "#f0c864" });
+  } else if (theme === THEME_FAMILIES.LOBBY || theme === THEME_FAMILIES.OFFICE) {
+    rugs.push({ kind: "stain", x: 36 + rng() * 140, y: 34 + rng() * 100, w: 42 + rng() * 36, h: 24 + rng() * 24 });
+  } else if (theme === THEME_FAMILIES.PLAYPLACE) {
+    rugs.push({ kind: "star_mat", x: W / 2 - 46, y: H / 2 - 30, w: 92, h: 60 });
+  } else if (theme === THEME_FAMILIES.ARCADE) {
+    rugs.push({ kind: "neon_ring", x: W / 2, y: H / 2, r: 42 });
+  } else if (theme === THEME_FAMILIES.SUBURBS) {
+    rugs.push({ kind: "crosswalk", x: 12, y: H / 2 - 14, w: W - 24, h: 28 });
+  }
+
+  // Wall props along the top 2.5D wall (signs, frames, breaker boxes, neon tubes, exit markers!)
+  const wallProps = [];
+  const signPool =
+    theme === THEME_FAMILIES.LOBBY ? ["exit_sign", "vent", "clock", "sticky_wall"] :
+    theme === THEME_FAMILIES.HOTEL ? ["painting", "sconce", "room_num", "sconce"] :
+    theme === THEME_FAMILIES.ARCADE ? ["neon_bar", "marquee", "neon_bar"] :
+    theme === THEME_FAMILIES.PIPES ? ["gauge", "breaker", "warning_stripe"] :
+    theme === THEME_FAMILIES.POOLROOMS ? ["tile_arch", "pool_clock", "tile_arch"] :
+    theme === THEME_FAMILIES.MEADOW ? ["sun_window", "barn_lantern", "sun_window"] :
+    theme === THEME_FAMILIES.PLAYPLACE ? ["abc_banner", "crayon_sun", "abc_banner"] :
+    theme === THEME_FAMILIES.OFFICE ? ["exit_sign", "rain_window", "bulletin"] :
+    ["sconce", "vent", "sconce"];
+
+  const slots = [44, 108, W - 108, W - 44];
+  slots.forEach((sx, idx) => {
+    if (Math.abs(sx - W / 2) < 34 && room.doors.N) return;
+    if (rng() < 0.78) {
+      wallProps.push({
+        kind: signPool[(idx + Math.floor(rng() * signPool.length)) % signPool.length],
+        x: sx,
+        num: 100 + levelConfig.num * 7 + idx * 3,
+      });
+    }
+  });
+
+  // Scattered tactile floor details (papers, chalk arrows, flowers, rivets, tiles, tokens!)
+  const details = [];
+  const detailCount = 7 + Math.floor(rng() * 7);
+  for (let i = 0; i < detailCount; i++) {
+    const dx = 18 + rng() * (W - 36);
+    const dy = 18 + rng() * (H - 36);
+    const col = Math.floor(dx / TILE_SIZE);
+    const row = Math.floor(dy / TILE_SIZE);
+    if (room.grid[row]?.[col] !== TILE.FLOOR) continue;
+    details.push({
+      x: dx,
+      y: dy,
+      seed: Math.floor(rng() * 1000),
+      kind:
+        theme === THEME_FAMILIES.MEADOW ? (rng() < 0.65 ? "wheat" : "flower") :
+        theme === THEME_FAMILIES.LOBBY || theme === THEME_FAMILIES.OFFICE ? (rng() < 0.5 ? "paper" : "stain_dot") :
+        theme === THEME_FAMILIES.PIPES ? (rng() < 0.5 ? "grate" : "cable") :
+        theme === THEME_FAMILIES.ARCADE ? "confetti" :
+        theme === THEME_FAMILIES.PLAYPLACE ? "crayon_scribble" :
+        theme === THEME_FAMILIES.POOLROOMS ? "tile_glint" :
+        theme === THEME_FAMILIES.HOTEL ? "petal_gold" :
+        "pebble",
+    });
+  }
+
+  return { rugs, wallProps, details, seed: Math.floor(rng() * 99999) };
+}

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EXT3 Backrooms" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#07060a" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <title>EXT3 // LIMINAL CRAWL</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="crt-shell">
+    <div id="bezel">
+      <div id="screen-frame">
+        <canvas id="gl-canvas"></canvas>
+        <div id="pause-overlay" class="hidden">
+          <div class="pause-card">
+            <div class="pause-head">
+              <div>
+                <div class="pause-title">EXT3 // PAUSED</div>
+                <div class="pause-sub">CONTROLS &amp; SURVIVAL FIELD GUIDE</div>
+              </div>
+              <button id="btn-resume" type="button" class="primary-btn">RESUME [ESC]</button>
+            </div>
+
+            <div class="pause-grid">
+              <div class="pause-section">
+                <h3>CONTROLS</h3>
+                <ul class="key-list">
+                  <li><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> <span>Move (in Silo Side-View: <kbd>W</kbd> jumps / double-jumps with Spring Boots &amp; climbs ladders)</span></li>
+                  <li><kbd>SPACE</kbd> / <kbd>CLICK</kbd> <span>Chromatic Pulse / B-Soda Sonic Blast (fight small monsters, shove furniture, smash cracked vaults)</span></li>
+                  <li><kbd>SHIFT</kbd> <span>Phase Dash (vault over pitfalls &amp; burst across slow water)</span></li>
+                  <li><kbd>HOLD F</kbd> / <kbd>R-CLICK</kbd> <span>Tactical Crank Flashlight (blinds &amp; repels small monsters out of your path; dims quickly when released!)</span></li>
+                  <li><kbd>E</kbd> <span>Interact (Exit CRT TV, Upgrades, Terminals, Secrets, &amp; Prism Pads)</span></li>
+                  <li><kbd>T</kbd> <span>Use Pocket Item (mysterious supplies you discover along the way...)</span></li>
+                  <li><kbd>[</kbd> / <kbd>]</kbd> <span>Jump across Backrooms Levels 00–99</span></li>
+                  <li><kbd>ESC</kbd> / <kbd>P</kbd> <span>Pause &amp; Controls Guide • <kbd>TAB</kbd> CRT Tuner</span></li>
+                </ul>
+              </div>
+
+              <div class="pause-section">
+                <h3>HOW IT WORKS</h3>
+                <ul class="guide-list">
+                  <li><strong class="c-gold">3 VHS TAPES → EXIT CRT TV</strong> — Objective on every level: recover 3 VHS Tapes, then press <kbd>E</kbd> at the Exit CRT TV to plug them into the VCR and warp deeper into the archive.</li>
+                  <li><strong class="c-mint">PRACTICAL UPGRADES (NO EXTRA BUTTONS!)</strong> — Unlock <strong>Spring Boots</strong> (LV01: double-jump to high Silo vaults), <strong>B-Soda Sonic Blast</strong> (LV02: shatter cracked steel vaults &amp; super-shove monsters), and <strong>UV Phantom Lens</strong> (LV04: wider, stronger monster-repelling beam).</li>
+                  <li><strong class="c-cyan">TACTICAL FLASHLIGHT &amp; SILOS</strong> — Shine your crank beam straight into small monsters to blind and shove them aside! Every Silo ladder leads to an exit hatch or real loot loft.</li>
+                  <li><strong class="c-cyan">ALMOND WATER &amp; MYSTERIOUS SUPPLIES</strong> — Almond Water restores Sanity &amp; 1 heart. Flooded water slows your walk by ~45%—and keep any strange pocket treats you find; they might come in handy later...</li>
+                  <li><strong class="c-red">THE BACTERIA &amp; ENTITIES</strong> — Fight small monsters with <kbd>SPACE</kbd> or repel them with <kbd>F</kbd>; the towering Kane Parsons Bacteria cannot be killed—slow it with bright light, pulse to stagger, and run!</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="pause-footer">
+              <button id="btn-replay-tut" type="button">REPLAY TUTORIAL</button>
+              <button id="btn-pause-touch" type="button">TOUCH PAD: AUTO</button>
+              <button id="btn-pause-tuner" type="button">CRT TUNER [TAB]</button>
+              <button id="btn-pause-mute" type="button">AUDIO: ON</button>
+              <button id="btn-pause-new" type="button">NEW MAZE</button>
+            </div>
+          </div>
+        </div>
+        <div id="tuner-panel" class="hidden">
+          <div class="tuner-head">
+            <span>EXT3 // CRT TUNER</span>
+            <button id="tuner-close" type="button">[ESC]</button>
+          </div>
+          <label>
+            <span>LEVEL (00-99)</span>
+            <input id="opt-level" type="range" min="0" max="99" step="1" value="0" />
+            <em id="val-level">LV00</em>
+          </label>
+          <label>
+            <span>PIXEL JAG (RES)</span>
+            <input id="opt-res" type="range" min="0" max="2" step="1" value="1" />
+            <em id="val-res">384×288</em>
+          </label>
+          <label>
+            <span>PHOSPHOR MASK</span>
+            <input id="opt-mask" type="range" min="0" max="1" step="0.05" value="0.58" />
+            <em id="val-mask">58%</em>
+          </label>
+          <label>
+            <span>SCANLINES</span>
+            <input id="opt-scan" type="range" min="0" max="1" step="0.05" value="0.54" />
+            <em id="val-scan">54%</em>
+          </label>
+          <label>
+            <span>EDGE BLUR</span>
+            <input id="opt-blur" type="range" min="0" max="1" step="0.05" value="0.34" />
+            <em id="val-blur">34%</em>
+          </label>
+          <label>
+            <span>CHROMA SPLIT</span>
+            <input id="opt-chroma" type="range" min="0" max="1" step="0.05" value="0.44" />
+            <em id="val-chroma">44%</em>
+          </label>
+          <label>
+            <span>VHS GLITCH</span>
+            <input id="opt-glitch" type="range" min="0" max="1" step="0.05" value="0.28" />
+            <em id="val-glitch">28%</em>
+          </label>
+          <label>
+            <span>BLOOM / GLOW</span>
+            <input id="opt-bloom" type="range" min="0" max="1" step="0.05" value="0.48" />
+            <em id="val-bloom">48%</em>
+          </label>
+          <div class="tuner-actions">
+            <button id="btn-mute" type="button">AUDIO: ON</button>
+            <button id="btn-seed" type="button">NEW MAZE</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="bezel-footer">
+        <div class="brand">
+          <span class="led"></span>
+          <span>TRINITRON // EXT3-BACKROOMS 99</span>
+        </div>
+        <div class="controls-hint">
+          <span>WASD: MOVE/CLIMB</span>
+          <span>HOLD F: TACTICAL LIGHT</span>
+          <span>E: USE / VHS TV</span>
+          <span>T: ITEM</span>
+          <button id="btn-pause" type="button">ESC: PAUSE / HELP</button>
+          <button id="btn-tuner" type="button">TAB: CRT TUNER</button>
+        </div>
+      </div>
+
+      <!-- Native iOS / Handheld Touch Controller Deck (auto-enabled on touchscreens!) -->
+      <div id="touch-deck" aria-label="Touch Gamepad">
+        <div class="touch-topbar">
+          <button id="t-btn-pause" type="button" class="t-util">PAUSE</button>
+          <button id="t-btn-tuner" type="button" class="t-util">CRT</button>
+          <div class="t-lvl-group">
+            <button id="t-btn-lvl-prev" type="button" class="t-util">LV-</button>
+            <span id="t-lbl-lvl">LV00</span>
+            <button id="t-btn-lvl-next" type="button" class="t-util">LV+</button>
+          </div>
+          <button id="t-btn-mute" type="button" class="t-util">SFX</button>
+        </div>
+
+        <div class="touch-left-wing">
+          <div id="stick-zone">
+            <div class="stick-ring">
+              <span class="s-arr s-up">▲</span>
+              <span class="s-arr s-dn">▼</span>
+              <span class="s-arr s-lt">◄</span>
+              <span class="s-arr s-rt">►</span>
+              <div id="stick-nub"></div>
+            </div>
+          </div>
+          <div class="stick-caption" id="stick-caption">MOVE</div>
+        </div>
+
+        <div class="touch-right-wing">
+          <div class="t-row-top">
+            <button id="btn-touch-use" type="button" class="t-act t-use">
+              <strong id="t-use-main">USE</strong>
+              <span id="t-use-sub">TV / LOG</span>
+            </button>
+            <button id="btn-touch-treat" type="button" class="t-act t-treat">
+              <strong id="t-treat-main">???</strong>
+              <span id="t-treat-sub">EMPTY</span>
+            </button>
+          </div>
+
+          <div class="t-row-mid">
+            <button id="btn-touch-dash" type="button" class="t-act t-dash">
+              <strong>DASH</strong>
+              <span>PITFALL</span>
+            </button>
+            <button id="btn-touch-pulse" type="button" class="t-act t-pulse">
+              <strong>PULSE</strong>
+              <span>ATTACK</span>
+            </button>
+          </div>
+
+          <div class="t-row-bot">
+            <button id="btn-touch-light" type="button" class="t-act t-light">
+              <div class="t-light-fill" id="t-light-fill"></div>
+              <strong id="t-light-main">HOLD CRANK LIGHT</strong>
+              <span id="t-light-sub">HOLD 2s MAX</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

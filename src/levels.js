@@ -854,6 +854,24 @@ export function getLevelConfig(levelNum) {
   ];
   const entities = (iconic && iconic.entities) || DEFAULT_ENTITIES[(num + (h >>> 6)) % DEFAULT_ENTITIES.length];
 
+  // Assign each level's signature towering unkillable Big Bad!
+  // LV00-02: The Bacteria • LV03 Debut: THE MIMIC (movie-inspired!) • LV05+: Partygoer (=) & Void Stalker!
+  const BIG_BAD_BY_LEVEL = {
+    0: "bacteria", 1: "bacteria", 2: "bacteria",
+    3: "mimic",    4: "bacteria", 5: "partyhost",
+    6: "voidwarden", 7: "mimic",  8: "voidwarden",
+    9: "mimic",    10: "partyhost", 11: "mimic",
+    12: "voidwarden", 13: "mimic", 14: "partyhost",
+    15: "voidwarden", 16: "voidwarden", 17: "bacteria",
+    18: "partyhost", 19: "mimic",
+  };
+  const BIG_BAD_POOL = ["bacteria", "mimic", "partyhost", "voidwarden"];
+  const bigBad = BIG_BAD_BY_LEVEL[num] || BIG_BAD_POOL[(num + (h >>> 4)) % BIG_BAD_POOL.length];
+  // Deeper levels (LV12+ every 4th floor) even prowl with a SECOND distinct Big Bad!
+  const secondBigBad = (num >= 12 && num % 4 === 0)
+    ? BIG_BAD_POOL[(BIG_BAD_POOL.indexOf(bigBad) + 1) % BIG_BAD_POOL.length]
+    : null;
+
   const depth = num / 99;
   const hazardProfile = {
     monsterRate: 0.52 + depth * 0.35,
@@ -882,6 +900,8 @@ export function getLevelConfig(levelNum) {
     siloLayout,
     layoutArchetype,
     entities,
+    bigBad,
+    secondBigBad,
     whisper,
     palette,
     hazardProfile,

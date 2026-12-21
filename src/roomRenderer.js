@@ -342,32 +342,33 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     });
   }
 
-  // KANE PARSONS BACTERIA (Huge unkillable Backrooms entity if in this room!)
+  // TOWERING UNKILLABLE BIG BADS (Bacteria, The Mimic, Partygoer =), Void Stalker!)
   const roomKey = `${room.gx},${room.gy}`;
-  if (state && state.dungeon && state.dungeon.apex && state.dungeon.apex.roomKey === roomKey) {
-    const ax = state.dungeon.apex;
+  const allApexes = (state && state.dungeon && (state.dungeon.apexes || (state.dungeon.apex ? [state.dungeon.apex] : []))) || [];
+  for (const ax of allApexes) {
+    if (ax.roomKey !== roomKey) continue;
     drawList.push({
       y: ROOM_OY + ax.y + 16,
       fn: () => {
         const sx = ROOM_OX + ax.x;
         const sy = ROOM_OY + ax.y;
-        const loom = Math.sin(time * 5.2) * 2.5;
-        const sp = sprites.get("apex", time, 10.5);
-        // Subtle dark static halo around the wire-frame Bacteria
+        const loom = Math.sin(time * 5.2 + (ax.phase || 0)) * 2.5;
+        const sp = sprites.get(ax.spriteKey || "apex", time, 10.5);
+        // Signature dread halo around this Big Bad
         const g = ctx.createRadialGradient(sx, sy - 22, 4, sx, sy - 22, 46);
-        g.addColorStop(0, "rgba(18, 6, 22, 0.36)");
-        g.addColorStop(0.6, "rgba(255, 34, 24, 0.16)");
+        g.addColorStop(0, "rgba(18, 6, 22, 0.38)");
+        g.addColorStop(0.6, ax.auraColor || "rgba(255, 34, 24, 0.18)");
         g.addColorStop(1, "rgba(0, 0, 0, 0)");
         ctx.fillStyle = g;
         ctx.fillRect(sx - 46, sy - 68, 92, 92);
 
-        // Pixelated roar shockwave rings when Bacteria spots you!
+        // Pixelated roar shockwave rings when the Big Bad spots you!
         if (ax.roarVisual > 0) {
           const rt = 1 - ax.roarVisual / 0.7;
           const rr = 12 + rt * 52;
           ctx.save();
           ctx.globalAlpha = (1 - rt) * 0.9;
-          ctx.strokeStyle = "#ff2b1c";
+          ctx.strokeStyle = ax.ringColor || "#ff2b1c";
           ctx.lineWidth = 2;
           drawJaggedRing(ctx, sx, sy - 42, rr, time * 14);
           ctx.strokeStyle = "#ffffff";
@@ -380,6 +381,16 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         if (ax.hitFlash > 0) ctx.filter = "brightness(2.2) contrast(1.4)";
         ctx.drawImage(sp, Math.round(sx - sp.width / 2), Math.round(sy - sp.height + 14 + loom));
         ctx.restore();
+
+        // Crisp floating Big Bad name badge right overhead!
+        const tag = ax.name || "THE BACTERIA";
+        ctx.font = "bold 6.2px monospace";
+        ctx.textAlign = "center";
+        const tw = ctx.measureText(tag).width + 8;
+        ctx.fillStyle = "rgba(10, 4, 14, 0.82)";
+        ctx.fillRect(Math.round(sx - tw / 2), Math.round(sy - sp.height + 4 + loom), Math.round(tw), 8.5);
+        ctx.fillStyle = ax.ringColor || "#ff4458";
+        ctx.fillText(tag, Math.round(sx), Math.round(sy - sp.height + 10.2 + loom));
       },
     });
   }
@@ -2007,7 +2018,9 @@ export function renderCRTOSD(ctx, state, time) {
   const room = state.currentRoom;
   const cfg = state.dungeon.levelConfig;
   const pl = state.player;
-  const apexInRoom = state.dungeon.apex && state.dungeon.apex.roomKey === `${room.gx},${room.gy}`;
+  const roomKey = `${room.gx},${room.gy}`;
+  const apexList = state.dungeon.apexes || (state.dungeon.apex ? [state.dungeon.apex] : []);
+  const apexInRoom = apexList.find((a) => a.roomKey === roomKey);
 
   ctx.save();
   // Top-left amber CRT Input Channel + Level Title
@@ -2029,7 +2042,7 @@ export function renderCRTOSD(ctx, state, time) {
   ctx.font = "bold 7px monospace";
   if (apexInRoom) {
     ctx.fillStyle = Math.floor(time * 8) % 2 === 0 ? "#ff3b28" : "#ffe266";
-    ctx.fillText(`${room.id} // !! BACTERIA IN ROOM - RUN !!`, 24, 31);
+    ctx.fillText(`${room.id} // !! ${apexInRoom.name || "BIG BAD"} - RUN !!`, 24, 31);
   } else {
     ctx.fillStyle = room.isDark ? "#66e8ff" : "#d8c4ff";
     ctx.fillText(`${room.id} // ${room.hazardTag}${room.isDark ? " [HOLD F]" : ""}`, 24, 31);
@@ -2167,7 +2180,7 @@ export function renderCRTOSD(ctx, state, time) {
 function drawMinimap(ctx, state, time) {
   const rooms = state.dungeon.rooms;
   const cur = state.currentRoom;
-  const apexKey = state.dungeon.apex ? state.dungeon.apex.roomKey : null;
+  const apexKeys = new Set((state.dungeon.apexes || (state.dungeon.apex ? [state.dungeon.apex] : [])).map((a) => a.roomKey));
   const cellW = 10;
   const cellH = 7;
   const cx = BASE_W - 56;
@@ -2216,7 +2229,7 @@ function drawMinimap(ctx, state, time) {
     ctx.fillRect(Math.round(rx), Math.round(ry), cellW, cellH);
 
     // Blinking crimson dot if the giant Apex Stalker is in this room!
-    if (key === apexKey && Math.floor(time * 7) % 2 === 0) {
+    if (apexKeys.has(key) && Math.floor(time * 7) % 2 === 0) {
       ctx.fillStyle = "#ff2438";
       ctx.fillRect(Math.round(rx + 3), Math.round(ry + 1.5), 4, 4);
     }
@@ -2378,7 +2391,9 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
   const room = state.currentRoom;
   const cfg = state.dungeon.levelConfig;
   const pl = state.player;
-  const apexInRoom = state.dungeon.apex && state.dungeon.apex.roomKey === `${room.gx},${room.gy}`;
+  const roomKey = `${room.gx},${room.gy}`;
+  const apexList = state.dungeon.apexes || (state.dungeon.apex ? [state.dungeon.apex] : []);
+  const apexInRoom = apexList.find((a) => a.roomKey === roomKey);
   const topY = layout ? layout.hudTopY : 18;
   const viewTop = layout ? layout.viewTop : topY + 41;
   const deckTopY = layout ? layout.deckTopY : H - 88;
@@ -2407,7 +2422,7 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
   ctx.font = "bold 6.2px monospace";
   if (apexInRoom) {
     ctx.fillStyle = Math.floor(time * 8) % 2 === 0 ? "#ff3b28" : "#ffe266";
-    ctx.fillText("!! BACTERIA IN ROOM — RUN !!", 9, topY + 17.5);
+    ctx.fillText(`!! ${apexInRoom.name || "BIG BAD"} — RUN !!`, 9, topY + 17.5);
   } else {
     ctx.fillStyle = room.isDark ? "#66e8ff" : "#d8c4ff";
     ctx.fillText(`${room.id} // ${room.hazardTag.slice(0, 19)}`, 9, topY + 17.5);
@@ -2468,7 +2483,7 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
   ctx.strokeRect(mx + 0.5, my + 0.5, mapW - 1, mapH - 1);
 
   const rooms = state.dungeon.rooms;
-  const apexKey = state.dungeon.apex ? state.dungeon.apex.roomKey : null;
+  const apexKeys = new Set((state.dungeon.apexes || (state.dungeon.apex ? [state.dungeon.apex] : [])).map((a) => a.roomKey));
   const cellW = 7;
   const cellH = 5;
   const mcx = mx + mapW / 2;
@@ -2495,7 +2510,7 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
     else if (r.mode === "sidescroll") ctx.fillStyle = "#76e8a4";
     else ctx.fillStyle = "rgba(226, 174, 198, 0.72)";
     ctx.fillRect(Math.round(rx), Math.round(ry), cellW, cellH);
-    if (key === apexKey && Math.floor(time * 7) % 2 === 0) {
+    if (apexKeys.has(key) && Math.floor(time * 7) % 2 === 0) {
       ctx.fillStyle = "#ff2438";
       ctx.fillRect(Math.round(rx + 2), Math.round(ry + 1), 3, 3);
     }

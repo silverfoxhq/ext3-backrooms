@@ -532,21 +532,22 @@ function triggerPulse() {
     }
   }
 
-  // GIANT APEX STALKER: unkillable! Pulse only briefly flinches/pushes it so you can escape!
-  const ax = state.dungeon.apex;
+  // GIANT BIG BADS: unkillable! Pulse only briefly flinches/pushes them so you can escape!
+  const apexList = state.dungeon.apexes || (state.dungeon.apex ? [state.dungeon.apex] : []);
   const roomKey = `${room.gx},${room.gy}`;
-  if (ax && ax.roomKey === roomKey) {
+  for (const ax of apexList) {
+    if (ax.roomKey !== roomKey) continue;
     const dx = ax.x - pl.x;
     const dy = ax.y - pl.y;
     const d = Math.hypot(dx, dy);
     if (d < maxR + 22) {
       ax.hitFlash = 0.22;
-      ax.stunTimer = 0.48;
-      ax.vx = (dx / (d || 1)) * 90;
-      ax.vy = (dy / (d || 1)) * 90;
-      audio.playApexDread();
-      showSubtitle("your pulse barely staggers it — run!", 2.8);
-      spawnParticles(ax.x, ax.y - 14, ["#ff2618", "#1cd8ff", "#090510"], 14, 90);
+      ax.stunTimer = hasSoda ? 0.68 : 0.48;
+      ax.vx = (dx / (d || 1)) * (hasSoda ? 140 : 90);
+      ax.vy = (dy / (d || 1)) * (hasSoda ? 140 : 90);
+      audio.playApexDread(ax.kind);
+      showSubtitle(`your pulse barely staggers ${ax.name || "it"} — run!`, 3.2, false);
+      spawnParticles(ax.x, ax.y - 14, [ax.ringColor || "#ff2618", "#1cd8ff", "#090510"], 14, 90);
     }
   }
 }
@@ -889,12 +890,14 @@ function checkDoorTransitions() {
   dismissSubtitle();
 
   const nextKey = `${nextRoom.gx},${nextRoom.gy}`;
-  if (state.dungeon.apex && state.dungeon.apex.roomKey === nextKey) {
-    state.dungeon.apex.announcedInRoom = true;
-    state.dungeon.apex.roarVisual = 0.7;
-    audio.playApexDread();
+  const activeApexList = state.dungeon.apexes || (state.dungeon.apex ? [state.dungeon.apex] : []);
+  const apexHere = activeApexList.find((a) => a.roomKey === nextKey);
+  if (apexHere) {
+    apexHere.announcedInRoom = true;
+    apexHere.roarVisual = 0.7;
+    audio.playApexDread(apexHere.kind);
     triggerHaptic("roar");
-    showSubtitle("!! the bacteria spotted you — run !!", 4.2);
+    showSubtitle(apexHere.alert || "!! BIG BAD SPOTTED YOU — RUN !!", 4.5, false);
   } else if (nextRoom.rescueDog && !nextRoom.rescueDog.rescued) {
     audio.playDogWhimper();
     showSubtitle("a tiny black-and-white miniature poodle is shivering here!\nwalk over and press [E] to pick up the little runt", 5.4);
@@ -916,96 +919,128 @@ function checkDoorTransitions() {
   }
 }
 
+const MIMIC_LURE_LINES = [
+  '* "...h-hello? Over here! I found the exit..." [STATIC]',
+  '* "...wait up! Don\'t leave me in the next room..." [WARPED TAPE]',
+  '* "...hey! I have a VHS tape right here..." [CRACKLE]',
+];
+
 function updateApexStalker(dt) {
-  const ax = state.dungeon.apex;
-  if (!ax) return;
+  const apexes = state.dungeon.apexes || (state.dungeon.apex ? [state.dungeon.apex] : []);
+  if (!apexes.length) return;
   const curRoom = state.currentRoom;
   const curKey = `${curRoom.gx},${curRoom.gy}`;
   const pl = state.player;
 
-  ax.hitFlash = Math.max(0, ax.hitFlash - dt);
-  ax.stunTimer = Math.max(0, ax.stunTimer - dt);
-  ax.roarVisual = Math.max(0, (ax.roarVisual || 0) - dt);
+  for (const ax of apexes) {
+    ax.hitFlash = Math.max(0, ax.hitFlash - dt);
+    ax.stunTimer = Math.max(0, ax.stunTimer - dt);
+    ax.roarVisual = Math.max(0, (ax.roarVisual || 0) - dt);
+    ax.lureCd = Math.max(0, (ax.lureCd || 0) - dt);
 
-  if (ax.roomKey === curKey) {
-    // Bacteria spots you! Emit pixelated roar + static shockwave + VHS tracking tear!
-    if (!ax.announcedInRoom) {
-      ax.announcedInRoom = true;
-      ax.roarVisual = 0.7;
-      audio.playApexDread();
-      state.tearBoost = Math.max(state.tearBoost, 0.9);
-      showSubtitle("!! the bacteria spotted you — run !!", 3.8);
-    }
-    const dx = pl.x - ax.x;
-    const dy = pl.y - ax.y;
-    const dist = Math.hypot(dx, dy) || 1;
-    state.tearBoost = Math.max(state.tearBoost, Math.max(0.24, (1 - dist / 220) * 0.78));
-
-    if (ax.stunTimer > 0) {
-      ax.x = Math.max(20, Math.min(ROOM_W - 20, ax.x + ax.vx * dt));
-      ax.y = Math.max(20, Math.min(ROOM_H - 20, ax.y + ax.vy * dt));
-      ax.vx *= 0.88;
-      ax.vy *= 0.88;
-    } else {
-      // Relentless eerie stalking pace (slower than player's 92px/s sprint + Phase Dash so it's fair & thrilling!)
-      let sp = 54 + Math.min(20, state.dungeon.floorNum * 0.22);
-      // Tactical 80%+ flashlight beam (or UV Lens / Poodle light) slows Bacteria slightly when aimed right at it!
-      const beamStrong = pl.battery >= 80 || (state.dog.rescued && state.dog.assistTimer > 0);
-      if (beamStrong && dist < (state.upgrades.uv_lens ? 170 : 135)) {
-        const aimAng = pl.dir === "up" ? -Math.PI / 2 : pl.dir === "down" ? Math.PI / 2 : pl.dir === "left" ? Math.PI : 0;
-        const toAx = Math.atan2(ax.y - pl.y, ax.x - pl.x);
-        const diff = Math.abs(Math.atan2(Math.sin(toAx - aimAng), Math.cos(toAx - aimAng)));
-        if (diff < 0.48) {
-          sp *= state.upgrades.uv_lens ? 0.65 : 0.75;
-          ax.hitFlash = Math.max(ax.hitFlash, 0.06);
-        }
+    if (ax.roomKey === curKey) {
+      // Big Bad spots you! Emit its signature horror SFX + static shockwave + VHS tear!
+      if (!ax.announcedInRoom) {
+        ax.announcedInRoom = true;
+        ax.roarVisual = 0.7;
+        audio.playApexDread(ax.kind);
+        triggerHaptic("roar");
+        state.tearBoost = Math.max(state.tearBoost, 0.92);
+        showSubtitle(ax.alert || "!! BIG BAD SPOTTED YOU — RUN !!", 4.4, false);
       }
-      const sway = Math.sin(state.elapsed * 2.8) * 0.18;
-      const nx = dx / dist;
-      const ny = dy / dist;
-      ax.x += (nx - ny * sway) * sp * dt;
-      ax.y += (ny + nx * sway) * sp * dt;
-      ax.x = Math.max(18, Math.min(ROOM_W - 18, ax.x));
-      ax.y = Math.max(18, Math.min(ROOM_H - 18, ax.y));
-    }
+      const dx = pl.x - ax.x;
+      const dy = pl.y - ax.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      state.tearBoost = Math.max(state.tearBoost, Math.max(0.24, (1 - dist / 220) * 0.78));
 
-    // Contact with giant Apex Stalker!
-    if (dist < 22 && pl.invuln <= 0) {
-      damagePlayer(1, "caught by the apex stalker — keep running!");
-      pl.sanity = Math.max(0, pl.sanity - 14);
-    }
-  } else {
-    ax.announcedInRoom = false;
-    // Periodically prowl one room closer toward the player (never enters safe start room immediately)
-    ax.roamTimer -= dt;
-    if (ax.roamTimer <= 0) {
-      ax.roamTimer = Math.max(4.5, 8.5 - state.dungeon.floorNum * 0.04);
-      const aRoom = state.dungeon.rooms.get(ax.roomKey);
-      if (aRoom) {
-        const neighbors = [];
-        const dirs = [
-          { k: "N", dx: 0, dy: -1 },
-          { k: "S", dx: 0, dy: 1 },
-          { k: "E", dx: 1, dy: 0 },
-          { k: "W", dx: -1, dy: 0 },
-        ];
-        for (const d of dirs) {
-          if (!aRoom.doors[d.k]) continue;
-          const nk = `${aRoom.gx + d.dx},${aRoom.gy + d.dy}`;
-          const nb = state.dungeon.rooms.get(nk);
-          if (nb && nb.role !== "start" && nb.mode !== "sidescroll") {
-            const distToPl = Math.abs(nb.gx - curRoom.gx) + Math.abs(nb.gy - curRoom.gy);
-            neighbors.push({ key: nk, dist: distToPl, fromDx: -d.dx, fromDy: -d.dy });
+      if (ax.stunTimer > 0) {
+        ax.x = Math.max(20, Math.min(ROOM_W - 20, ax.x + ax.vx * dt));
+        ax.y = Math.max(20, Math.min(ROOM_H - 20, ax.y + ax.vy * dt));
+        ax.vx *= 0.88;
+        ax.vy *= 0.88;
+      } else {
+        // Distinct pacing per Big Bad!
+        let sp = 54 + Math.min(20, state.dungeon.floorNum * 0.22);
+        if (ax.kind === "mimic") {
+          // Movie-style uncanny stop-start twitching surge!
+          const cycle = (state.elapsed * 0.85 + (ax.phase || 0)) % 2.2;
+          sp = cycle < 0.35 ? 14 : sp * 1.14;
+        } else if (ax.kind === "partyhost") {
+          // Erratic loping sprint!
+          sp *= 0.92 + 0.24 * Math.abs(Math.sin(state.elapsed * 3.4));
+        } else if (ax.kind === "voidwarden") {
+          // Smooth relentless dread glide!
+          sp *= 1.04;
+        }
+
+        // Tactical 80%+ flashlight beam (or UV Lens / Poodle light) slows Big Bads slightly when aimed straight at them!
+        const beamStrong = pl.battery >= 80 || (state.dog.rescued && state.dog.assistTimer > 0);
+        if (beamStrong && dist < (state.upgrades.uv_lens ? 170 : 135)) {
+          const aimAng = pl.dir === "up" ? -Math.PI / 2 : pl.dir === "down" ? Math.PI / 2 : pl.dir === "left" ? Math.PI : 0;
+          const toAx = Math.atan2(ax.y - pl.y, ax.x - pl.x);
+          const diff = Math.abs(Math.atan2(Math.sin(toAx - aimAng), Math.cos(toAx - aimAng)));
+          if (diff < 0.48) {
+            sp *= state.upgrades.uv_lens ? 0.65 : 0.75;
+            ax.hitFlash = Math.max(ax.hitFlash, 0.06);
           }
         }
-        if (neighbors.length > 0) {
-          neighbors.sort((a, b) => a.dist - b.dist);
-          // 70% hunts closer, 30% wanders unpredictably
-          const pick = Math.random() < 0.7 ? neighbors[0] : neighbors[Math.floor(Math.random() * neighbors.length)];
-          ax.roomKey = pick.key;
-          // Spawn near the doorway it entered through so it never teleports on top of player
-          ax.x = ROOM_W / 2 + pick.fromDx * (ROOM_W * 0.36);
-          ax.y = ROOM_H / 2 + pick.fromDy * (ROOM_H * 0.36);
+        const sway = Math.sin(state.elapsed * 2.8 + (ax.phase || 0)) * (ax.kind === "partyhost" ? 0.32 : 0.18);
+        const nx = dx / dist;
+        const ny = dy / dist;
+        ax.x += (nx - ny * sway) * sp * dt;
+        ax.y += (ny + nx * sway) * sp * dt;
+        ax.x = Math.max(18, Math.min(ROOM_W - 18, ax.x));
+        ax.y = Math.max(18, Math.min(ROOM_H - 18, ax.y));
+        if (sp > 24) audio.playBigBadStep(ax.kind);
+      }
+
+      // Contact with towering Big Bad!
+      if (dist < 22 && pl.invuln <= 0) {
+        damagePlayer(1, ax.caught || "caught by the big bad — keep running!");
+        pl.sanity = Math.max(0, pl.sanity - 14);
+      }
+    } else {
+      ax.announcedInRoom = false;
+      // Movie-style Mimic adjacent-room vocal mimicry lure!
+      if (ax.kind === "mimic" && ax.lureCd <= 0) {
+        const [agx, agy] = ax.roomKey.split(",").map(Number);
+        if (Math.abs(agx - curRoom.gx) + Math.abs(agy - curRoom.gy) === 1) {
+          ax.lureCd = 11.5;
+          audio.playMimicLure();
+          const line = MIMIC_LURE_LINES[Math.floor(Math.random() * MIMIC_LURE_LINES.length)];
+          showSubtitle(line, 5.2, false);
+        }
+      }
+
+      // Periodically prowl one room closer toward the player
+      ax.roamTimer -= dt;
+      if (ax.roamTimer <= 0) {
+        ax.roamTimer = Math.max(4.5, 8.5 - state.dungeon.floorNum * 0.04);
+        const aRoom = state.dungeon.rooms.get(ax.roomKey);
+        if (aRoom) {
+          const neighbors = [];
+          const dirs = [
+            { k: "N", dx: 0, dy: -1 },
+            { k: "S", dx: 0, dy: 1 },
+            { k: "E", dx: 1, dy: 0 },
+            { k: "W", dx: -1, dy: 0 },
+          ];
+          for (const d of dirs) {
+            if (!aRoom.doors[d.k]) continue;
+            const nk = `${aRoom.gx + d.dx},${aRoom.gy + d.dy}`;
+            const nb = state.dungeon.rooms.get(nk);
+            if (nb && nb.role !== "start" && nb.mode !== "sidescroll") {
+              const distToPl = Math.abs(nb.gx - curRoom.gx) + Math.abs(nb.gy - curRoom.gy);
+              neighbors.push({ key: nk, dist: distToPl, fromDx: -d.dx, fromDy: -d.dy });
+            }
+          }
+          if (neighbors.length > 0) {
+            neighbors.sort((a, b) => a.dist - b.dist);
+            const pick = Math.random() < 0.7 ? neighbors[0] : neighbors[Math.floor(Math.random() * neighbors.length)];
+            ax.roomKey = pick.key;
+            ax.x = ROOM_W / 2 + pick.fromDx * (ROOM_W * 0.36);
+            ax.y = ROOM_H / 2 + pick.fromDy * (ROOM_H * 0.36);
+          }
         }
       }
     }
@@ -1326,9 +1361,12 @@ function update(dt) {
   }
   pl.flashlightOn = pl.battery > 2.0;
 
-  // Lore-Accurate Sanity System (Almond Water + Poolrooms Sublime Waters + Meadow Sunlit Calm!)
-  const apexHere = state.dungeon.apex && state.dungeon.apex.roomKey === `${room.gx},${room.gy}`;
-  audio.setDynamicState(apexHere, levelRuleId === "motion" && state.motionNightBlend > 0.62);
+  // Lore-Accurate Sanity System + Dynamic Big Bad Horror Chase Music Shift!
+  const curKey = `${room.gx},${room.gy}`;
+  const allApexes = state.dungeon.apexes || (state.dungeon.apex ? [state.dungeon.apex] : []);
+  const activeBigBad = allApexes.find((a) => a.roomKey === curKey) || null;
+  const apexHere = Boolean(activeBigBad);
+  audio.setDynamicState(apexHere, levelRuleId === "motion" && state.motionNightBlend > 0.62, activeBigBad ? activeBigBad.kind : null);
 
   let sanityDrain = levelRuleId === "quiet" ? 0.38 : 0.72;
   if (levelRuleId === "sunlit" && !room.isDark) sanityDrain = -1.5; // Meadow / Courtyard calms & heals!
@@ -2627,7 +2665,7 @@ if (preview) {
     state.player.sanity = 62;
     state.tutorial.active = false;
     state.tearBoost = 0.45;
-    showSubtitle("!! the bacteria spotted you — run !!", 10);
+    showSubtitle(state.dungeon.apex.alert || "!! the bacteria spotted you — run !!", 10, true);
   } else if (preview === "play") {
     state.player.x = ROOM_W / 2 - 20;
     state.player.y = ROOM_H / 2 + 12;

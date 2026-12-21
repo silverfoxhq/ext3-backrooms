@@ -964,6 +964,141 @@ function buildWretchFrame(seed) {
   return c;
 }
 
+// BIG BAD #2 (Debuts LV03 — Backrooms Movie Inspired!): THE MIMIC
+// Tall uncanny elongated trench/hazmat silhouette with fractured pale shifting mask, outlined in amber & violet!
+function buildApexMimicFrame(seed) {
+  const c = createCanvas(64, 78);
+  const ctx = c.getContext("2d");
+  const rng = makeRng(seed);
+  const tw = (rng() - 0.5) * 3.2;
+
+  crayonEllipse(ctx, 32, 70, 17, 4.5, "#ff9a24", rng, 0.9, 0.04, 0.55);
+  // Signature neon amber & eerie violet crayon outlines
+  crayonOutline(ctx, 32, 38, 15, 29, "#ffaa22", rng, 28, -1.6, 0, 0.84);
+  crayonOutline(ctx, 32, 38, 15, 29, "#c252ff", rng, 22, 1.6, 0.6, 0.72);
+
+  // Elongated ragged muted olive-charcoal coat & spindly bent legs
+  crayonRect(ctx, 22, 24, 20, 30, "#3b3a34", rng, 1.55, 0.96);
+  crayonRect(ctx, 25, 26, 14, 24, "#524d42", rng, 1.1, 0.72);
+  ctx.strokeStyle = "#22201d";
+  ctx.lineWidth = 3.0;
+  ctx.beginPath();
+  ctx.moveTo(25, 53); ctx.lineTo(22 + tw * 0.4, 71);
+  ctx.moveTo(39, 53); ctx.lineTo(42 - tw * 0.4, 71);
+  // Impossibly long jointed twitching arms reaching out
+  ctx.moveTo(22, 28); ctx.lineTo(11 + tw, 44); ctx.lineTo(14 - tw, 60);
+  ctx.moveTo(42, 28); ctx.lineTo(53 - tw, 44); ctx.lineTo(50 + tw, 60);
+  ctx.stroke();
+
+  // Tilted fractured pale uncanny mimic-mask head with hollow misaligned eyes & wide static mouth!
+  ctx.save();
+  ctx.translate(32 + tw * 0.5, 16);
+  ctx.rotate(tw * 0.08);
+  crayonEllipse(ctx, 0, 0, 8.5, 10.5, "#d8cebe", rng, 1.5, 0, 0.96);
+  ctx.strokeStyle = "#201b24";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-4, -9); ctx.lineTo(1, -2); ctx.lineTo(-2, 7); // face fracture crack!
+  ctx.stroke();
+  // Uncanny asymmetrical staring eyes + dark static-mouth slit
+  ctx.fillStyle = "#0b0812";
+  ctx.fillRect(-4.5, -3.5, 3.2, 2.8);
+  ctx.fillRect(1.8, -1.8, 3.4, 3.2);
+  ctx.fillStyle = "#fff4b8";
+  ctx.fillRect(-3.4, -2.6, 1.2, 1.2);
+  ctx.fillRect(2.8, -0.8, 1.2, 1.2);
+  ctx.fillStyle = "#160a14";
+  ctx.fillRect(-4.5, 3.2, 9.2, 3.4);
+  ctx.fillStyle = "#ffaa22";
+  ctx.fillRect(-3, 4.4, 6.2, 1.0); // voice-box radio glow inside mouth!
+  ctx.restore();
+  return c;
+}
+
+// BIG BAD #3 (LV05 / LV10 / LV14 / LV18): THE PARTYGOER KING (=)
+// Tall leathery mustard figure with crimson "=)" face & floating red balloon, outlined in hot-pink & yellow!
+function buildApexPartyhostFrame(seed) {
+  const c = createCanvas(64, 78);
+  const ctx = c.getContext("2d");
+  const rng = makeRng(seed);
+  const sw = (rng() - 0.5) * 2.6;
+
+  crayonEllipse(ctx, 32, 70, 16, 4.5, "#ff38b8", rng, 0.9, 0.04, 0.54);
+  crayonOutline(ctx, 32, 39, 14, 28, "#ff38b8", rng, 26, -1.5, 0, 0.82);
+  crayonOutline(ctx, 32, 39, 14, 28, "#ffe838", rng, 20, 1.5, 0.5, 0.72);
+
+  // Tall leathery muted-mustard Backrooms Partygoer body & dangling arms
+  crayonRect(ctx, 21, 20, 22, 36, "#9e8836", rng, 1.6, 0.96);
+  crayonEllipse(ctx, 32, 17, 10, 9.5, "#b39a40", rng, 1.5, 0, 0.96);
+  ctx.strokeStyle = "#7a6826";
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(21, 26); ctx.lineTo(12 + sw, 52);
+  ctx.moveTo(43, 26); ctx.lineTo(52 - sw, 48);
+  ctx.moveTo(26, 56); ctx.lineTo(24, 71);
+  ctx.moveTo(38, 56); ctx.lineTo(40, 71);
+  ctx.stroke();
+
+  // Iconic hand-drawn blood-red "=)" smiley face!
+  ctx.fillStyle = "#b81424";
+  ctx.fillRect(27.5, 12.5, 2.6, 4.2);
+  ctx.fillRect(34.0, 12.5, 2.6, 4.2);
+  ctx.strokeStyle = "#b81424";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(32, 18, 5.5, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+
+  // Floating crimson balloon bobbing on string from right hand!
+  const by = 11 + sw * 0.8;
+  ctx.strokeStyle = "rgba(255, 240, 220, 0.72)";
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.moveTo(52 - sw, 48); ctx.lineTo(54, by + 7);
+  ctx.stroke();
+  crayonEllipse(ctx, 54, by, 6.2, 7.5, "#e0283c", rng, 1.3, 0, 0.96);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+  ctx.fillRect(51.5, by - 3.5, 2, 3);
+  return c;
+}
+
+// BIG BAD #4 (LV06 / LV08 / LV12 / LV15 / LV16): THE VOID STALKER
+// Towering horned abyssal ink-void entity with 4 vertical cyan CRT slit eyes, outlined in cyan & blood-red!
+function buildApexVoidWardenFrame(seed) {
+  const c = createCanvas(64, 78);
+  const ctx = c.getContext("2d");
+  const rng = makeRng(seed);
+  const gl = (rng() - 0.5) * 3.0;
+
+  crayonEllipse(ctx, 32, 70, 18, 5, "#38f6ff", rng, 0.9, 0.04, 0.55);
+  crayonOutline(ctx, 32, 38, 16, 30, "#38f6ff", rng, 28, -1.8, 0, 0.85);
+  crayonOutline(ctx, 32, 38, 16, 30, "#ff2244", rng, 22, 1.8, 0.4, 0.78);
+
+  // Towering abyssal obsidian shrouded silhouette + jagged void horns
+  crayonEllipse(ctx, 32, 42, 14, 24, "#0d0b14", rng, 1.7, 0, 0.98);
+  crayonEllipse(ctx, 32, 19, 9.5, 11, "#0b0912", rng, 1.6, 0, 0.98);
+  ctx.strokeStyle = "#1d1a2c";
+  ctx.lineWidth = 3.0;
+  ctx.beginPath();
+  ctx.moveTo(25, 12); ctx.lineTo(15 + gl * 0.5, 3);
+  ctx.moveTo(39, 12); ctx.lineTo(49 - gl * 0.5, 3);
+  ctx.moveTo(20, 32); ctx.lineTo(8 + gl, 50);
+  ctx.moveTo(44, 32); ctx.lineTo(56 - gl, 50);
+  ctx.stroke();
+
+  // Four piercing glowing cyan CRT slit eyes + glitch scan tear across torso
+  ctx.fillStyle = "#68f8ff";
+  ctx.fillRect(26.5, 15, 2.2, 5.2);
+  ctx.fillRect(35.3, 15, 2.2, 5.2);
+  ctx.fillRect(29.8, 12, 1.8, 3.8);
+  ctx.fillRect(32.5, 12, 1.8, 3.8);
+  ctx.fillStyle = "#ff2848";
+  ctx.fillRect(22 + gl, 36, 20, 2);
+  ctx.fillStyle = "#38f6ff";
+  ctx.fillRect(24 - gl, 44, 16, 1.5);
+  return c;
+}
+
 export class SpriteBank {
   constructor() {
     this.frames = {
@@ -982,6 +1117,10 @@ export class SpriteBank {
       faceling: [0, 1, 2].map((i) => buildFacelingFrame(3601 + i * 43)),
       wretch: [0, 1, 2].map((i) => buildWretchFrame(3701 + i * 47)),
       apex: [0, 1, 2].map((i) => buildApexFrame(2111 + i * 67)),
+      apex_bacteria: [0, 1, 2].map((i) => buildApexFrame(2111 + i * 67)),
+      apex_mimic: [0, 1, 2].map((i) => buildApexMimicFrame(4101 + i * 59)),
+      apex_partyhost: [0, 1, 2].map((i) => buildApexPartyhostFrame(4201 + i * 61)),
+      apex_voidwarden: [0, 1, 2].map((i) => buildApexVoidWardenFrame(4301 + i * 67)),
       almondWater: [0, 1, 2].map((i) => buildAlmondWaterFrame(2221 + i * 29)),
       battery: [0, 1, 2].map((i) => buildBatteryFrame(2333 + i * 31)),
       treat: [0, 1, 2].map((i) => buildDogTreatFrame(2801 + i * 23)),

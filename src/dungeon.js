@@ -406,24 +406,80 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     }
   }
 
-  // Spawn ONE giant unkillable Apex Stalker roaming the level (away from start, exit TV, and silo shafts!)
+  // Spawn Towering Unkillable Big Bad(s) roaming the level!
+  // LV00-02: The Bacteria • LV03 Debut: THE MIMIC • LV05+: Partygoer (=) & Void Stalker • LV12+: Dual Big Bads!
+  const BIG_BAD_META = {
+    bacteria: {
+      kind: "bacteria",
+      name: "THE BACTERIA",
+      spriteKey: "apex_bacteria",
+      auraColor: "rgba(255, 34, 24, 0.22)",
+      ringColor: "#ff2b1c",
+      alert: "!! THE BACTERIA SPOTTED YOU — RUN !!",
+      caught: "caught by the bacteria — keep running!",
+    },
+    mimic: {
+      kind: "mimic",
+      name: "THE MIMIC",
+      spriteKey: "apex_mimic",
+      auraColor: "rgba(255, 170, 34, 0.24)",
+      ringColor: "#ffaa22",
+      alert: "!! THE MIMIC DROPPED ITS DISGUISE — RUN !!",
+      caught: "grabbed by the mimic — don't trust its voice!",
+    },
+    partyhost: {
+      kind: "partyhost",
+      name: "PARTYGOER =)",
+      spriteKey: "apex_partyhost",
+      auraColor: "rgba(255, 56, 184, 0.24)",
+      ringColor: "#ff48c4",
+      alert: "!! PARTYGOER =) WANTS YOU AT THE PARTY — RUN !!",
+      caught: "tagged by the partygoer =) — run!",
+    },
+    voidwarden: {
+      kind: "voidwarden",
+      name: "VOID STALKER",
+      spriteKey: "apex_voidwarden",
+      auraColor: "rgba(56, 246, 255, 0.22)",
+      ringColor: "#38f6ff",
+      alert: "!! THE VOID STALKER EMERGED — RUN !!",
+      caught: "caught by the void stalker — keep moving!",
+    },
+  };
+
+  const makeApex = (kind, spawnRoom, delay = 5.5) => {
+    const meta = BIG_BAD_META[kind] || BIG_BAD_META.bacteria;
+    return {
+      ...meta,
+      roomKey: keyOf(spawnRoom.gx, spawnRoom.gy),
+      x: (ROOM_COLS * TILE_SIZE) / 2,
+      y: (ROOM_ROWS * TILE_SIZE) / 2,
+      vx: 0,
+      vy: 0,
+      roamTimer: delay,
+      stunTimer: 0,
+      hitFlash: 0,
+      phase: Math.random() * Math.PI * 2,
+      announcedInRoom: false,
+      lureCd: 5.0,
+    };
+  };
+
+  const stalkerCandidates = sorted.filter((r) => r.role !== "start" && r.role !== "exit" && r.mode !== "sidescroll");
   const stalkerSpawn =
-    sorted.find((r) => r.dist >= 2 && r.role !== "start" && r.role !== "exit" && r.mode !== "sidescroll") ||
-    sorted.find((r) => r.role !== "start" && r.role !== "exit" && r.mode !== "sidescroll") ||
+    stalkerCandidates.find((r) => r.dist >= 2) ||
+    stalkerCandidates[0] ||
     sorted.find((r) => r.role !== "start" && r.mode !== "sidescroll") ||
     sorted[0];
-  const apex = {
-    roomKey: keyOf(stalkerSpawn.gx, stalkerSpawn.gy),
-    x: (ROOM_COLS * TILE_SIZE) / 2,
-    y: (ROOM_ROWS * TILE_SIZE) / 2,
-    vx: 0,
-    vy: 0,
-    roamTimer: 5.5,
-    stunTimer: 0,
-    hitFlash: 0,
-    phase: 0,
-    announcedInRoom: false,
-  };
+
+  const apexes = [makeApex(levelConfig.bigBad || "bacteria", stalkerSpawn, 5.5)];
+  if (levelConfig.secondBigBad && stalkerCandidates.length >= 2) {
+    const secondRoom = stalkerCandidates.find((r) => r !== stalkerSpawn && r.dist >= 2) || stalkerCandidates[stalkerCandidates.length - 1];
+    if (secondRoom && secondRoom !== stalkerSpawn) {
+      apexes.push(makeApex(levelConfig.secondBigBad, secondRoom, 8.2));
+    }
+  }
+  const apex = apexes[0];
 
   return {
     seed,
@@ -431,6 +487,7 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     levelConfig,
     rooms,
     apex,
+    apexes,
     totalTapes: tapeRooms.length,
     startKey: keyOf(0, 0),
   };

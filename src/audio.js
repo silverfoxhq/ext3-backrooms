@@ -301,7 +301,9 @@ export class LiminalAudio {
     this.currentTheme = THEME_FAMILIES.LOBBY;
     this.pitchShift = 1.0;
     this.apexDanger = false;
+    this.activeBigBad = null;
     this.motionSilence = false;
+    this.lastApexStepAt = 0;
 
     this.lastStepAt = 0;
     this.lastScrapeAt = 0;
@@ -434,9 +436,16 @@ export class LiminalAudio {
     this._restartSequencer();
   }
 
-  setDynamicState(apexDanger = false, motionSilence = false) {
+  setDynamicState(apexDanger = false, motionSilence = false, bigBadKind = null) {
+    const prevDanger = this.apexDanger;
+    const prevKind = this.activeBigBad;
     this.apexDanger = apexDanger;
+    this.activeBigBad = apexDanger ? (bigBadKind || "bacteria") : null;
     this.motionSilence = motionSilence;
+    // Dynamically shift music tempo & horror chase arrangement the instant a Big Bad shares the room!
+    if (this.started && (prevDanger !== this.apexDanger || prevKind !== this.activeBigBad)) {
+      this._restartSequencer();
+    }
   }
 
   _startAmbientEngine() {
@@ -616,8 +625,11 @@ export class LiminalAudio {
     const prof = MUSIC_PROFILES[this.currentTheme] || MUSIC_PROFILES[THEME_FAMILIES.LOBBY];
     this.stepIdx = 0;
     this.chordIdx = 0;
+    const chaseStepMs = this.apexDanger
+      ? (this.activeBigBad === "partyhost" ? 210 : this.activeBigBad === "voidwarden" ? 260 : 225)
+      : prof.stepMs;
     this._playPadChord();
-    this.musicTimer = setInterval(() => this._playMusicStep(), prof.stepMs);
+    this.musicTimer = setInterval(() => this._playMusicStep(), chaseStepMs);
   }
 
   _playPadChord() {
@@ -659,19 +671,94 @@ export class LiminalAudio {
     const prof = MUSIC_PROFILES[this.currentTheme] || MUSIC_PROFILES[THEME_FAMILIES.LOBBY];
     const now = this.ctx.currentTime;
 
-    // Tension heartbeat pulse when the giant Bacteria is in your room!
-    if (this.apexDanger && this.stepIdx % 2 === 0) {
-      const hb = this.ctx.createOscillator();
-      const hbg = this.ctx.createGain();
-      hb.type = "sine";
-      hb.frequency.setValueAtTime(78, now);
-      hb.frequency.exponentialRampToValueAtTime(36, now + 0.18);
-      hbg.gain.setValueAtTime(0.22, now);
-      hbg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-      hb.connect(hbg);
-      hbg.connect(this.master);
-      hb.start(now);
-      hb.stop(now + 0.24);
+    // DYNAMIC BIG BAD CHASE MUSIC LAYER! Each Big Bad morphs the room's music into its own horror motif!
+    if (this.apexDanger) {
+      const kind = this.activeBigBad || "bacteria";
+      // Driving double-time horror heartbeat on every other beat
+      if (this.stepIdx % 2 === 0) {
+        const hb = this.ctx.createOscillator();
+        const hbg = this.ctx.createGain();
+        hb.type = "sine";
+        hb.frequency.setValueAtTime(kind === "voidwarden" ? 62 : 84, now);
+        hb.frequency.exponentialRampToValueAtTime(32, now + 0.16);
+        hbg.gain.setValueAtTime(0.24, now);
+        hbg.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+        hb.connect(hbg);
+        hbg.connect(this.master);
+        hb.start(now);
+        hb.stop(now + 0.21);
+      }
+      // Signature Big Bad chase riff!
+      if (kind === "partyhost") {
+        // Haunted detuned circus calliope chase waltz!
+        const circus = [523.25, 493.88, 466.16, 392.0, 523.25, 369.99, 440.0, 349.23];
+        const f = circus[this.stepIdx % circus.length];
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(f, now);
+        o.detune.setValueAtTime((this.stepIdx % 2 === 0 ? 34 : -28), now);
+        g.gain.setValueAtTime(0.085, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        o.connect(g); g.connect(this.master); g.connect(this.reverb);
+        o.start(now); o.stop(now + 0.24);
+      } else if (kind === "mimic") {
+        // Uncanny radio-warble dissonant half-step synth stabs!
+        const mimicNotes = [233.08, 220.0, -1, 311.13, 293.66, -1, 185.0, 174.61];
+        const f = mimicNotes[this.stepIdx % mimicNotes.length];
+        if (f > 0) {
+          const o = this.ctx.createOscillator();
+          const bp = this.ctx.createBiquadFilter();
+          const g = this.ctx.createGain();
+          o.type = "sawtooth";
+          o.frequency.setValueAtTime(f, now);
+          o.frequency.linearRampToValueAtTime(f * 0.94, now + 0.18);
+          bp.type = "bandpass"; bp.frequency.value = 920; bp.Q.value = 2.6;
+          g.gain.setValueAtTime(0.095, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          o.connect(bp); bp.connect(g); g.connect(this.master); g.connect(this.reverb);
+          o.start(now); o.stop(now + 0.22);
+        }
+      } else if (kind === "voidwarden") {
+        // Subterranean foghorn bass + eerie sonar alarm!
+        if (this.stepIdx % 4 === 0) {
+          const o = this.ctx.createOscillator();
+          const lp = this.ctx.createBiquadFilter();
+          const g = this.ctx.createGain();
+          o.type = "sawtooth";
+          o.frequency.setValueAtTime(this.stepIdx % 8 === 0 ? 55 : 51.9, now);
+          lp.type = "lowpass"; lp.frequency.value = 180;
+          g.gain.setValueAtTime(0.16, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+          o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.reverb);
+          o.start(now); o.stop(now + 0.68);
+        } else if (this.stepIdx % 4 === 2) {
+          const ping = this.ctx.createOscillator();
+          const pg = this.ctx.createGain();
+          ping.type = "sine";
+          ping.frequency.setValueAtTime(1180, now);
+          pg.gain.setValueAtTime(0.055, now);
+          pg.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+          ping.connect(pg); pg.connect(this.reverb);
+          ping.start(now); ping.stop(now + 0.18);
+        }
+      } else {
+        // The Bacteria: grinding tritone sub-sawtooth industrial chase pulse!
+        const tritone = [73.42, 103.83, 73.42, 77.78];
+        const f = tritone[this.stepIdx % tritone.length];
+        const o = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(f, now);
+        lp.type = "lowpass"; lp.frequency.value = 340;
+        g.gain.setValueAtTime(0.11, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+        o.connect(lp); lp.connect(g); g.connect(this.master);
+        o.start(now); o.stop(now + 0.21);
+      }
+      this.stepIdx++;
+      return;
     }
 
     // Level 94 (Motion) authentic lore: night silences the music!
@@ -977,10 +1064,78 @@ export class LiminalAudio {
     whir.stop(now + 0.17);
   }
 
-  playApexDread() {
-    if (!this.started || this.muted) return;
+  playApexDread(kind = "bacteria") {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
-    // Spine-tingling Kane Parsons Bacteria detection roar: sub-drop + bit-crushed metallic shriek + reverb!
+
+    if (kind === "mimic") {
+      // BACKROOMS MOVIE MIMIC: Eerie warped human speech-formant vocal mimicry + static drop!
+      const syllables = [
+        { t: 0.00, dur: 0.22, pitch0: 145, pitch1: 185, f1: 540, f2: 1480 },
+        { t: 0.26, dur: 0.28, pitch0: 175, pitch1: 112, f1: 720, f2: 1120 },
+        { t: 0.58, dur: 0.34, pitch0: 132, pitch1: 86,  f1: 420, f2: 960 },
+      ];
+      for (const s of syllables) {
+        const osc = this.ctx.createOscillator();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(s.pitch0, now + s.t);
+        osc.frequency.exponentialRampToValueAtTime(s.pitch1, now + s.t + s.dur);
+        const bp1 = this.ctx.createBiquadFilter();
+        bp1.type = "bandpass"; bp1.frequency.value = s.f1; bp1.Q.value = 5.5;
+        const bp2 = this.ctx.createBiquadFilter();
+        bp2.type = "bandpass"; bp2.frequency.value = s.f2; bp2.Q.value = 6.5;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.001, now + s.t);
+        g.gain.linearRampToValueAtTime(0.26, now + s.t + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, now + s.t + s.dur);
+        osc.connect(bp1); osc.connect(bp2);
+        bp1.connect(g); bp2.connect(g);
+        g.connect(this.master); g.connect(this.reverb);
+        osc.start(now + s.t);
+        osc.stop(now + s.t + s.dur + 0.04);
+      }
+      return;
+    }
+
+    if (kind === "partyhost") {
+      // THE PARTYGOER (=): Creepy warped birthday party-horn + balloon squeal!
+      const notes = [440, 440, 494, 428]; // slightly off-key "happy birthday" warp!
+      notes.forEach((hz, i) => {
+        const o = this.ctx.createOscillator();
+        const f = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(hz, now + i * 0.14);
+        o.frequency.linearRampToValueAtTime(hz * 0.88, now + i * 0.14 + 0.13);
+        f.type = "bandpass"; f.frequency.value = 1100; f.Q.value = 2.8;
+        g.gain.setValueAtTime(0.16, now + i * 0.14);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.15);
+        o.connect(f); f.connect(g); g.connect(this.master); g.connect(this.reverb);
+        o.start(now + i * 0.14);
+        o.stop(now + i * 0.14 + 0.17);
+      });
+      return;
+    }
+
+    if (kind === "voidwarden") {
+      // THE VOID STALKER: Colossal subterranean deep brass foghorn groan + static shatter!
+      [55, 58.27].forEach((hz) => {
+        const o = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(hz, now);
+        o.frequency.exponentialRampToValueAtTime(hz * 0.72, now + 1.05);
+        lp.type = "lowpass"; lp.frequency.value = 290;
+        g.gain.setValueAtTime(0.20, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+        o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.reverb);
+        o.start(now); o.stop(now + 1.15);
+      });
+      return;
+    }
+
+    // THE BACTERIA: Kane Parsons metallic static shriek + sub-drop!
     const sub = this.ctx.createOscillator();
     const subG = this.ctx.createGain();
     sub.type = "sawtooth";
@@ -1015,6 +1170,61 @@ export class LiminalAudio {
     gain.connect(this.reverb);
     osc.start(now);
     osc.stop(now + 0.75);
+  }
+
+  playBigBadStep(kind = "bacteria") {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastApexStepAt < 0.34) return;
+    this.lastApexStepAt = now;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    if (kind === "partyhost") {
+      // Rubbery heavy squeak-stomp
+      o.type = "triangle";
+      o.frequency.setValueAtTime(160, now);
+      o.frequency.exponentialRampToValueAtTime(52, now + 0.11);
+      g.gain.setValueAtTime(0.12, now);
+    } else if (kind === "mimic") {
+      // Heavy wet hollow thump
+      o.type = "sine";
+      o.frequency.setValueAtTime(98, now);
+      o.frequency.exponentialRampToValueAtTime(38, now + 0.13);
+      g.gain.setValueAtTime(0.16, now);
+    } else if (kind === "voidwarden") {
+      // Sub-bass quake pulse
+      o.type = "sine";
+      o.frequency.setValueAtTime(64, now);
+      o.frequency.exponentialRampToValueAtTime(28, now + 0.18);
+      g.gain.setValueAtTime(0.18, now);
+    } else {
+      // Bacteria wire-clatter stomp
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(135, now);
+      o.frequency.exponentialRampToValueAtTime(42, now + 0.09);
+      g.gain.setValueAtTime(0.12, now);
+    }
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    o.connect(g); g.connect(this.master); g.connect(this.reverb);
+    o.start(now); o.stop(now + 0.2);
+  }
+
+  playMimicLure() {
+    // Distant echoing movie-style warped voice lure from an adjacent room!
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const bp = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(170, now);
+    o.frequency.linearRampToValueAtTime(132, now + 0.36);
+    bp.type = "bandpass"; bp.frequency.value = 680; bp.Q.value = 6.0;
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.11, now + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    o.connect(bp); bp.connect(g); g.connect(this.reverb);
+    o.start(now); o.stop(now + 0.45);
   }
 
   playPickup(isTape = false) {

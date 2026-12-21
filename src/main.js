@@ -143,6 +143,9 @@ const state = {
   tapesCollected: 0,
   totalTapes: 3,
   easterEggsFound: 0,
+  maxHp: 3,
+  shake: 0,
+  checkpoint: null, // { level, maxHp, upgrades, dogRescued, treats, easterEggsFound }
   upgrades: {
     spring_boots: false,
     sonic_soda: false,
@@ -210,12 +213,63 @@ function syncLevelDialUI(levelNum) {
   if (tLbl) tLbl.textContent = code;
 }
 
+const SAVE_KEY = "ext3_save_v1";
+
+function loadCheckpoint() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.level === "number" && parsed.level >= 3) {
+      return parsed;
+    }
+  } catch {}
+  return null;
+}
+
+function saveCheckpoint(levelNum) {
+  const cp = {
+    level: Math.max(3, Math.floor(levelNum)),
+    maxHp: Math.max(3, Math.min(6, state.maxHp || 3)),
+    upgrades: { ...state.upgrades },
+    dogRescued: Boolean(state.dog && state.dog.rescued),
+    treats: Math.max(0, (state.dog && state.dog.treats) || 0),
+    easterEggsFound: state.easterEggsFound || 0,
+  };
+  state.checkpoint = cp;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(cp)); } catch {}
+}
+
+function restoreFromCheckpoint() {
+  const cp = state.checkpoint || loadCheckpoint();
+  if (!cp) {
+    startNewRun(0, null, false);
+    return;
+  }
+  state.checkpoint = cp;
+  state.maxHp = Math.max(3, Math.min(6, cp.maxHp || 3));
+  state.upgrades = {
+    spring_boots: Boolean(cp.upgrades && cp.upgrades.spring_boots),
+    sonic_soda: Boolean(cp.upgrades && cp.upgrades.sonic_soda),
+    uv_lens: Boolean(cp.upgrades && cp.upgrades.uv_lens),
+  };
+  state.dog.rescued = Boolean(cp.dogRescued);
+  state.dog.treats = Math.max(0, cp.treats || 0);
+  state.dog.assistTimer = 0;
+  state.dog.cooldown = 0;
+  state.easterEggsFound = cp.easterEggsFound || 0;
+  startNewRun(cp.level, null, false);
+  showSubtitle(`* Rewound to Checkpoint — Floor ${String(cp.level).padStart(2, "0")}.\n  Full health & gear restored.`, 5.5, true);
+}
+
+state.checkpoint = loadCheckpoint();
+
 function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false) {
   const clamped = Math.max(0, Math.min(99, Math.floor(levelNum)));
   const dungeon = generateDungeon(clamped, customSeed);
   const cfg = dungeon.levelConfig;
-  const keepSanity = state.player && clamped > 0 ? Math.max(55, state.player.sanity) : 100;
-  const keepBatt = state.player && clamped > 0 ? Math.max(40, state.player.battery) : 35;
+  const keepSanity = state.player && clamped > 0 ? Math.max(65, state.player.sanity) : 100;
+  const keepBatt = state.player && clamped > 0 ? Math.max(45, state.player.battery) : 50;
 
   state.dungeon = dungeon;
   state.currentRoom = dungeon.rooms.get(dungeon.startKey);
@@ -231,18 +285,24 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false) {
   state.trails = [];
   state.tearBoost = 0.65;
   state.flash = 0;
+  state.shake = 0;
   if (clamped === 0) state.elapsed = 0;
 
-  if (resetCompanion || clamped === 0) {
+  if (resetCompanion) {
     state.dog.rescued = false;
     state.dog.treats = 0;
     state.dog.assistTimer = 0;
     state.dog.cooldown = 0;
     state.dog.bubbleText = "";
     state.dog.bubbleTimer = 0;
-    if (resetCompanion) {
-      state.upgrades = { spring_boots: false, sonic_soda: false, uv_lens: false };
-    }
+    state.upgrades = { spring_boots: false, sonic_soda: false, uv_lens: false };
+    state.maxHp = 3;
+  } else if (clamped === 0) {
+    state.dog.rescued = false;
+    state.dog.assistTimer = 0;
+    state.dog.cooldown = 0;
+    state.dog.bubbleText = "";
+    state.dog.bubbleTimer = 0;
   }
   // Hide already-owned upgrade pedestals if re-visiting an earlier level
   for (const rm of dungeon.rooms.values()) {
@@ -257,6 +317,7 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false) {
     }
   }
 
+  const maxHp = Math.max(3, Math.min(6, state.maxHp || 3));
   state.player = {
     x: ROOM_W / 2,
     y: ROOM_H / 2 + 12,
@@ -273,8 +334,8 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false) {
     safeY: ROOM_H / 2 + 12,
     dir: "down",
     moving: false,
-    hp: 3,
-    maxHp: 3,
+    hp: maxHp,
+    maxHp,
     sanity: keepSanity,
     battery: keepBatt,       // 0..100 progressive crank charge (determines brightness!)
     cranking: false,         // true while holding F / Right-Click
@@ -295,9 +356,14 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false) {
   state.dog.y = state.player.y + 4;
   state.dog.vy = 0;
 
+  // Automatic Checkpoint Save on reaching Level 03 and every 3rd level after (LV03, LV06, LV09...)!
+  if (clamped >= 3 && clamped % 3 === 0) {
+    saveCheckpoint(clamped);
+  }
+
   syncLevelDialUI(clamped);
   audio.setTheme(cfg.theme, cfg.musicPitchShift);
-  showSubtitle(cfg.whisper, 5.8);
+  showSubtitle(cfg.whisper, 5.8, true);
 }
 
 function triggerHaptic(kind) {
@@ -404,16 +470,22 @@ function damagePlayer(amount = 1, msg = null) {
   const pl = state.player;
   if (pl.invuln > 0) return;
   pl.hp -= amount;
-  pl.invuln = 1.2;
+  pl.invuln = 1.5;
   state.flash = 1.0;
+  state.shake = Math.max(state.shake, 5.5);
   state.tearBoost = Math.max(state.tearBoost, 0.92);
   audio.playHit(false);
   triggerHaptic("damage");
   spawnParticles(pl.x, pl.y, ["#ff3b14", "#ff2878", "#ffffff"], 16, 78);
-  if (msg) showSubtitle(msg, 3.6);
+  if (msg) showSubtitle(msg, 4.2, false);
   if (pl.hp <= 0) {
     state.mode = "gameover";
-    showSubtitle("tape chewed — signal lost", 6);
+    const cp = state.checkpoint;
+    showSubtitle(
+      cp ? `Signal lost. Tap to rewind to Checkpoint (Floor ${String(cp.level).padStart(2, "0")}).` : "Signal lost. Tap to rewind to Floor 00.",
+      8,
+      false
+    );
   }
 }
 
@@ -527,8 +599,18 @@ function triggerPulse() {
       const knock = hasSoda ? 255 : 135;
       e.vx = nx * knock;
       e.vy = ny * knock;
+      state.shake = Math.max(state.shake, e.hp <= 0 ? 4.0 : 2.2);
       audio.playHit(true);
       spawnParticles(e.x, e.y - 6, ["#ff3b14", "#0d6eff", "#ffe028", "#6cf2ff"], e.hp <= 0 ? 22 : 10, 82);
+      // Rewarding QoL: defeated monsters occasionally drop a fresh Battery or Almond Water!
+      if (e.hp <= 0 && Math.random() < 0.35) {
+        room.pickups.push({
+          type: Math.random() < 0.55 ? "battery" : "almond",
+          x: Math.max(20, Math.min(ROOM_W - 20, e.x)),
+          y: Math.max(20, Math.min(ROOM_H - 20, e.y)),
+          collected: false,
+        });
+      }
     }
   }
 
@@ -633,10 +715,24 @@ function triggerInteract() {
   const room = state.currentRoom;
   const pl = state.player;
 
+  // 0. Glowing CHECKPOINT SAVE CRT (Level 03, 06, 09...) — Saves progress & fully restores Health + Sanity!
+  if (room.savePoint && Math.hypot(pl.x - room.savePoint.x, pl.y - room.savePoint.y) < 48) {
+    pl.hp = pl.maxHp;
+    pl.sanity = 100;
+    pl.battery = 100;
+    saveCheckpoint(state.dungeon.floorNum);
+    audio.playPickup(true);
+    triggerHaptic("rescue");
+    state.shake = Math.max(state.shake, 2.5);
+    spawnParticles(room.savePoint.x, room.savePoint.y - 6, ["#5effa8", "#8ef6ff", "#ffffff"], 22, 72);
+    showSubtitle(`* CHECKPOINT SAVED (Floor ${String(state.dungeon.floorNum).padStart(2, "0")}).\n  Health, Sanity & Crank Light topped off!`, 6.0, true);
+    return;
+  }
+
   // 1. Rescue the shivering black-and-white miniature poodle runt on Level 03!
   if (room.rescueDog && !room.rescueDog.rescued) {
     const d = Math.hypot(pl.x - room.rescueDog.x, pl.y - room.rescueDog.y);
-    if (d < 40) {
+    if (d < 48) {
       room.rescueDog.rescued = true;
       state.dog.rescued = true;
       state.dog.x = room.rescueDog.x;
@@ -646,12 +742,13 @@ function triggerInteract() {
       state.dog.cooldown = 0;
       state.dog.bubbleText = "♥ RESCUED!";
       state.dog.bubbleTimer = 3.2;
+      if (state.dungeon.floorNum >= 3) saveCheckpoint(state.dungeon.floorNum);
       audio.playDogBark(true);
       audio.playPickup(true);
       triggerHaptic("rescue");
       spawnParticles(room.rescueDog.x, room.rescueDog.y - 6, ["#ffffff", "#ff6892", "#ffe494", "#7cf6ff"], 22, 74);
       state.tearBoost = Math.max(state.tearBoost, 0.35);
-      showSubtitle(POODLE_RESCUE_STORY, 6.8);
+      showSubtitle(POODLE_RESCUE_STORY, 6.8, true);
       return;
     }
   }
@@ -959,8 +1056,8 @@ function updateApexStalker(dt) {
         ax.vx *= 0.88;
         ax.vy *= 0.88;
       } else {
-        // Distinct pacing per Big Bad!
-        let sp = 54 + Math.min(20, state.dungeon.floorNum * 0.22);
+        // Distinct pacing per Big Bad (gentler opening speed on Floor 00 & 01 so new players hook right in!)
+        let sp = state.dungeon.floorNum === 0 ? 42 : state.dungeon.floorNum === 1 ? 48 : 54 + Math.min(20, state.dungeon.floorNum * 0.22);
         if (ax.kind === "mimic") {
           // Movie-style uncanny stop-start twitching surge!
           const cycle = (state.elapsed * 0.85 + (ax.phase || 0)) % 2.2;
@@ -1271,6 +1368,7 @@ function updateDogCompanion(dt, room, pl) {
 function update(dt) {
   state.tearBoost = Math.max(0, state.tearBoost - dt * 1.45);
   state.flash = Math.max(0, state.flash - dt * 3.2);
+  state.shake = Math.max(0, (state.shake || 0) - dt * 22);
   if (state.subtitleTimer > 0 && !state.subtitleSticky && !state.paused) {
     state.subtitleTimer = Math.max(0, state.subtitleTimer - dt);
   }
@@ -1562,63 +1660,85 @@ function update(dt) {
 
   checkDoorTransitions();
 
-  // Pickups: VHS Tapes, Almond Water, Batteries, Dog Treats!
+  // Pickups: VHS Tapes, Almond Water, Batteries, Heart-Up Medkits, Mysterious Treats!
+  // Smooth Item Magnet: gently pulls nearby pickups straight into your suit!
   for (const p of room.pickups) {
     if (p.collected) continue;
-    if (Math.hypot(pl.x - p.x, pl.y - p.y) < 18) {
+    const distP = Math.hypot(pl.x - p.x, pl.y - p.y);
+    if (distP < 40 && distP > 2) {
+      const pull = Math.min(1, dt * 8.5);
+      p.x += (pl.x - p.x) * pull;
+      p.y += (pl.y - p.y) * pull;
+    }
+    if (distP < 19) {
       p.collected = true;
-      if (p.type === "almond") {
+      if (p.type === "heartup") {
+        state.maxHp = Math.min(6, (state.maxHp || 3) + 1);
+        pl.maxHp = state.maxHp;
+        pl.hp = pl.maxHp;
+        pl.sanity = Math.min(100, pl.sanity + 30);
+        if (state.checkpoint) saveCheckpoint(state.checkpoint.level);
+        audio.playPickup(true);
+        triggerHaptic("rescue");
+        state.shake = Math.max(state.shake, 3.2);
+        spawnParticles(p.x, p.y, ["#ff3b52", "#ffe866", "#ffffff", "#ff82a8"], 26, 82);
+        showSubtitle(`* FIRST-AID HEART UP! Max Health permanently increased to ${pl.maxHp} Hearts (Full Heal!).`, 6.2, true);
+        completeTutorialStep("explore");
+      } else if (p.type === "almond") {
         pl.sanity = Math.min(100, pl.sanity + 45);
         if (pl.hp < pl.maxHp) pl.hp = Math.min(pl.maxHp, pl.hp + 1);
         audio.playDrink();
         spawnParticles(p.x, p.y, ["#42d8f5", "#ffe494", "#ffffff"], 16, 65);
-        showSubtitle("* Glug glug. Tastes like wet drywall & vanilla — Sanity restored!", 3.4);
+        showSubtitle("* Almond Water. Slightly warm, oddly calming. (+1 Heart & Sanity)", 5.2, false);
         completeTutorialStep("explore");
       } else if (p.type === "battery") {
         pl.battery = 100;
         pl.overchargeTimer = 5.5;
         audio.playPickup(false);
         spawnParticles(p.x, p.y, ["#ffe248", "#52ff88", "#ffffff"], 14, 65);
-        showSubtitle("* Battery cell snapped in! 100% tactical beam!", 3.0);
+        showSubtitle("* Fresh D-cell snapped in. Light at 100%!", 4.5, false);
         completeTutorialStep("explore");
       } else if (p.type === "treat") {
         state.dog.treats += 1;
         audio.playPickup(false);
         if (state.dog.rescued) {
           audio.playDogBark(false);
-          showSubtitle(`* Crunchy Dog Treat (${state.dog.treats} total) — press [T] for Light + Zoomies!`, 3.4);
+          showSubtitle(`* Crunchy Dog Treat (${state.dog.treats} in pocket). Press [T] for Light + Zoomies!`, 5.0, false);
         } else {
           const line = MYSTERIOUS_TREAT_LINES[(state.dog.treats - 1) % MYSTERIOUS_TREAT_LINES.length];
-          showSubtitle(line, 4.2);
+          showSubtitle(line, 5.8, true);
         }
         spawnParticles(p.x, p.y, ["#ffe494", "#ff9b42", "#ffffff"], 12, 58);
       } else {
         state.tapesCollected++;
         audio.playPickup(true);
         triggerHaptic("pickup");
+        state.shake = Math.max(state.shake, 3.0);
         state.tearBoost = Math.max(state.tearBoost, 0.58);
         spawnParticles(p.x, p.y, ["#ffe233", "#3ceeff", "#ff3b14", "#ffffff"], 22, 80);
         if (state.tapesCollected >= state.totalTapes) {
-          showSubtitle("ALL 3 VHS TAPES RECOVERED!\nfind the EXIT CRT TV and press [E] to plug them in!", 5.4);
+          showSubtitle("* That's all 3 VHS tapes!\n  Follow the pulsing gold square on your minimap to the Exit TV.", 6.4, true);
         } else {
-          showSubtitle(`recovered ${p.label} (${state.tapesCollected}/${state.totalTapes})\ncollect all 3 VHS tapes for the EXIT CRT TV`, 4.4);
+          showSubtitle(`* Got VHS Tape ${state.tapesCollected} of ${state.totalTapes}. (${state.totalTapes - state.tapesCollected} left on this floor.)`, 5.0, false);
         }
       }
     }
   }
 
-  // Collect Practical Traversal Upgrade Pedestals (Spring Boots / B-Soda Blast / UV Lens!)
+  // Collect Practical Traversal Upgrade Pedestals (generous 28px mobile grab radius!)
   if (room.upgradePedestal && !room.upgradePedestal.collected) {
     const upg = room.upgradePedestal;
-    if (Math.hypot(pl.x - upg.x, pl.y - upg.y) < 22) {
+    if (Math.hypot(pl.x - upg.x, pl.y - upg.y) < 28) {
       upg.collected = true;
       state.upgrades[upg.id] = true;
+      if (state.checkpoint) saveCheckpoint(state.checkpoint.level);
       audio.playPickup(true);
       audio.playPerspectiveWarp();
       triggerHaptic("rescue");
+      state.shake = Math.max(state.shake, 3.8);
       state.tearBoost = Math.max(state.tearBoost, 0.55);
       spawnParticles(upg.x, upg.y - 6, [upg.color, "#ffffff", "#ffe866"], 28, 86);
-      showSubtitle(upg.desc, 6.2);
+      showSubtitle(upg.desc, 6.8, true);
     }
   }
 
@@ -1841,7 +1961,9 @@ function render(time) {
     );
   } else {
     state.drawPlayerInThisRoom = true;
-    renderRoomLayer(bufCtx, state.currentRoom, time, sprites, state, 0, 0);
+    const skX = state.shake > 0.1 ? (Math.random() - 0.5) * state.shake * 1.4 : 0;
+    const skY = state.shake > 0.1 ? (Math.random() - 0.5) * state.shake * 1.4 : 0;
+    renderRoomLayer(bufCtx, state.currentRoom, time, sprites, state, skX, skY);
   }
 
   const isPortraitFull =
@@ -2090,7 +2212,11 @@ function syncTouchUI() {
     let ready = false;
     let main = "USE";
     let sub = state.dog.rescued ? "TV / PUP" : "TV / LOG";
-    if (room.upgradePedestal && !room.upgradePedestal.collected && Math.hypot(pl.x - room.upgradePedestal.x, pl.y - room.upgradePedestal.y) < 46) {
+    if (room.savePoint && Math.hypot(pl.x - room.savePoint.x, pl.y - room.savePoint.y) < 48) {
+      ready = true;
+      main = "SAVE!";
+      sub = "CHECKPOINT";
+    } else if (room.upgradePedestal && !room.upgradePedestal.collected && Math.hypot(pl.x - room.upgradePedestal.x, pl.y - room.upgradePedestal.y) < 46) {
       ready = true;
       main = "UPGRADE!";
       sub = room.upgradePedestal.name.slice(0, 10);
@@ -2286,11 +2412,14 @@ window.addEventListener("keydown", (e) => {
     state.mode = "playing";
     state.tearBoost = 0.65;
     audio.playTransition();
+    if (state.checkpoint && state.checkpoint.level >= 3) restoreFromCheckpoint();
     return;
   }
   if ((state.mode === "gameover" || state.mode === "victory") && (e.code === "Space" || e.code === "Enter")) {
+    const wasWin = state.mode === "victory";
     state.mode = "playing";
-    startNewRun(0, null, true);
+    if (wasWin || !state.checkpoint) startNewRun(0, null, wasWin);
+    else restoreFromCheckpoint();
     return;
   }
   if (state.storyCard && (e.code === "Space" || e.code === "Enter" || e.code === "KeyE")) {
@@ -2326,6 +2455,7 @@ glCanvas.addEventListener("pointerdown", (e) => {
     state.mode = "playing";
     state.tearBoost = 0.65;
     audio.playTransition();
+    if (state.checkpoint && state.checkpoint.level >= 3) restoreFromCheckpoint();
     return;
   }
   if (state.storyCard) {
@@ -2333,8 +2463,10 @@ glCanvas.addEventListener("pointerdown", (e) => {
     return;
   }
   if (state.mode === "gameover" || state.mode === "victory") {
+    const wasWin = state.mode === "victory";
     state.mode = "playing";
-    startNewRun(0, null, true);
+    if (wasWin || !state.checkpoint) startNewRun(0, null, wasWin);
+    else restoreFromCheckpoint();
     return;
   }
   triggerPulse();
@@ -2384,6 +2516,7 @@ function startIfTitleOrAdvanceCard() {
     state.mode = "playing";
     state.tearBoost = 0.65;
     audio.playTransition();
+    if (state.checkpoint && state.checkpoint.level >= 3) restoreFromCheckpoint();
     return true;
   }
   if (state.storyCard) {
@@ -2392,7 +2525,11 @@ function startIfTitleOrAdvanceCard() {
   }
   if (state.mode === "gameover" || state.mode === "victory") {
     state.mode = "playing";
-    startNewRun(0, null, true);
+    if (state.mode === "victory" || !state.checkpoint) {
+      startNewRun(0, null, state.mode === "victory");
+    } else {
+      restoreFromCheckpoint();
+    }
     return true;
   }
   return false;

@@ -1,49 +1,49 @@
-// Narrative Lore Engine — "CHANNEL EXT3"
-// Blends Prey × Portal emotional twists with Deltarune-style deadpan whimsy
-// and Baldi's Basics / Animal Well practical discovery energy!
+// Narrative & Dialogue Bank — "CHANNEL EXT3"
+// Dry, specific, slightly uncanny indie-game writing (Deltarune x Portal x found-footage VHS).
 
 export const ARCHIVE_TRANSITIONS = [
   // After Level 00
-  "A.R.C.H.I.V.E.: tape sync complete, subject 09.\nproceed deeper — also, please stop poking the wet carpet.",
+  "VHS TRACK 01 [AUTO-PLAY]\n\"If you're watching this, the basement TV is still on Channel EXT3.\nDon't touch the tracking knob. Just keep feeding it tapes.\"",
   // After Level 01
-  "TAPE LOG #02 [YOUR VOICE]: wait... these hallways\nmatch the yellow maze i drew in 4th grade. even the weird exit signs.",
-  // After Level 02 (Pipe Dreams Silo)
-  "A.R.C.H.I.V.E.: ignore the ladder shaft echoes.\nalmond water suppresses unnecessary childhood recall (and tastes faintly of vanilla).",
-  // After Level 03+
-  "TAPE LOG #04 [YOUR VOICE]: wait... even the little poodle runt\nis here. we didn't fall into the backrooms — it was scanned from us.",
+  "VHS TRACK 02 [HANDWRITTEN LABEL: 'DO NOT ERASE']\n\"Weird thing about Floor 1: somebody put up exit signs,\nbut none of them agree on which way 'out' is.\"",
+  // After Level 02
+  "VHS TRACK 03 [STATIC BREAK]\n\"Gary from Facilities left his spring boots down here last Tuesday.\nIf you find them, keep them. He transferred to Level 4.\"",
+  // After Level 03
+  "VHS TRACK 04 [YOUR OWN VOICE?]\n\"Wait. That's my handwriting on the tape spine.\nI don't remember owning a yellow hazmat suit.\"",
   // Mid-game twist
-  "A.R.C.H.I.V.E.: subject 09, stop inspecting the vcr.\noutside channel ext3, the hospital room is very quiet.",
+  "VHS TRACK 05 [TIME STAMP: 1994-11-08 02:14 AM]\n\"Every time you plug in three tapes, the signal clears up a little.\nThat's the sound of the living room on the other side of the glass.\"",
   // Deeper reveal
-  "TAPE LOG #06 [YOUR VOICE]: the bacteria isn't a monster.\nit's tape rot — static eating the corners of my memory.",
-  // Late-game emotional turn
-  "A.R.C.H.I.V.E.: please... if you eject all 99 tapes,\nthe poolrooms vanish. stay where nothing ever hurts.",
+  "VHS TRACK 06 [LOW BATTERY]\n\"Whatever is pacing the next hall isn't a person.\nIt learned our voices off the rewound tapes. Don't answer it.\"",
+  // Late-game turn
+  "VHS TRACK 07 [EJECT LIGHT BLINKING]\n\"Almost at the end of the reel.\nHold onto your light. Hold onto your friend. Don't stop running.\"",
 ];
 
 export const TERMINAL_LOGS = [
-  "* ASYNC SAFETY NOTICE: Recover 3 VHS tapes & plug them\n  into the Exit CRT TV. (Do NOT rewind with a pencil.)",
-  "* BALDI'S HR MEMO: 'NO RUNNING IN THE HALLS!'\n  (...You quietly decide to run anyway.)",
-  "* NOTE [SUBJECT 09]: Blast monsters right in the face with\n  your Crank Flashlight [F] — they hate bright light & scatter!",
-  "* ASYNC LAB LOG: Whoever left a yellow rubber duck in\n  Level 37, please leave it. Facility morale is up 14%.",
-  "* MEMO [ASYNC-EXT3]: Subject's wax-crayon sketchbook merged\n  with Level 00 architecture. Do not inform subject.",
-  "* VENDING MACHINE LOG: Out of Almond Water. Remaining stock:\n  'Canned Static (Diet)' and 'Lukewarm Fog'.",
-  "* FIELD TIP: Spot a high silo loft, heavy cracked seal, or\n  shimmering void? Find Upgrades on deeper levels to unlock them!",
-  "* NOTE [SUBJECT 09]: The furniture only slides when the tape\n  skips a frame. Give it a polite Sonic Pulse [SPACE].",
-  "* A.R.C.H.I.V.E.: Why do you keep trying to wake up?\n  The pastel tiles were your favorite drawing.",
-  "* TAPE FRAGMENT: 'I am neither false nor fake —\n  I am simply me.' Keep plugging in the tapes.",
+  "* MAINTENANCE NOTE (GARY): Three VHS tapes go in the Exit TV.\n  Please stop trying to jam sandwiches into the VCR slot.",
+  "* HALLWAY RULES: No running. No shouting. No leaving the building.\n  (You break two of those rules immediately.)",
+  "* STICKY NOTE ON THE MONITOR:\n  \"Flashlight right in their eyes works. They hate it. Crank hard.\"",
+  "* FACILITIES MEMO #41: Whoever put the rubber duck in the drainage\n  basin, do not remove it. It is holding morale together.",
+  "* CLIPBOARD LOG: \"Checked the carpet again. Still damp.\n  Still smells like a library that flooded in 1989.\"",
+  "* VENDING MACHINE DISPLAY: Out of Almond Water.\n  Available selections: 'Warm Fog' ($1.50) and 'Loud Buzz' ($2.00).",
+  "* SCRIBBLED IN SHARPIE ON THE WALL:\n  \"Can't reach the high ledge? Come back with better shoes.\"",
+  "* POST-IT NOTE: \"The chairs only move when you aren't looking.\n  A quick pulse knocks them right back into line.\"",
+  "* INTERCOM STATIC: \"...reminder that Floor 3 has a working\n  Checkpoint Terminal. Please save before poking the dark rooms.\"",
+  "* HANDWRITTEN TAPE LABEL:\n  \"Do not listen to voices from the next room. Nobody else is down here.\"",
 ];
 
 export const POODLE_RESCUE_STORY =
-  "* You scooped up the shivering black-and-white miniature poodle!\n* (The Backrooms is now 400% less lonely. Those mysterious treats make sense now — press [T]!)" ;
+  "* A tiny black-and-white miniature poodle bolts straight into your arms.\n* He immediately starts sniffing your hazmat pockets. Oh. THAT'S what those treats are for. [T]";
 
 export const MYSTERIOUS_TREAT_LINES = [
-  "* Found a Mysterious Dog Treat.\n  (Smells suspiciously gourmet. Wonder if this'll come in handy?)",
-  "* Pocketed a Mysterious Dog Treat.\n  (You resist the urge to taste-test it.)",
-  "* Found a Mysterious Dog Treat!\n  (Your hazmat pockets now rattle like a tiny pet store.)",
+  "* You found a Mysterious Dog Treat.\n  Oddly high-end. You pocket it anyway.",
+  "* Another Mysterious Dog Treat.\n  You briefly consider trying one, then remember you have dignity.",
+  "* Mysterious Dog Treat acquired.\n  Your hazmat pocket now rattles like a very specific maraca.",
+  "* Mysterious Dog Treat.\n  Whoever dropped these left a whole trail down here.",
 ];
 
 export function getTransitionStory(completedLevel) {
   if (completedLevel >= 99) {
-    return "TAPE EJECTED — SIGNAL RESTORED\ni am neither false nor fake. i am simply me.";
+    return "TAPE EJECTED // CHANNEL EXT3 OFF\nThe living room floor feels dry under your sneakers again.";
   }
   const idx = completedLevel < ARCHIVE_TRANSITIONS.length
     ? completedLevel

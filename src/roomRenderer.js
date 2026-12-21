@@ -220,12 +220,22 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     });
   }
 
-  // Pickups: VHS Tapes, Almond Water Bottles, Flashlight Batteries, Dog Treats!
+  // Glowing CHECKPOINT SAVE CRT (Level 03, 06, 09...)
+  if (room.savePoint) {
+    const spPos = room.savePoint;
+    drawList.push({
+      y: ROOM_OY + spPos.y + 8,
+      fn: () => drawSavePointCRT(ctx, ROOM_OX + spPos.x, ROOM_OY + spPos.y, spPos, state, time),
+    });
+  }
+
+  // Pickups: VHS Tapes, Almond Water Bottles, Flashlight Batteries, Heart-Up Medkits, Mysterious Treats!
   for (const p of room.pickups) {
     if (p.collected) continue;
     const key =
       p.type === "almond" ? "almondWater" :
       p.type === "battery" ? "battery" :
+      p.type === "heartup" ? "heartUp" :
       p.type === "treat" ? "treat" : "tape";
     const sp = sprites.get(key, time, 6.2);
     drawList.push({
@@ -237,13 +247,14 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         const glowCol =
           p.type === "almond" ? "rgba(66, 232, 255, 0.48)" :
           p.type === "battery" ? "rgba(255, 224, 68, 0.50)" :
+          p.type === "heartup" ? "rgba(255, 64, 96, 0.64)" :
           p.type === "treat" ? "rgba(255, 198, 120, 0.52)" :
           "rgba(255, 198, 72, 0.56)";
-        const glow = ctx.createRadialGradient(px, py - 4, 2, px, py - 4, 22);
+        const glow = ctx.createRadialGradient(px, py - 4, 2, px, py - 4, 24);
         glow.addColorStop(0, glowCol);
         glow.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = glow;
-        ctx.fillRect(px - 22, py - 26, 44, 44);
+        ctx.fillRect(px - 24, py - 28, 48, 48);
         ctx.drawImage(sp, Math.round(px - sp.width / 2), Math.round(py - sp.height / 2 - 2 + bob));
 
         // Crisp mini tag so every pickup is instantly recognizable (spoiler-free before Level 03!)
@@ -253,12 +264,15 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         const tag =
           p.type === "almond" ? "WATER" :
           p.type === "battery" ? "BATT" :
+          p.type === "heartup" ? "+1 HEART" :
           p.type === "treat" ? (rescuedPup ? "TREAT" : "TREAT?") : "VHS";
-        ctx.fillStyle = "rgba(8, 6, 16, 0.65)";
-        ctx.fillRect(Math.round(px - 15), Math.round(py + 7), 30, 7);
+        ctx.fillStyle = "rgba(8, 6, 16, 0.70)";
+        const tw = p.type === "heartup" ? 36 : 30;
+        ctx.fillRect(Math.round(px - tw / 2), Math.round(py + 7), tw, 7);
         ctx.fillStyle =
           p.type === "almond" ? "#8cf6ff" :
           p.type === "battery" ? "#ffe866" :
+          p.type === "heartup" ? "#ff8298" :
           p.type === "treat" ? "#ffd998" : "#ffcf66";
         ctx.fillText(tag, Math.round(px), Math.round(py + 12.5));
       },
@@ -2193,13 +2207,16 @@ function drawMinimap(ctx, state, time) {
   ctx.lineWidth = 1;
   ctx.strokeRect(BASE_W - 93.5, 10.5, 73, 33);
 
+  const allTapesReady = state.tapesCollected >= state.totalTapes;
   for (const r of rooms.values()) {
     const neighborVisited =
       rooms.get(`${r.gx + 1},${r.gy}`)?.visited ||
       rooms.get(`${r.gx - 1},${r.gy}`)?.visited ||
       rooms.get(`${r.gx},${r.gy + 1}`)?.visited ||
       rooms.get(`${r.gx},${r.gy - 1}`)?.visited;
-    if (!r.visited && !neighborVisited) continue;
+    // QoL Compass: once all 3 VHS tapes are collected, always reveal the Exit CRT TV room on the minimap!
+    const revealExit = allTapesReady && r.role === "exit";
+    if (!r.visited && !neighborVisited && !revealExit) continue;
 
     const dx = r.gx - cur.gx;
     const dy = r.gy - cur.gy;
@@ -2211,6 +2228,8 @@ function drawMinimap(ctx, state, time) {
 
     if (r === cur) {
       ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#fff4c2" : "#ffba42";
+    } else if (revealExit) {
+      ctx.fillStyle = Math.floor(time * 7) % 2 === 0 ? "#ffe848" : "#7cf6ff";
     } else if (!r.visited) {
       ctx.fillStyle = "rgba(110, 150, 185, 0.34)";
     } else if (r.role === "exit") {
@@ -2488,13 +2507,15 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
   const cellH = 5;
   const mcx = mx + mapW / 2;
   const mcy = my + mapH / 2;
+  const allTapesPort = state.tapesCollected >= state.totalTapes;
   for (const r of rooms.values()) {
     const neighborVisited =
       rooms.get(`${r.gx + 1},${r.gy}`)?.visited ||
       rooms.get(`${r.gx - 1},${r.gy}`)?.visited ||
       rooms.get(`${r.gx},${r.gy + 1}`)?.visited ||
       rooms.get(`${r.gx},${r.gy - 1}`)?.visited;
-    if (!r.visited && !neighborVisited) continue;
+    const revealExit = allTapesPort && r.role === "exit";
+    if (!r.visited && !neighborVisited && !revealExit) continue;
     const dx = r.gx - room.gx;
     const dy = r.gy - room.gy;
     if (Math.abs(dx) > 3 || Math.abs(dy) > 2) continue;
@@ -2502,6 +2523,7 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
     const ry = mcy + dy * (cellH + 1.5) - cellH / 2;
     const key = `${r.gx},${r.gy}`;
     if (r === room) ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#fff4c2" : "#ffba42";
+    else if (revealExit) ctx.fillStyle = Math.floor(time * 7) % 2 === 0 ? "#ffe848" : "#7cf6ff";
     else if (!r.visited) ctx.fillStyle = "rgba(110, 150, 185, 0.34)";
     else if (r.role === "exit") ctx.fillStyle = "#ffaa33";
     else if (r.upgradePedestal && !r.upgradePedestal.collected) ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#ff68e8" : "#ffe866";
@@ -2598,7 +2620,12 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
     if (Math.floor(time * 2.4) % 2 === 0) {
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 8.5px monospace";
-      ctx.fillText("[ TAP ANYWHERE TO ENTER LV00 ]", W / 2, cy + 78);
+      const cp = state.checkpoint;
+      ctx.fillText(
+        cp && cp.level >= 3 ? `[ TAP TO CONTINUE LV${String(cp.level).padStart(2, "0")} ]` : "[ TAP ANYWHERE TO ENTER LV00 ]",
+        W / 2,
+        cy + 78
+      );
     }
   } else if (state.storyCard) {
     const card = state.storyCard;
@@ -3274,5 +3301,39 @@ function drawCrackedVault(ctx, vx, vy, cv, state, time) {
     ctx.fillStyle = hasSoda ? "#8effbe" : "#ffbe7a";
     ctx.fillText(label, Math.round(vx), Math.round(vy - 17.8));
   }
+  ctx.restore();
+}
+
+function drawSavePointCRT(ctx, sx, sy, spPos, state, time) {
+  const pulse = 0.72 + 0.28 * Math.sin(time * 4.8);
+  const close = state && Math.hypot(state.player.x - spPos.x, state.player.y - spPos.y) < 48;
+  ctx.save();
+  // Warm emerald checkpoint sanctuary glow!
+  const g = ctx.createRadialGradient(sx, sy - 4, 2, sx, sy - 4, 30);
+  g.addColorStop(0, `rgba(92, 255, 168, ${0.52 * pulse})`);
+  g.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(sx - 30, sy - 34, 60, 60);
+
+  // Retro green-screen Checkpoint Monitor + floppy/VHS slot
+  ctx.fillStyle = "#1b2824";
+  ctx.fillRect(Math.round(sx - 10), Math.round(sy - 13), 20, 16);
+  ctx.strokeStyle = "#6cffb4";
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(Math.round(sx - 9.5), Math.round(sy - 12.5), 19, 15);
+  ctx.fillStyle = `rgba(98, 255, 174, ${0.75 + 0.25 * pulse})`;
+  ctx.fillRect(Math.round(sx - 7), Math.round(sy - 10), 14, 9);
+  ctx.fillStyle = "#0e2218";
+  ctx.fillRect(Math.round(sx - 5), Math.round(sy - 7), 10, 1.5);
+  ctx.fillRect(Math.round(sx - 5), Math.round(sy - 4.5), 7, 1.5);
+
+  const label = close ? "[E] SAVE & HEAL" : "CHECKPOINT";
+  ctx.font = "bold 6px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 8;
+  ctx.fillStyle = "rgba(6, 16, 12, 0.86)";
+  ctx.fillRect(Math.round(sx - tw / 2), Math.round(sy - 25), Math.round(tw), 8.5);
+  ctx.fillStyle = close ? "#ffe866" : "#8effbe";
+  ctx.fillText(label, Math.round(sx), Math.round(sy - 18.8));
   ctx.restore();
 }

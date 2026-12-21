@@ -49,7 +49,7 @@ const ICONIC_LEVELS = {
     siloStyle: "warehouse_racks",
     siloLayout: "zigzag_racks",
     entities: ["duller", "skitter", "smudge"],
-    whisper: "level 00 // the lobby\ndamp mono-yellow carpet & humming buzz — find 3 vhs tapes for the exit tv",
+    whisper: "FLOOR 00 // THE LOBBY\nWet yellow carpet, buzzing lights. Find 3 VHS tapes for the Exit TV.",
   },
   1: {
     name: "HABITABLE ZONE",
@@ -65,7 +65,7 @@ const ICONIC_LEVELS = {
       floorA: "#8a9099", floorB: "#767c86", floorC: "#9da3ac", grout: "rgba(26,30,38,0.34)",
       ambient: "rgba(195, 214, 232, 0.08)", furnitureStyle: "crate",
     },
-    whisper: "level 01 // habitable zone\nconcrete warehouse bays & supply crates — watch for hounds & spring boots!",
+    whisper: "FLOOR 01 // HABITABLE ZONE\nConcrete storage bays. Rumor says Gary left his Spring Boots in here.",
   },
   2: {
     name: "PIPE DREAMS",
@@ -82,7 +82,7 @@ const ICONIC_LEVELS = {
       floorA: "#4a4340", floorB: "#3b3432", floorC: "#5c524d", grout: "rgba(18,12,10,0.42)",
       ambient: "rgba(255, 148, 86, 0.09)",
     },
-    whisper: "level 02 // pipe dreams\nscalding rusty pipe corridors & steam silos — find the b-soda sonic blast!",
+    whisper: "FLOOR 02 // PIPE DREAMS\nHot steam pipes and tall climbing shafts. Keep an eye out for B-Soda.",
   },
   3: {
     name: "ELECTRICAL STATION",
@@ -98,7 +98,7 @@ const ICONIC_LEVELS = {
       floorA: "#4e5663", floorB: "#3e4652", floorC: "#5e6878", grout: "rgba(28,198,255,0.22)",
       doorGlow: "#7ef6ff", ambient: "rgba(74, 206, 255, 0.10)",
     },
-    whisper: "level 03 // electrical station\nhigh-voltage transformers charge your crank 30% faster — a soft whimper echoes nearby...",
+    whisper: "FLOOR 03 // ELECTRICAL STATION\nCheckpoint saved! High voltage charges your light faster. Someone's whimpering nearby...",
   },
   4: {
     name: "ABANDONED OFFICE",
@@ -885,7 +885,7 @@ export function getLevelConfig(levelNum) {
     waterRate: (theme === THEME_FAMILIES.POOLROOMS || theme === THEME_FAMILIES.MOONLIT) ? 0.85 : 0.24,
   };
 
-  const roomCount = 10 + Math.min(6, Math.floor(num / 14));
+  const roomCount = num === 0 ? 7 : num === 1 ? 8 : 10 + Math.min(6, Math.floor(num / 14));
   const defaultSeed = ((num + 1) * 982451653 + 424242) >>> 0;
 
   return {

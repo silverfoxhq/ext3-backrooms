@@ -17,15 +17,15 @@ export const UPGRADE_DEFS = {
     short: "BOOTS",
     level: 1,
     color: "#6cf6ff",
-    desc: "* Equipped SPRING BOOTS!\n* Double-Jump in Silos [W in mid-air] & vault farther over pits!",
+    desc: "* You laced up Gary's SPRING BOOTS.\n* Double-jump in climbing rooms & dash farther over open pits.",
   },
   sonic_soda: {
     id: "sonic_soda",
-    name: "B-SODA SONIC BLAST",
+    name: "B-SODA BLAST",
     short: "B-SODA",
     level: 2,
     color: "#ff66aa",
-    desc: "* Acquired B-SODA SONIC BLAST!\n* [SPACE] super-shoves monsters & shatters Reinforced Cracked Seals!",
+    desc: "* You shook up a pressurized B-SODA CAN.\n* Pulse now sends monsters flying & blows open Cracked Steel Vaults!",
   },
   uv_lens: {
     id: "uv_lens",
@@ -33,7 +33,7 @@ export const UPGRADE_DEFS = {
     short: "UV-LENS",
     level: 4,
     color: "#ffe866",
-    desc: "* Installed UV PHANTOM LENS!\n* Crank Light [F] reveals secret Phantom Bridges & scares entities faster!",
+    desc: "* Snapped the UV LENS onto your crank flashlight.\n* Wider beam, faster monster scare, & slows the Big Bads harder.",
   },
 };
 
@@ -71,56 +71,56 @@ const EASTER_EGG_CATALOG = [
     label: "RUBBER DUCK",
     sfx: "quack",
     reward: "sanity",
-    text: "QUACK! a tiny yellow rubber duck bobbing happily.\n(+22 sanity — even the backrooms has whimsy!)",
+    text: "* SQUEAK. A tiny yellow rubber duck stares back with zero fear.\n  You feel oddly braver. (+22 Sanity)",
   },
   {
     id: "party_note",
     label: "STICKY NOTE =)",
     sfx: "chime",
     reward: "treat",
-    text: "STICKY NOTE: '=)' come to level fun! just kidding...\nhere's a bonus dog treat & +15 sanity instead!",
+    text: "* A yellow sticky note reads: 'COME TO THE PARTY =)'\n  You crumble it up. Something crunchy fell out from behind it! (+15 Sanity)",
   },
   {
     id: "plush_dino",
     label: "PLUSH DINO",
     sfx: "quack",
     reward: "sanity",
-    text: "LEVEL 18 PLUSH DINO! smells faintly of crayons & rain.\n(+25 sanity — childhood memories feel warmer now)",
+    text: "* A faded green plush dinosaur missing one button eye.\n  Smells like a dusty attic and summer rain. (+25 Sanity)",
   },
   {
     id: "gramophone",
-    label: "1920s GRAMOPHONE",
+    label: "GRAMOPHONE",
     sfx: "waltz",
     reward: "sanity",
-    text: "A dusty brass gramophone plays a ghostly 1920s ballroom chord.\n(+20 sanity — the hotel remembers its favorite song)",
+    text: "* You nudge the brass needle. Three warm 1920s chords crackle out\n  before the record skips back to silence. (+20 Sanity)",
   },
   {
     id: "squeaky_bone",
     label: "SQUEAKY TOY",
     sfx: "quack",
     reward: "treats2",
-    text: "SQUEAK! a tiny neon squeaky toy tucked behind the molding!\n(+2 dog treats — your miniature poodle loves this!)",
+    text: "* SQUEAK! A neon squeaky toy was wedged behind the baseboard\n  next to two extra mysterious treats. Whoever lived here had good taste.",
   },
   {
     id: "arcade_score",
-    label: "HI-SCORE STICKER",
+    label: "HI-SCORE TAG",
     sfx: "chime",
     reward: "battery",
-    text: "SECRET CABINET: 'EXT3 HI-SCORE: 99,999 — PLAYER ONE'\n(battery supercharged to 100%!)",
+    text: "* Scratched into the trim: 'HIGH SCORE: 99,999 — GARY (ON BREAK)'\n  There's a fresh spare battery taped underneath. (100% Light!)",
   },
   {
     id: "noclip_chalk",
     label: "CHALK DOOR",
     sfx: "chime",
     reward: "sanity",
-    text: "A chalk door drawn on the floor. A.R.C.H.I.V.E.: 'nice try —\nnoclip shortcuts were patched in build 09.' (+20 sanity)",
+    text: "* Someone drew a door on the floor in sidewalk chalk and labeled it\n  'SHORTCUT'. You knock anyway. Nobody answers. (+20 Sanity)",
   },
   {
     id: "paper_boat",
-    label: "ORIGAMI BOAT",
+    label: "PAPER BOAT",
     sfx: "waltz",
     reward: "sanity",
-    text: "A tiny folded paper boat carrying a doodle of a little poodle.\n(+22 sanity — someone walked this way before you)",
+    text: "* A tiny boat folded out of an old TV Guide page.\n  Someone else took the time to fold this down here. (+22 Sanity)",
   },
 ];
 
@@ -375,6 +375,36 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     }
   }
 
+  // Guarantee a permanent HEART-UP Medkit (+1 Max Heart & Full Heal!) on Floor 00 (and rare spawns on LV04 & LV08)!
+  if (levelConfig.num === 0 || levelConfig.num === 4 || levelConfig.num === 8) {
+    const heartRoom =
+      [...rooms.values()].find((r) => r.mode === "topdown" && r.role !== "start" && r.role !== "exit" && r.dist <= 2 && !r.upgradePedestal) ||
+      [...rooms.values()].find((r) => r.mode === "topdown" && r.role !== "start" && r.role !== "exit");
+    if (heartRoom) {
+      const hc = Math.floor(ROOM_COLS / 2);
+      const hr = Math.floor(ROOM_ROWS / 2);
+      heartRoom.grid[hr][hc] = TILE.FLOOR;
+      heartRoom.pickups.push({
+        type: "heartup",
+        x: hc * TILE_SIZE + TILE_SIZE / 2,
+        y: hr * TILE_SIZE + TILE_SIZE / 2,
+        collected: false,
+      });
+    }
+  }
+
+  // Place a glowing CHECKPOINT SAVE TERMINAL in the Start Room on Level 03 and every 3rd level (LV03, LV06, LV09...)!
+  if (levelConfig.num >= 3 && levelConfig.num % 3 === 0) {
+    const sc = 2;
+    const sr = 2;
+    startRoom.grid[sr][sc] = TILE.FLOOR;
+    startRoom.savePoint = {
+      x: sc * TILE_SIZE + TILE_SIZE / 2,
+      y: sr * TILE_SIZE + TILE_SIZE / 2,
+      saved: true,
+    };
+  }
+
   // LEVEL 03 SPECIAL: Place the shivering black-and-white miniature poodle runt
   // in an accessible nearby top-down room so the player rescues him on Level 3!
   if (levelConfig.num === 3) {
@@ -472,7 +502,8 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     sorted.find((r) => r.role !== "start" && r.mode !== "sidescroll") ||
     sorted[0];
 
-  const apexes = [makeApex(levelConfig.bigBad || "bacteria", stalkerSpawn, 5.5)];
+  const initRoam = levelConfig.num === 0 ? 11.0 : levelConfig.num === 1 ? 8.0 : 5.5;
+  const apexes = [makeApex(levelConfig.bigBad || "bacteria", stalkerSpawn, initRoam)];
   if (levelConfig.secondBigBad && stalkerCandidates.length >= 2) {
     const secondRoom = stalkerCandidates.find((r) => r !== stalkerSpawn && r.dist >= 2) || stalkerCandidates[stalkerCandidates.length - 1];
     if (secondRoom && secondRoom !== stalkerSpawn) {
@@ -971,10 +1002,11 @@ function buildRoomInterior(room, rng, levelConfig) {
 
   if (wantsMonsters) {
     const baseCount =
+      levelConfig.num === 0 ? 1 :
       room.hazardTag === ROOM_HAZARDS.MONSTERS ? 2 + Math.floor(rng() * 2) :
       room.role === "exit" ? 2 + Math.min(2, Math.floor(levelConfig.num / 25)) :
       1 + Math.floor(rng() * 2);
-    const count = Math.min(5, baseCount + Math.floor(levelConfig.num / 35));
+    const count = levelConfig.num === 0 ? Math.min(2, baseCount) : Math.min(5, baseCount + Math.floor(levelConfig.num / 35));
 
     // Use each level's canonical Backrooms Wiki entity roster (8 distinct entities across LV00..LV19!)
     const pool =

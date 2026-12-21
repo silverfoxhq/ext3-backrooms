@@ -1099,6 +1099,28 @@ function buildApexVoidWardenFrame(seed) {
   return c;
 }
 
+// Glowing First-Aid HEART-UP Medkit (+1 Max Heart & Full Heal!)
+function buildHeartUpFrame(seed) {
+  const c = createCanvas(26, 26);
+  const ctx = c.getContext("2d");
+  const rng = makeRng(seed);
+  const pulse = (rng() - 0.5) * 1.1;
+
+  crayonOutline(ctx, 13, 13, 9.5 + pulse * 0.4, 9.0 + pulse * 0.4, "#ffe65c", rng, 16, 0, 0, 0.85);
+  // Crisp retro white-and-crimson heart med-canister
+  crayonRect(ctx, 5.5, 6.5, 15, 13, "#f7f4ee", rng, 1.35, 0.96);
+  ctx.strokeStyle = "#ff2e48";
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(5.5, 6.5, 15, 13);
+  // Bold glowing red heart / med cross emblem in center!
+  ctx.fillStyle = "#ff2442";
+  ctx.fillRect(11.2, 8.8, 3.6, 8.4);
+  ctx.fillRect(8.8, 11.2, 8.4, 3.6);
+  ctx.fillStyle = "#ffe866";
+  ctx.fillRect(12.2, 12.2, 1.6, 1.6);
+  return c;
+}
+
 export class SpriteBank {
   constructor() {
     this.frames = {
@@ -1123,6 +1145,7 @@ export class SpriteBank {
       apex_voidwarden: [0, 1, 2].map((i) => buildApexVoidWardenFrame(4301 + i * 67)),
       almondWater: [0, 1, 2].map((i) => buildAlmondWaterFrame(2221 + i * 29)),
       battery: [0, 1, 2].map((i) => buildBatteryFrame(2333 + i * 31)),
+      heartUp: [0, 1, 2].map((i) => buildHeartUpFrame(4401 + i * 29)),
       treat: [0, 1, 2].map((i) => buildDogTreatFrame(2801 + i * 23)),
       poodleRunt: [0, 1, 2].map((i) => buildPoodleFrame(2901 + i * 29, "runt")),
       poodleRight: [0, 1, 2].map((i) => buildPoodleFrame(3001 + i * 29, "right")),

@@ -44,13 +44,23 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     ctx.translate(-cx, -cy);
   }
 
-  // 1. Thick 2.5D Oblique Perimeter Walls + Rich Themed Wall Storytelling Props
-  drawWalls(ctx, room, pal, theme, time);
-  drawWallProps(ctx, room, pal, theme, time);
+  const cfg = state && state.dungeon ? state.dungeon.levelConfig : null;
+  const floorStyle = (cfg && cfg.floorStyle) || "carpet";
+  const isElectricWater = Boolean(cfg && cfg.electricWater && !room.safeWater);
 
-  // 2. Floor Tiles, Carpet/Tile Motifs, Water Caustics, Cracked Floor, Open Pitfalls
-  drawFloorAndHazards(ctx, room, pal, theme, time);
-  drawRoomDecor(ctx, room, pal, theme, time);
+  // 1. Thick 2.5D Oblique Perimeter Walls + Rich Themed Wall Storytelling Props
+  drawWalls(ctx, room, pal, theme, time, floorStyle);
+  if (!room.specialRoom) drawWallProps(ctx, room, pal, theme, time);
+
+  // 2. Floor Tiles (or Custom Bright Oaks Blvd / Navarre Beach Set-Piece Backdrops!)
+  if (room.specialRoom === "bright_oaks") {
+    drawBrightOaksFloor(ctx, room, time);
+  } else if (room.specialRoom === "navarre_beach") {
+    drawNavarreBeachFloor(ctx, room, time);
+  } else {
+    drawFloorAndHazards(ctx, room, pal, theme, time, floorStyle, isElectricWater);
+    drawRoomDecor(ctx, room, pal, theme, time);
+  }
 
   // 3. Recessed Glowing Doorways
   drawDoors(ctx, room, pal, theme, time);
@@ -191,6 +201,20 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         ctx.fillText(close ? "[E] PICK UP RUNT" : "tiny runt...", Math.round(rx), Math.round(ry - 18.5 + Math.sin(time * 6) * 1.2));
       },
     });
+  }
+
+  // Level-Specific Optional Novelty Curiosity Prop (unique on every floor 00..25!)
+  if (room.noveltyProp) {
+    const nv = room.noveltyProp;
+    drawList.push({
+      y: ROOM_OY + nv.y + 8,
+      fn: () => drawNoveltyProp(ctx, ROOM_OX + nv.x, ROOM_OY + nv.y, nv, state, time),
+    });
+  }
+
+  // Bright Oaks Boulevard Dynamic Entities (Houses, House Fire, Riderless Bikes, 7 Bible Kids, 5 Goats!)
+  if (room.brightOaks) {
+    pushBrightOaksDrawables(drawList, ctx, room.brightOaks, state, time);
   }
 
   // Hidden Whimsical Easter Egg (Rubber Duck, Plush Dino, Sticky Note =), Gramophone, etc.!)
@@ -494,6 +518,11 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
   drawList.sort((a, b) => a.y - b.y);
   for (const item of drawList) item.fn();
 
+  // NAVARRE BEACH CAUSEWAY BRIDGE OVERLAY (drawn ABOVE player & swimming poodle so you literally swim UNDER it!)
+  if (room.specialRoom === "navarre_beach" && room.navarreBeach) {
+    drawNavarreBridgeOver(ctx, room.navarreBeach, time);
+  }
+
   // 6. Watcher Static Orbs, Chromatic Pulse Rings & Crayon Spark Particles
   for (const orb of room.projectiles) {
     const ox = ROOM_OX + orb.x;
@@ -618,31 +647,34 @@ function drawLightingAndFlashlight(ctx, room, pal, theme, state, time) {
       darkCtx.fill();
     }
 
-    // Miniature Poodle Companion Flashlight Assist Beam (steady warm light when fed a treat!)
-    if (state.dog && state.dog.rescued && state.dog.assistTimer > 0) {
+    // Miniature Poodle Companion: ALWAYS glows softly in pitch-dark rooms, and shines a huge beam on Treat!
+    if (state.dog && state.dog.rescued) {
       const dx = ROOM_OX + state.dog.x;
       const dy = ROOM_OY + state.dog.y - 4;
-      const dLen = 152;
-      const dSpread = 0.44;
-      const dg = darkCtx.createRadialGradient(dx, dy, 6, dx, dy, dLen);
-      dg.addColorStop(0, "rgba(255,255,255,0.98)");
-      dg.addColorStop(0.7, "rgba(255,255,255,0.90)");
-      dg.addColorStop(1, "rgba(255,255,255,0)");
-      darkCtx.fillStyle = dg;
-      darkCtx.beginPath();
-      darkCtx.moveTo(dx, dy);
-      darkCtx.arc(dx, dy, dLen, aimAngle - dSpread, aimAngle + dSpread);
-      darkCtx.closePath();
-      darkCtx.fill();
-
-      // Also light a cozy circle right around the poodle & player!
-      const auraG = darkCtx.createRadialGradient(dx, dy, 4, dx, dy, 54);
-      auraG.addColorStop(0, "rgba(255,255,255,0.95)");
+      const baseGlowR = state.dog.assistTimer > 0 ? 58 : 44;
+      const auraG = darkCtx.createRadialGradient(dx, dy, 4, dx, dy, baseGlowR);
+      auraG.addColorStop(0, "rgba(255,255,255,0.96)");
+      auraG.addColorStop(0.65, "rgba(255,255,255,0.52)");
       auraG.addColorStop(1, "rgba(255,255,255,0)");
       darkCtx.fillStyle = auraG;
       darkCtx.beginPath();
-      darkCtx.arc(dx, dy, 54, 0, Math.PI * 2);
+      darkCtx.arc(dx, dy, baseGlowR, 0, Math.PI * 2);
       darkCtx.fill();
+
+      if (state.dog.assistTimer > 0) {
+        const dLen = 152;
+        const dSpread = 0.44;
+        const dg = darkCtx.createRadialGradient(dx, dy, 6, dx, dy, dLen);
+        dg.addColorStop(0, "rgba(255,255,255,0.98)");
+        dg.addColorStop(0.7, "rgba(255,255,255,0.90)");
+        dg.addColorStop(1, "rgba(255,255,255,0)");
+        darkCtx.fillStyle = dg;
+        darkCtx.beginPath();
+        darkCtx.moveTo(dx, dy);
+        darkCtx.arc(dx, dy, dLen, aimAngle - dSpread, aimAngle + dSpread);
+        darkCtx.closePath();
+        darkCtx.fill();
+      }
     }
 
     // Exit CRT TV punches a glowing phosphor window through dark rooms!
@@ -743,16 +775,34 @@ function drawPoodleCompanion(ctx, dx, dy, dog, sprites, time) {
     ? (dog.dir === "left" ? "poodleLightLeft" : "poodleLightRight")
     : (dog.dir === "left" ? "poodleLeft" : "poodleRight");
   const sp = sprites.get(key, time, dog.moving ? 9.5 : 5.5);
-  const hop = dog.moving ? Math.abs(Math.sin(time * 15)) * -2.6 : Math.sin(time * 4) * 0.5;
+  const hop = dog.inWater
+    ? Math.sin(time * 9) * 1.4
+    : (dog.moving ? Math.abs(Math.sin(time * 15)) * -2.6 : Math.sin(time * 4) * 0.5);
 
-  if (holding) {
-    const g = ctx.createRadialGradient(dx, dy - 6, 2, dx, dy - 6, 28);
-    g.addColorStop(0, "rgba(255, 244, 170, 0.38)");
-    g.addColorStop(1, "rgba(255, 244, 170, 0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(dx - 28, dy - 34, 56, 56);
+  // Soft warm glow halo around the poodle (brighter when holding light or in dark rooms!)
+  const gR = holding ? 28 : 18;
+  const g = ctx.createRadialGradient(dx, dy - 6, 2, dx, dy - 6, gR);
+  g.addColorStop(0, holding ? "rgba(255, 244, 170, 0.42)" : "rgba(255, 232, 168, 0.24)");
+  g.addColorStop(1, "rgba(255, 244, 170, 0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(dx - gR, dy - 6 - gR, gR * 2, gR * 2);
+
+  if (dog.inWater) {
+    // Adorable doggy-paddle swimming pose: clip lower body under animated water ripples!
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(dx - 16, dy - 26, 32, 26);
+    ctx.clip();
+    ctx.drawImage(sp, Math.round(dx - sp.width / 2), Math.round(dy - sp.height + 14 + hop));
+    ctx.restore();
+    ctx.strokeStyle = "rgba(186, 252, 255, 0.88)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(dx, dy + 1, 9 + Math.sin(time * 10) * 1.8, 3.6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    ctx.drawImage(sp, Math.round(dx - sp.width / 2), Math.round(dy - sp.height + 9 + hop));
   }
-  ctx.drawImage(sp, Math.round(dx - sp.width / 2), Math.round(dy - sp.height + 9 + hop));
 
   if (dog.bubbleTimer > 0 && dog.bubbleText) {
     ctx.save();
@@ -1598,7 +1648,45 @@ function drawJaggedRing(ctx, cx, cy, r, seed) {
   ctx.stroke();
 }
 
-function drawWalls(ctx, room, pal, theme, time) {
+function drawWalls(ctx, room, pal, theme, time, floorStyle = "carpet") {
+  // ORGANIC ROCKY CAVERN WALLS for Cave Systems (LV08), Altered Topography (LV16), Ruins (LV22) — NOT boxy office walls!
+  if (floorStyle === "rocky_cave") {
+    ctx.fillStyle = pal.wallDark || "#141a16";
+    ctx.fillRect(8, 6, BASE_W - 16, BASE_H - 12);
+    // Layered organic rounded rock boulders ringing all 4 cavern edges!
+    const drawRockBand = (x0, y0, x1, y1, count, rad) => {
+      for (let i = 0; i <= count; i++) {
+        const t = i / count;
+        const rx = x0 + (x1 - x0) * t;
+        const ry = y0 + (y1 - y0) * t;
+        const jx = Math.sin(i * 4.7) * 4;
+        const jy = Math.cos(i * 3.9) * 4;
+        const r = rad + (i % 3) * 3.5;
+        ctx.fillStyle = i % 2 === 0 ? (pal.wallFace || "#2f3831") : (pal.wallTop || "#4d594e");
+        ctx.beginPath();
+        ctx.ellipse(rx + jx, ry + jy, r * 1.15, r * 0.85, (i % 5) * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(130, 224, 160, 0.16)"; // damp cavern moss sheen
+        ctx.beginPath();
+        ctx.ellipse(rx + jx - 2, ry + jy - 2, r * 0.55, r * 0.38, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+    drawRockBand(18, 22, BASE_W - 18, 22, 18, 12);
+    drawRockBand(18, BASE_H - 18, BASE_W - 18, BASE_H - 18, 18, 12);
+    drawRockBand(20, 26, 20, BASE_H - 22, 13, 12);
+    drawRockBand(BASE_W - 20, 26, BASE_W - 20, BASE_H - 22, 13, 12);
+    // Soft glowing cavern moss/crystal light pools tucked into rock ledges
+    for (const [cx, cy] of [[68, 28], [192, 26], [312, 28]]) {
+      const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, 24);
+      g.addColorStop(0, "rgba(134, 244, 178, 0.34)");
+      g.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - 24, cy - 18, 48, 42);
+    }
+    return;
+  }
+
   // 3D beveled perimeter cornice & shaded oblique wall faces
   ctx.fillStyle = pal.wallTop;
   ctx.fillRect(10, 8, BASE_W - 20, 12);
@@ -1688,7 +1776,7 @@ function drawWalls(ctx, room, pal, theme, time) {
   }
 }
 
-function drawFloorAndHazards(ctx, room, pal, theme, time) {
+function drawFloorAndHazards(ctx, room, pal, theme, time, floorStyle = "carpet", isElectricWater = false) {
   for (let r = 0; r < ROOM_ROWS; r++) {
     for (let c = 0; c < ROOM_COLS; c++) {
       const t = room.grid[r][c];
@@ -1744,6 +1832,20 @@ function drawFloorAndHazards(ctx, room, pal, theme, time) {
           ctx.fillStyle = "rgba(235, 255, 255, 0.86)";
           ctx.fillRect(Math.round(x + 8 + s1 * 8), Math.round(y + 8 + s2 * 8), 2, 2);
         }
+        // Level 07 Thalassophobia: Electrified ocean water crackling sparks!
+        if (isElectricWater) {
+          const zPhase = Math.sin(time * 18 + c * 3.1 + r * 5.7);
+          if (zPhase > 0.38) {
+            ctx.strokeStyle = zPhase > 0.72 ? "#fff688" : "#62f8ff";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(x + 3, y + 6 + (c % 3) * 3);
+            ctx.lineTo(x + 11, y + 12);
+            ctx.lineTo(x + 15, y + 7);
+            ctx.lineTo(x + 21, y + 17);
+            ctx.stroke();
+          }
+        }
       } else if (t === TILE.DEEP_VOID) {
         ctx.fillStyle = "#162c2b";
         ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
@@ -1768,8 +1870,75 @@ function drawFloorAndHazards(ctx, room, pal, theme, time) {
         }
         ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
 
-        // Theme floor texture details
-        if (theme === THEME_FAMILIES.LOBBY) {
+        // Bespoke Per-Level Floor Material Textures (LV00..LV25!)
+        if (floorStyle === "rocky_cave") {
+          // Organic dark slate cave floor pebbles & damp mineral fissures (zero boxy grid!)
+          ctx.fillStyle = (r * 3 + c * 5) % 3 === 0 ? "rgba(18, 24, 20, 0.32)" : "rgba(128, 166, 138, 0.12)";
+          ctx.beginPath();
+          ctx.ellipse(x + 11 + ((c * 7) % 5) - 2, y + 12 + ((r * 5) % 5) - 2, 9.5, 6.8, (r + c) * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "rgba(10, 14, 12, 0.35)";
+          ctx.fillRect(x + ((c * 9 + r * 3) % 16) + 3, y + ((r * 7 + c * 4) % 15) + 3, 3, 2);
+        } else if (floorStyle === "pier_planks" || floorStyle === "wood_planks" || floorStyle === "cedar_attic") {
+          // Wooden plank seams & iron nail heads!
+          ctx.fillStyle = "rgba(22, 12, 6, 0.28)";
+          ctx.fillRect(x, y + 7, TILE_SIZE, 1);
+          ctx.fillRect(x, y + 15, TILE_SIZE, 1);
+          ctx.fillRect(x + ((r % 2) * 11 + 4), y, 1, 8);
+          ctx.fillRect(x + (((r + 1) % 2) * 11 + 6), y + 8, 1, 8);
+          ctx.fillStyle = "rgba(255, 232, 180, 0.14)";
+          ctx.fillRect(x + 2, y + 2, 2, 1.5);
+          ctx.fillRect(x + 18, y + 10, 2, 1.5);
+        } else if (floorStyle === "steel_grate" || floorStyle === "carrier_steel" || floorStyle === "scifi_deck") {
+          // Industrial diamond-plate / starship deck mesh & rivets!
+          ctx.strokeStyle = pal.grout;
+          ctx.lineWidth = 0.9;
+          ctx.strokeRect(x + 0.5, y + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+          ctx.fillRect(x + 3, y + 3, 2, 2);
+          ctx.fillRect(x + TILE_SIZE - 5, y + 3, 2, 2);
+          ctx.fillRect(x + 3, y + TILE_SIZE - 5, 2, 2);
+          ctx.fillRect(x + TILE_SIZE - 5, y + TILE_SIZE - 5, 2, 2);
+          if (floorStyle === "scifi_deck" && (r === 4 || c === 6)) {
+            ctx.fillStyle = "rgba(72, 246, 255, 0.22)";
+            ctx.fillRect(x + 2, y + 11, TILE_SIZE - 4, 2);
+          }
+        } else if (floorStyle === "hotel_plush") {
+          // 1920s diamond brocade carpet weave
+          ctx.strokeStyle = "rgba(248, 206, 108, 0.20)";
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(x + 12, y + 3); ctx.lineTo(x + 21, y + 12); ctx.lineTo(x + 12, y + 21); ctx.lineTo(x + 3, y + 12);
+          ctx.closePath(); ctx.stroke();
+        } else if (floorStyle === "moon_crater") {
+          // Dusty lunar regolith craters!
+          if ((r * 7 + c * 11) % 3 === 0) {
+            ctx.strokeStyle = "rgba(28, 32, 48, 0.42)";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(x + 12, y + 12, 6.5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = "rgba(220, 234, 255, 0.12)";
+            ctx.beginPath();
+            ctx.arc(x + 11, y + 11, 5.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (floorStyle === "asphalt" || floorStyle === "neon_city") {
+          // Granular wet asphalt & dashed yellow road line
+          ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+          ctx.fillRect(x + ((c * 5) % 16) + 2, y + ((r * 9) % 16) + 2, 2, 2);
+          if (r === 4 && c % 2 === 0) {
+            ctx.fillStyle = floorStyle === "neon_city" ? "rgba(72, 246, 255, 0.42)" : "rgba(255, 214, 78, 0.48)";
+            ctx.fillRect(x + 4, y + 11, 14, 2.5);
+          }
+        } else if (floorStyle === "playmat") {
+          // Bright interlocking foam playmat tiles
+          const pCols = ["#ff5c8a", "#4cc4ff", "#ffe252", "#5ee88c"];
+          ctx.fillStyle = pCols[(r + c) % pCols.length] + "33";
+          ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          ctx.strokeStyle = "rgba(255,255,255,0.22)";
+          ctx.strokeRect(x + 1.5, y + 1.5, TILE_SIZE - 3, TILE_SIZE - 3);
+        } else if (theme === THEME_FAMILIES.LOBBY) {
           // Damp carpet speckle & subtle stained square seam
           ctx.fillStyle = "rgba(76, 62, 18, 0.14)";
           ctx.fillRect(x + ((c * 7 + r * 3) % 16) + 2, y + ((r * 11 + c * 5) % 16) + 2, 3, 2);
@@ -3335,5 +3504,384 @@ function drawSavePointCRT(ctx, sx, sy, spPos, state, time) {
   ctx.fillRect(Math.round(sx - tw / 2), Math.round(sy - 25), Math.round(tw), 8.5);
   ctx.fillStyle = close ? "#ffe866" : "#8effbe";
   ctx.fillText(label, Math.round(sx), Math.round(sy - 18.8));
+  ctx.restore();
+}
+
+// ============================================================================
+// LEVEL 00 MANDATORY EASTER EGG: BRIGHT OAKS BOULEVARD CUL-DE-SAC!
+// ============================================================================
+function drawBrightOaksFloor(ctx, room, time) {
+  const ox = ROOM_OX;
+  const oy = ROOM_OY;
+  // Evening suburban green grass lawns
+  ctx.fillStyle = "#2b4d2e";
+  ctx.fillRect(ox, oy, ROOM_W, ROOM_H);
+  ctx.fillStyle = "#345e36";
+  for (let i = 0; i < 24; i++) {
+    ctx.fillRect(ox + ((i * 41) % (ROOM_W - 8)), oy + ((i * 29) % (ROOM_H - 8)), 6, 3);
+  }
+
+  // Circular asphalt cul-de-sac street + concrete sidewalk rim!
+  const cx = ox + ROOM_W / 2;
+  const cy = oy + ROOM_H / 2;
+  ctx.fillStyle = "#c8c4b8"; // concrete sidewalk apron
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 108, 72, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(ox, cy - 22, ROOM_W, 44);
+  ctx.fillRect(cx - 24, oy, 48, ROOM_H);
+
+  ctx.fillStyle = "#363842"; // dark suburban asphalt
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 98, 63, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(ox, cy - 16, ROOM_W, 32);
+  ctx.fillRect(cx - 18, oy, 36, ROOM_H);
+
+  // Inner grassy cul-de-sac island with a small oak tree!
+  ctx.fillStyle = "#3b6b3e";
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 34, 21, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#d8d4c8";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Dashed yellow centerline ring around the cul-de-sac
+  ctx.save();
+  ctx.strokeStyle = "rgba(255, 216, 86, 0.55)";
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 66, 42, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Prominent green street sign: "BRIGHT OAKS BLVD"
+  const sx = ox + 58;
+  const sy = oy + 14;
+  ctx.fillStyle = "#929aa8";
+  ctx.fillRect(sx - 1, sy, 2, 16);
+  ctx.fillStyle = "#166e38";
+  ctx.fillRect(sx - 44, sy - 9, 88, 11);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(sx - 43.5, sy - 8.5, 87, 10);
+  ctx.font = "bold 6.2px monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText("BRIGHT OAKS BLVD", sx, sy - 1.5);
+}
+
+function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
+  const drawHouse = (hx, hy, roofCol, wallCol, isBurning = false) => {
+    const x = ROOM_OX + hx;
+    const y = ROOM_OY + hy;
+    ctx.fillStyle = "rgba(8, 12, 10, 0.42)";
+    ctx.fillRect(x - 24, y + 6, 48, 8);
+    ctx.fillStyle = wallCol;
+    ctx.fillRect(x - 22, y - 14, 44, 24);
+    // Pitched suburban roof
+    ctx.fillStyle = roofCol;
+    ctx.beginPath();
+    ctx.moveTo(x - 26, y - 14);
+    ctx.lineTo(x, y - 28);
+    ctx.lineTo(x + 26, y - 14);
+    ctx.closePath();
+    ctx.fill();
+    // Empty dark windows & front door
+    ctx.fillStyle = isBurning ? "#ff8828" : "#181d26";
+    ctx.fillRect(x - 16, y - 8, 9, 8);
+    ctx.fillRect(x + 7, y - 8, 9, 8);
+    ctx.fillStyle = "#4d3222";
+    ctx.fillRect(x - 4, y - 4, 8, 14);
+  };
+
+  // Empty suburban houses ringing Bright Oaks Boulevard
+  const houses = [
+    { x: 42, y: 40, roof: "#5a3d36", wall: "#d4cbb8", burn: false },
+    { x: 266, y: 40, roof: "#423230", wall: "#c9bba4", burn: true },  // House with fire in front!
+    { x: 46, y: 174, roof: "#3a495c", wall: "#cfd6dc", burn: false }, // Opposite house where 7 kids run out!
+    { x: 266, y: 174, roof: "#52463a", wall: "#d8cdb8", burn: false },
+  ];
+  for (const h of houses) {
+    drawList.push({ y: ROOM_OY + h.y + 10, fn: () => drawHouse(h.x, h.y, h.roof, h.wall, h.burn) });
+  }
+
+  // Roaring interactive yard fire in front of the upper-right house!
+  drawList.push({
+    y: ROOM_OY + bo.fire.y + 8,
+    fn: () => {
+      const fx = ROOM_OX + bo.fire.x;
+      const fy = ROOM_OY + bo.fire.y;
+      const fl = Math.sin(time * 16) * 2.2;
+      const g = ctx.createRadialGradient(fx, fy - 4, 2, fx, fy - 4, 34);
+      g.addColorStop(0, "rgba(255, 198, 56, 0.72)");
+      g.addColorStop(0.5, "rgba(255, 82, 24, 0.34)");
+      g.addColorStop(1, "rgba(255, 50, 10, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(fx - 34, fy - 38, 68, 68);
+      // Animated multi-layered flame tongues!
+      ctx.fillStyle = "#ff4218";
+      ctx.beginPath();
+      ctx.moveTo(fx - 10, fy + 4); ctx.lineTo(fx - 3, fy - 14 + fl); ctx.lineTo(fx + 2, fy - 6);
+      ctx.lineTo(fx + 6, fy - 16 - fl); ctx.lineTo(fx + 10, fy + 4);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#ffe648";
+      ctx.beginPath();
+      ctx.moveTo(fx - 5, fy + 4); ctx.lineTo(fx, fy - 9 - fl * 0.6); ctx.lineTo(fx + 5, fy + 4);
+      ctx.closePath(); ctx.fill();
+      // Crisp prompt badge
+      const close = state && Math.hypot(state.player.x - bo.fire.x, state.player.y - bo.fire.y) < 54;
+      const label = bo.phase === "idle" ? (close ? "[E] INSPECT FIRE" : "YARD FIRE") : bo.phase === "kids" ? `GOATS IN ${Math.ceil(bo.timer)}s!` : "BONFIRE";
+      ctx.font = "bold 6px monospace";
+      ctx.textAlign = "center";
+      const tw = ctx.measureText(label).width + 8;
+      ctx.fillStyle = "rgba(12, 6, 8, 0.84)";
+      ctx.fillRect(Math.round(fx - tw / 2), Math.round(fy - 27), Math.round(tw), 8.5);
+      ctx.fillStyle = close ? "#ffe866" : "#ffaa66";
+      ctx.fillText(label, Math.round(fx), Math.round(fy - 20.8));
+    },
+  });
+
+  // 5 Autonomous Riderless Bicycles cruising around Bright Oaks Blvd all by themselves!
+  for (const b of bo.bikes) {
+    const bx = bo.cx + Math.cos(b.angle) * b.rx;
+    const by = bo.cy + Math.sin(b.angle) * b.ry;
+    const facingLeft = Math.sin(b.angle) * b.speed > 0;
+    drawList.push({
+      y: ROOM_OY + by + 5,
+      fn: () => {
+        const x = ROOM_OX + bx;
+        const y = ROOM_OY + by;
+        ctx.save();
+        ctx.translate(Math.round(x), Math.round(y));
+        if (facingLeft) ctx.scale(-1, 1);
+        // Two spinning wheels + bike frame + empty handlebars (NO rider!)
+        ctx.strokeStyle = "#181a22";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(-5, 2, 3.4, 0, Math.PI * 2);
+        ctx.arc(5, 2, 3.4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-5, 2); ctx.lineTo(-1, -3); ctx.lineTo(4, -3); ctx.lineTo(5, 2);
+        ctx.moveTo(-1, -3); ctx.lineTo(1, 2);
+        ctx.moveTo(4, -3); ctx.lineTo(4, -6); ctx.lineTo(6, -6);
+        ctx.stroke();
+        ctx.restore();
+      },
+    });
+  }
+
+  // 7 Bible-holding kids running across the street & bumping into you!
+  for (const k of bo.kids) {
+    drawList.push({
+      y: ROOM_OY + k.y + 6,
+      fn: () => {
+        const x = ROOM_OX + k.x;
+        const y = ROOM_OY + k.y;
+        const bounce = Math.abs(Math.sin(time * 16 + k.phase)) * -3;
+        ctx.fillStyle = "rgba(8, 8, 12, 0.35)";
+        ctx.fillRect(x - 4, y + 4, 8, 2.5);
+        ctx.fillStyle = k.shirt;
+        ctx.fillRect(Math.round(x - 3.5), Math.round(y - 4 + bounce), 7, 7);
+        ctx.fillStyle = "#f2ccb0";
+        ctx.beginPath(); ctx.arc(x, y - 7 + bounce, 3.2, 0, Math.PI * 2); ctx.fill();
+        // Little black Bible with tiny gold cross held out in front!
+        ctx.fillStyle = "#14121a";
+        ctx.fillRect(Math.round(x + 3), Math.round(y - 3 + bounce), 4.5, 5.5);
+        ctx.fillStyle = "#ffe248";
+        ctx.fillRect(Math.round(x + 4.8), Math.round(y - 2 + bounce), 1, 3.2);
+        ctx.fillRect(Math.round(x + 4), Math.round(y - 1 + bounce), 2.6, 1);
+        if (k.bubble) {
+          ctx.font = "bold 5.2px monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "rgba(8, 6, 16, 0.78)";
+          const tw = ctx.measureText(k.bubble).width + 6;
+          ctx.fillRect(Math.round(x - tw / 2), Math.round(y - 19 + bounce), Math.round(tw), 7);
+          ctx.fillStyle = "#fff8c8";
+          ctx.fillText(k.bubble, Math.round(x), Math.round(y - 13.8 + bounce));
+        }
+      },
+    });
+  }
+
+  // Herd of 5 Goats charging in after 10s to haul the kids away!
+  for (const g of bo.goats) {
+    drawList.push({
+      y: ROOM_OY + g.y + 8,
+      fn: () => {
+        const x = ROOM_OX + g.x;
+        const y = ROOM_OY + g.y;
+        const hop = Math.abs(Math.sin(time * 18 + g.y)) * -3.5;
+        ctx.fillStyle = g.color;
+        ctx.fillRect(Math.round(x - 8), Math.round(y - 6 + hop), 14, 8); // goat torso
+        ctx.fillRect(Math.round(x + 4), Math.round(y - 10 + hop), 6, 6); // goat head
+        ctx.fillStyle = "#3a322c";
+        ctx.fillRect(Math.round(x - 7), Math.round(y + 2 + hop), 2, 5);
+        ctx.fillRect(Math.round(x + 3), Math.round(y + 2 + hop), 2, 5);
+        // Curved horns & goatee
+        ctx.strokeStyle = "#6e6254";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x + 6, y - 10 + hop); ctx.lineTo(x + 3, y - 14 + hop);
+        ctx.moveTo(x + 8, y - 10 + hop); ctx.lineTo(x + 6, y - 14 + hop);
+        ctx.stroke();
+        ctx.font = "bold 5.5px monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText("BAAH!", Math.round(x + 4), Math.round(y - 16 + hop));
+      },
+    });
+  }
+}
+
+// ============================================================================
+// LEVEL 07 MANDATORY SET-PIECE: NAVARRE BEACH, FLORIDA!
+// White sugar sand, wooden fishing pier, crystal-clear emerald water, & swim-under bridge!
+// ============================================================================
+function drawNavarreBeachFloor(ctx, room, time) {
+  const ox = ROOM_OX;
+  const oy = ROOM_OY;
+  const nb = room.navarreBeach;
+
+  // Bright Florida white sugar-sand beach!
+  ctx.fillStyle = "#f4efe0";
+  ctx.fillRect(ox, oy, ROOM_W, ROOM_H);
+  ctx.fillStyle = "#e6dec6";
+  for (let i = 0; i < 28; i++) {
+    ctx.fillRect(ox + ((i * 37) % (ROOM_W - 10)), oy + ((i * 23) % (ROOM_H - 6)), 8, 2);
+  }
+
+  // Sparkling crystal-clear Florida Emerald Coast water!
+  const wr = nb.waterRect;
+  const wGrad = ctx.createLinearGradient(ox + wr.x, oy + wr.y, ox + wr.x + wr.w, oy + wr.y + wr.h);
+  wGrad.addColorStop(0, "#5cf0e0");
+  wGrad.addColorStop(0.45, "#24c6be");
+  wGrad.addColorStop(1, "#128c9c");
+  ctx.fillStyle = wGrad;
+  ctx.fillRect(ox + wr.x, oy + wr.y, wr.w, wr.h);
+
+  // Shimmering white surf foam & sunlight caustics across the clear emerald water
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+  ctx.lineWidth = 2;
+  const foamShift = Math.sin(time * 2.4) * 3;
+  ctx.beginPath();
+  if (nb.verticalBridge) {
+    const edgeX = nb.exitDir === "E" ? ox + wr.x + foamShift : ox + wr.x + wr.w + foamShift;
+    ctx.moveTo(edgeX, oy); ctx.lineTo(edgeX, oy + ROOM_H);
+  } else {
+    const edgeY = nb.exitDir === "N" ? oy + wr.y + wr.h + foamShift : oy + wr.y + foamShift;
+    ctx.moveTo(ox, edgeY); ctx.lineTo(ox + ROOM_W, edgeY);
+  }
+  ctx.stroke();
+
+  ctx.fillStyle = "rgba(220, 255, 252, 0.42)";
+  for (let i = 0; i < 18; i++) {
+    const cx = ox + wr.x + ((i * 43 + time * 10) % Math.max(20, wr.w - 10));
+    const cy = oy + wr.y + ((i * 31) % Math.max(20, wr.h - 10));
+    ctx.fillRect(cx, cy, 8, 1.5);
+  }
+
+  // Wooden Navarre Beach Fishing Pier extending into the emerald water!
+  const pr = nb.pierRect;
+  ctx.fillStyle = "rgba(10, 48, 56, 0.36)";
+  ctx.fillRect(ox + pr.x + 3, oy + pr.y + 4, pr.w, pr.h);
+  ctx.fillStyle = "#b88a56";
+  ctx.fillRect(ox + pr.x, oy + pr.y, pr.w, pr.h);
+  ctx.fillStyle = "#7d5832";
+  if (pr.w > pr.h) {
+    for (let px = ox + pr.x + 4; px < ox + pr.x + pr.w; px += 6) ctx.fillRect(px, oy + pr.y, 1, pr.h);
+  } else {
+    for (let py = oy + pr.y + 4; py < oy + pr.y + pr.h; py += 6) ctx.fillRect(ox + pr.x, py, pr.w, 1);
+  }
+  ctx.strokeStyle = "#e8c492";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(ox + pr.x + 0.5, oy + pr.y + 0.5, pr.w - 1, pr.h - 1);
+
+  // Coastal Welcome Sign: "NAVARRE BEACH, FL"
+  const sx = ox + 58;
+  const sy = oy + 16;
+  ctx.fillStyle = "#168098";
+  ctx.fillRect(sx - 44, sy - 9, 88, 11);
+  ctx.strokeStyle = "#fff6cf";
+  ctx.lineWidth = 0.9;
+  ctx.strokeRect(sx - 43.5, sy - 8.5, 87, 10);
+  ctx.font = "bold 6.2px monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText("NAVARRE BEACH, FL", sx, sy - 1.5);
+}
+
+function drawNavarreBridgeOver(ctx, nb, time) {
+  const br = nb.bridgeRect;
+  const x = ROOM_OX + br.x;
+  const y = ROOM_OY + br.y;
+  ctx.save();
+  // Cool bridge shadow cast on the crystal-clear water underneath!
+  ctx.fillStyle = "rgba(6, 26, 38, 0.42)";
+  ctx.fillRect(x + 4, y + 4, br.w, br.h);
+
+  // Concrete Navarre Beach Causeway Bridge deck spanning OVER the player as they swim underneath!
+  ctx.fillStyle = "rgba(214, 222, 232, 0.90)";
+  ctx.fillRect(x, y, br.w, br.h);
+  ctx.fillStyle = "#8e9aa8";
+  if (nb.verticalBridge) {
+    ctx.fillRect(x, y, 3, br.h);
+    ctx.fillRect(x + br.w - 3, y, 3, br.h);
+    // Dashed highway center stripes
+    ctx.fillStyle = "#ffe054";
+    for (let dy = y + 6; dy < y + br.h - 6; dy += 16) ctx.fillRect(x + br.w / 2 - 1, dy, 2, 8);
+  } else {
+    ctx.fillRect(x, y, br.w, 3);
+    ctx.fillRect(x, y + br.h - 3, br.w, 3);
+    ctx.fillStyle = "#ffe054";
+    for (let dx = x + 6; dx < x + br.w - 6; dx += 16) ctx.fillRect(dx, y + br.h / 2 - 1, 8, 2);
+  }
+
+  // Crisp sign telling the player to swim right underneath!
+  const cx = x + br.w / 2;
+  const cy = y + br.h / 2;
+  const tag = "SWIM UNDER BRIDGE";
+  ctx.font = "bold 5.8px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(tag).width + 8;
+  ctx.fillStyle = "rgba(8, 24, 34, 0.86)";
+  ctx.fillRect(Math.round(cx - tw / 2), Math.round(cy - 5), Math.round(tw), 9);
+  ctx.fillStyle = "#9cfaff";
+  ctx.fillText(tag, Math.round(cx), Math.round(cy + 1.5));
+  ctx.restore();
+}
+
+function drawNoveltyProp(ctx, nx, ny, nv, state, time) {
+  const pulse = 0.65 + 0.35 * Math.sin(time * 4.5);
+  const close = state && Math.hypot(state.player.x - nv.x, state.player.y - nv.y) < 48;
+  ctx.save();
+  const g = ctx.createRadialGradient(nx, ny - 4, 2, nx, ny - 4, 22);
+  g.addColorStop(0, nv.used ? "rgba(128, 232, 255, 0.25)" : `rgba(255, 226, 118, ${0.46 * pulse})`);
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(nx - 22, ny - 26, 44, 44);
+
+  // Retro interactive curiosity plinth / object
+  ctx.fillStyle = "#222638";
+  ctx.fillRect(Math.round(nx - 7), Math.round(ny - 8), 14, 13);
+  ctx.strokeStyle = nv.used ? "#7cf6ff" : "#ffe466";
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(Math.round(nx - 6.5), Math.round(ny - 7.5), 13, 12);
+  ctx.fillStyle = nv.used ? "#8ef6ff" : "#ff88c8";
+  ctx.fillRect(Math.round(nx - 4), Math.round(ny - 5), 8, 6);
+
+  const tag = close ? `[E] ${nv.label}` : nv.label;
+  ctx.font = "bold 5.6px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(tag).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.84)";
+  ctx.fillRect(Math.round(nx - tw / 2), Math.round(ny - 20), Math.round(tw), 8);
+  ctx.fillStyle = close ? "#ffe866" : "#c8f6ff";
+  ctx.fillText(tag, Math.round(nx), Math.round(ny - 14));
   ctx.restore();
 }

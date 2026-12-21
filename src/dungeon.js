@@ -35,6 +35,30 @@ export const UPGRADE_DEFS = {
     color: "#ffe866",
     desc: "* Snapped the UV LENS onto your crank flashlight.\n* Wider beam, faster monster scare, & slows the Big Bads harder.",
   },
+  bark_collar: {
+    id: "bark_collar",
+    name: "BARK MEGAPHONE",
+    short: "BARK",
+    level: 6,
+    color: "#ff9e42",
+    desc: "* Clipped the BARK MEGAPHONE onto your poodle's collar!\n* He lets out booming WOOF shockwaves that scare bothersome monsters & entities right away!",
+  },
+  grip_cleats: {
+    id: "grip_cleats",
+    name: "CAVERN CLEATS",
+    short: "CLEATS",
+    level: 8,
+    color: "#7effa8",
+    desc: "* Bolted steel CAVERN CLEATS onto your hazmat boots!\n* Move much faster through water & cracked cave floors crumble slower.",
+  },
+  sun_thermos: {
+    id: "sun_thermos",
+    name: "ALMOND THERMOS",
+    short: "THERMOS",
+    level: 10,
+    color: "#8ceeff",
+    desc: "* Found an insulated ALMOND THERMOS!\n* Cuts passive sanity drain in half and makes Almond Water heal +2 Hearts.",
+  },
 };
 
 export const TILE = {
@@ -193,7 +217,28 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
   const exitRoom = sorted[0];
   exitRoom.role = "exit";
 
-  const candidates = sorted.slice(1).filter((r) => !(r.gx === 0 && r.gy === 0));
+  // Mandatory Gateway Set-Piece Room right before the Exit CRT TV on Level 00 (Bright Oaks Blvd) & Level 07 (Navarre Beach)!
+  let mandatoryGateRoom = null;
+  let mandatoryExitDir = null;
+  if (levelConfig.num === 0 || levelConfig.num === 7) {
+    const opp = { N: "S", S: "N", E: "W", W: "E" };
+    const exitNeighbors = DIRS
+      .map((d) => ({ dir: d.key, room: rooms.get(keyOf(exitRoom.gx + d.dx, exitRoom.gy + d.dy)) }))
+      .filter((x) => x.room && !(x.room.gx === 0 && x.room.gy === 0));
+    if (exitNeighbors.length > 0) {
+      // Pick the parent neighbor closest to start and sever any alternate bypass doors into exitRoom so players MUST cross it!
+      exitNeighbors.sort((a, b) => a.room.dist - b.room.dist);
+      mandatoryGateRoom = exitNeighbors[0].room;
+      mandatoryExitDir = opp[exitNeighbors[0].dir]; // direction FROM gateRoom TO exitRoom!
+      for (let i = 1; i < exitNeighbors.length; i++) {
+        const extra = exitNeighbors[i];
+        exitRoom.doors[extra.dir] = false;
+        extra.room.doors[opp[extra.dir]] = false;
+      }
+    }
+  }
+
+  const candidates = sorted.slice(1).filter((r) => !(r.gx === 0 && r.gy === 0) && r !== mandatoryGateRoom);
   const tapeRooms = [];
   for (let i = 0; i < Math.min(3, candidates.length); i++) {
     const idx = Math.floor((i * candidates.length) / 3);
@@ -268,7 +313,22 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
           (r.hazardTag === ROOM_HAZARDS.MIXED && rng() < 0.4));
     }
 
-    if (r.mode === "sidescroll") {
+    if (r === mandatoryGateRoom && levelConfig.num === 0) {
+      r.mode = "topdown";
+      r.isDark = false;
+      r.specialRoom = "bright_oaks";
+      r.exitDoorDir = mandatoryExitDir;
+      r.hazardTag = "BRIGHT OAKS BOULEVARD";
+      buildBrightOaksRoom(r, rng);
+    } else if (r === mandatoryGateRoom && levelConfig.num === 7) {
+      r.mode = "topdown";
+      r.isDark = false;
+      r.specialRoom = "navarre_beach";
+      r.safeWater = true;
+      r.exitDoorDir = mandatoryExitDir;
+      r.hazardTag = "NAVARRE BEACH, FL";
+      buildNavarreBeachRoom(r, rng);
+    } else if (r.mode === "sidescroll") {
       buildSideScrollSiloRoom(r, rng, levelConfig);
     } else {
       buildRoomInterior(r, rng, levelConfig);
@@ -300,16 +360,19 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     };
   }
 
-  // Place Practical Metroidvania-Lite Upgrade Pedestals on Levels 01, 02, and 04!
+  // Place Practical Metroidvania-Lite Upgrade Pedestals across Levels 01, 02, 04, 06, 08, and 10!
   const lvlUpgrade =
     levelConfig.num === 1 ? UPGRADE_DEFS.spring_boots :
     levelConfig.num === 2 ? UPGRADE_DEFS.sonic_soda :
-    levelConfig.num === 4 ? UPGRADE_DEFS.uv_lens : null;
+    levelConfig.num === 4 ? UPGRADE_DEFS.uv_lens :
+    levelConfig.num === 6 ? UPGRADE_DEFS.bark_collar :
+    levelConfig.num === 8 ? UPGRADE_DEFS.grip_cleats :
+    levelConfig.num === 10 ? UPGRADE_DEFS.sun_thermos : null;
   if (lvlUpgrade) {
     const upgRoom =
-      [...rooms.values()].find((r) => r.mode === "topdown" && r.role !== "start" && r.role !== "exit" && !r.rescueDog && !r.easterEgg && !r.prismPad) ||
-      [...rooms.values()].find((r) => r.mode === "topdown" && r.role !== "start" && r.role !== "exit" && !r.rescueDog) ||
-      [...rooms.values()].find((r) => r.mode === "topdown" && r.role !== "start" && r.role !== "exit");
+      [...rooms.values()].find((r) => r.mode === "topdown" && !r.specialRoom && r.role !== "start" && r.role !== "exit" && !r.rescueDog && !r.easterEgg && !r.prismPad) ||
+      [...rooms.values()].find((r) => r.mode === "topdown" && !r.specialRoom && r.role !== "start" && r.role !== "exit" && !r.rescueDog) ||
+      [...rooms.values()].find((r) => r.mode === "topdown" && !r.specialRoom && r.role !== "start" && r.role !== "exit");
     if (upgRoom) {
       const midC = Math.floor(ROOM_COLS / 2);
       const midR = Math.floor(ROOM_ROWS / 2);
@@ -322,6 +385,24 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
         collected: false,
       };
       upgRoom.hazardTag = `UPGRADE: ${lvlUpgrade.name}`;
+    }
+  }
+
+  // Place 1 Level-Specific Optional Novelty Interaction on EVERY floor (00..25+)!
+  if (levelConfig.novelty) {
+    const novRoom =
+      [...rooms.values()].find((r) => r.mode === "topdown" && !r.specialRoom && r.role !== "start" && r.role !== "exit" && !r.upgradePedestal && !r.easterEgg && !r.rescueDog) ||
+      [...rooms.values()].find((r) => r.mode === "topdown" && !r.specialRoom && r.role !== "start" && r.role !== "exit");
+    if (novRoom) {
+      const nc = 2;
+      const nr = ROOM_ROWS - 2;
+      novRoom.grid[nr][nc] = TILE.FLOOR;
+      novRoom.noveltyProp = {
+        ...levelConfig.novelty,
+        x: nc * TILE_SIZE + TILE_SIZE / 2,
+        y: nr * TILE_SIZE + TILE_SIZE / 2,
+        used: false,
+      };
     }
   }
 
@@ -393,8 +474,8 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     }
   }
 
-  // Place a glowing CHECKPOINT SAVE TERMINAL in the Start Room on Level 03 and every 3rd level (LV03, LV06, LV09...)!
-  if (levelConfig.num >= 3 && levelConfig.num % 3 === 0) {
+  // Place a glowing CHECKPOINT SAVE TERMINAL in the Start Room on all Checkpoint Floors (LV03, LV06, LV07, LV09, LV12...)!
+  if (levelConfig.isCheckpoint || (levelConfig.num >= 3 && levelConfig.num % 3 === 0)) {
     const sc = 2;
     const sr = 2;
     startRoom.grid[sr][sc] = TILE.FLOOR;
@@ -495,7 +576,7 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     };
   };
 
-  const stalkerCandidates = sorted.filter((r) => r.role !== "start" && r.role !== "exit" && r.mode !== "sidescroll");
+  const stalkerCandidates = sorted.filter((r) => r.role !== "start" && r.role !== "exit" && r.mode !== "sidescroll" && !r.specialRoom);
   const stalkerSpawn =
     stalkerCandidates.find((r) => r.dist >= 2) ||
     stalkerCandidates[0] ||
@@ -1311,4 +1392,126 @@ function buildRoomDecor(room, rng, levelConfig) {
   }
 
   return { rugs, wallProps, details, seed: Math.floor(rng() * 99999) };
+}
+
+// LEVEL 00 MANDATORY EASTER EGG ROOM: "BRIGHT OAKS BOULEVARD"
+// A quiet suburban cul-de-sac filled with empty houses, riderless bicycles cruising in circles,
+// a house fire at the far end, 7 Bible-holding kids running across the street to bump into you,
+// and a herd of goats arriving 10 seconds later to haul all the kids away!
+function buildBrightOaksRoom(room, rng) {
+  const grid = Array.from({ length: ROOM_ROWS }, () => Array(ROOM_COLS).fill(TILE.FLOOR));
+  room.grid = grid;
+  room.cracks = new Map();
+  room.furniture = [];
+  room.pickups = [];
+  room.terminal = null;
+  room.camPad = null;
+  room.exitPortal = null;
+  room.enemies = [];
+  room.projectiles = [];
+  room.ripples = [];
+  room.decor = { rugs: [], wallProps: [], details: [], seed: 1994 };
+
+  const W = ROOM_COLS * TILE_SIZE; // 312
+  const H = ROOM_ROWS * TILE_SIZE; // 216
+
+  // 5 autonomous riderless bicycles orbiting the cul-de-sac!
+  const bikes = [];
+  const bikeCols = ["#ff4458", "#3ceeff", "#ffe248", "#74ff9e", "#ff74d4"];
+  for (let i = 0; i < 5; i++) {
+    bikes.push({
+      angle: (i / 5) * Math.PI * 2,
+      speed: (i % 2 === 0 ? 0.65 : -0.58) + (rng() - 0.5) * 0.14,
+      rx: 52 + (i % 2) * 14,
+      ry: 34 + (i % 3) * 7,
+      color: bikeCols[i % bikeCols.length],
+    });
+  }
+
+  room.brightOaks = {
+    cx: W / 2,
+    cy: H / 2,
+    fire: { x: 242, y: 58, triggered: false },
+    oppositeHouse: { x: 64, y: 162 },
+    bikes,
+    kids: [],
+    goats: [],
+    phase: "idle", // "idle" | "kids" | "goats" | "done"
+    timer: 0,
+  };
+}
+
+// LEVEL 07 MANDATORY SET-PIECE ROOM: "NAVARRE BEACH, FL"
+// Bright white sugar sand, wooden Navarre Beach fishing pier, crystal-clear Florida emerald water,
+// and a concrete coastal bridge you must swim underneath to reach the Exit CRT TV room!
+function buildNavarreBeachRoom(room, rng) {
+  const grid = Array.from({ length: ROOM_ROWS }, () => Array(ROOM_COLS).fill(TILE.FLOOR));
+  room.grid = grid;
+  room.cracks = new Map();
+  room.furniture = [];
+  room.pickups = [];
+  room.terminal = null;
+  room.camPad = null;
+  room.exitPortal = null;
+  room.enemies = [];
+  room.projectiles = [];
+  room.ripples = [];
+  room.decor = { rugs: [], wallProps: [], details: [], seed: 32566 };
+
+  const W = ROOM_COLS * TILE_SIZE; // 312
+  const H = ROOM_ROWS * TILE_SIZE; // 216
+  const exitDir = room.exitDoorDir || "E";
+
+  let waterRect;
+  let bridgeRect;
+  let pierRect;
+  let verticalBridge = false;
+
+  if (exitDir === "E" || exitDir === "W") {
+    verticalBridge = true;
+    if (exitDir === "E") {
+      // Sand on West (cols 0..4), crystal-clear water on East (cols 5..12), vertical bridge at x=214..246
+      for (let r = 0; r < ROOM_ROWS; r++) {
+        for (let c = 5; c < ROOM_COLS; c++) grid[r][c] = TILE.WATER;
+      }
+      waterRect = { x: 5 * TILE_SIZE, y: 0, w: W - 5 * TILE_SIZE, h: H };
+      bridgeRect = { x: 214, y: 0, w: 34, h: H };
+      pierRect = { x: 96, y: 26, w: 72, h: 24 };
+    } else {
+      // Sand on East (cols 8..12), water on West (cols 0..7), vertical bridge at x=64..98
+      for (let r = 0; r < ROOM_ROWS; r++) {
+        for (let c = 0; c <= 7; c++) grid[r][c] = TILE.WATER;
+      }
+      waterRect = { x: 0, y: 0, w: 8 * TILE_SIZE, h: H };
+      bridgeRect = { x: 64, y: 0, w: 34, h: H };
+      pierRect = { x: 146, y: 26, w: 72, h: 24 };
+    }
+  } else {
+    verticalBridge = false;
+    if (exitDir === "N") {
+      // Sand on South (rows 5..8), water on North (rows 0..4), horizontal bridge at y=36..68
+      for (let r = 0; r <= 4; r++) {
+        for (let c = 0; c < ROOM_COLS; c++) grid[r][c] = TILE.WATER;
+      }
+      waterRect = { x: 0, y: 0, w: W, h: 5 * TILE_SIZE };
+      bridgeRect = { x: 0, y: 36, w: W, h: 32 };
+      pierRect = { x: 34, y: 92, w: 26, h: 58 };
+    } else {
+      // Sand on North (rows 0..3), water on South (rows 4..8), horizontal bridge at y=148..180
+      for (let r = 4; r < ROOM_ROWS; r++) {
+        for (let c = 0; c < ROOM_COLS; c++) grid[r][c] = TILE.WATER;
+      }
+      waterRect = { x: 0, y: 4 * TILE_SIZE, w: W, h: H - 4 * TILE_SIZE };
+      bridgeRect = { x: 0, y: 148, w: W, h: 32 };
+      pierRect = { x: 34, y: 66, w: 26, h: 58 };
+    }
+  }
+
+  room.navarreBeach = {
+    exitDir,
+    verticalBridge,
+    waterRect,
+    bridgeRect,
+    pierRect,
+  };
 }

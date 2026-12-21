@@ -547,53 +547,57 @@ body.touch-mode #touch-deck {
   transform: scale(0.94);
 }
 
-/* Bottom-Left Dedicated Handheld Analog Stick */
+/* Bottom-Left Spacious Floating-Anchor Thumbpad (Brawl Stars / Archero Feel!) */
 .touch-left-wing {
   position: fixed;
-  left: max(14px, env(safe-area-inset-left));
-  bottom: max(10px, env(safe-area-inset-bottom));
+  left: max(6px, env(safe-area-inset-left));
+  bottom: max(8px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   pointer-events: auto;
   touch-action: none;
 }
 
 #stick-zone {
   position: relative;
-  width: min(116px, 31vw);
-  height: min(116px, 31vw);
-  max-width: 122px;
-  max-height: 122px;
+  width: min(166px, 44vw);
+  height: 142px;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 18px;
+  background: rgba(18, 16, 30, 0.28);
+  border: 1px dashed rgba(124, 240, 255, 0.16);
   touch-action: none;
-  opacity: 0.88;
+  opacity: 0.92;
   transition: opacity 0.12s ease;
 }
 
 #stick-zone.active {
-  opacity: 0.96;
+  opacity: 1;
+  border-color: rgba(255, 212, 88, 0.32);
 }
 
 .stick-ring {
   position: relative;
-  width: 100%;
-  height: 100%;
+  width: 98px;
+  height: 98px;
   border-radius: 50%;
   touch-action: none;
-  background: radial-gradient(circle at 50% 45%, rgba(28, 24, 44, 0.42) 0%, rgba(10, 8, 18, 0.52) 72%);
+  background: radial-gradient(circle at 50% 45%, rgba(28, 24, 44, 0.52) 0%, rgba(10, 8, 18, 0.66) 72%);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  border: 1.5px solid rgba(124, 240, 255, 0.44);
+  border: 1.5px solid rgba(124, 240, 255, 0.50);
   box-shadow:
     inset 0 2px 12px rgba(0, 0, 0, 0.55),
-    0 0 18px rgba(72, 212, 255, 0.16);
+    0 0 18px rgba(72, 212, 255, 0.18);
   display: flex;
   align-items: center;
   justify-content: center;
+  will-change: transform;
+  pointer-events: none;
 }
 
 #stick-zone.active .stick-ring {
@@ -636,7 +640,7 @@ body.touch-mode #touch-deck {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
 
-/* Bottom-Right Dedicated Handheld Action Cluster */
+/* Bottom-Right Spacious Ergonomic Action Cluster (Distinct Shapes + Zero Misclicks!) */
 .touch-right-wing {
   position: fixed;
   right: max(10px, env(safe-area-inset-right));
@@ -644,15 +648,15 @@ body.touch-mode #touch-deck {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  gap: 5px;
-  width: min(192px, 51vw);
+  gap: 7px;
+  width: min(198px, 50vw);
   pointer-events: auto;
   touch-action: none;
 }
 
 .t-row-top, .t-row-mid, .t-row-bot {
   display: flex;
-  gap: 5px;
+  gap: 8px;
   width: 100%;
   min-width: 0;
   touch-action: none;
@@ -708,39 +712,44 @@ body.touch-mode #touch-deck {
 }
 
 .t-pulse {
-  min-height: 44px;
-  border-color: rgba(255, 92, 110, 0.78);
-  background: rgba(118, 24, 44, 0.62);
+  min-height: 48px;
+  border-radius: 24px;
+  border-color: rgba(255, 92, 110, 0.88);
+  background: rgba(132, 24, 48, 0.72);
   color: #ffedf0;
-  box-shadow: 0 4px 14px rgba(255, 58, 72, 0.26), inset 0 1px 0 rgba(255, 190, 200, 0.22);
+  box-shadow: 0 4px 14px rgba(255, 58, 72, 0.34), inset 0 1px 0 rgba(255, 190, 200, 0.25);
 }
 
 .t-dash {
-  min-height: 44px;
-  border-color: rgba(84, 236, 255, 0.72);
-  background: rgba(18, 74, 96, 0.60);
+  min-height: 48px;
+  border-radius: 24px;
+  border-color: rgba(84, 236, 255, 0.82);
+  background: rgba(18, 82, 106, 0.68);
   color: #e2fbff;
 }
 
 .t-dash.silo-jump {
-  opacity: 0.92;
-  border-color: rgba(94, 255, 174, 0.90);
-  background: rgba(20, 108, 76, 0.64);
+  opacity: 0.96;
+  border-color: rgba(94, 255, 174, 0.94);
+  background: rgba(20, 118, 82, 0.76);
   color: #f4ffca;
-  box-shadow: 0 4px 16px rgba(72, 245, 162, 0.34), inset 0 1px 0 rgba(210, 255, 224, 0.28);
+  box-shadow: 0 4px 16px rgba(72, 245, 162, 0.38), inset 0 1px 0 rgba(210, 255, 224, 0.28);
 }
 
 .t-use {
-  border-color: rgba(255, 210, 92, 0.55);
+  min-height: 34px;
+  opacity: 0.42;
+  border-color: rgba(255, 210, 92, 0.36);
   color: #ffecaa;
 }
 
 .t-use.ready {
-  opacity: 0.96;
+  opacity: 1;
+  transform: scale(1.03);
   border-color: #7cf6ff;
-  background: rgba(34, 124, 146, 0.72);
+  background: rgba(34, 136, 158, 0.86);
   color: #ffffff;
-  box-shadow: 0 0 18px rgba(100, 242, 255, 0.6);
+  box-shadow: 0 0 18px rgba(100, 242, 255, 0.68);
   animation: usePulse 1.1s ease-in-out infinite;
 }
 

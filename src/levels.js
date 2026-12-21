@@ -332,14 +332,96 @@ const ICONIC_LEVELS = {
     theme: THEME_FAMILIES.OFFICE,
     rule: LEVEL_RULES.SUPPLY_DROPS,
     whimsy: "dust_motes",
-    whisper: "level 20 // warehouse\ntowering pallets hide old fluorescent bulbs & treats",
+    layoutArchetype: "warehouse_bays",
+    siloStyle: "warehouse_racks",
+    siloLayout: "zigzag_racks",
+    entities: ["hound", "skitter", "duller"],
+    paletteOverride: {
+      outerBg: "#110f0c", wallTop: "#8a785c", wallFace: "#61533f", wallTrim: "#ffd052", wallDark: "#2b241a",
+      floorA: "#7d7466", floorB: "#6b6357", floorC: "#8f8576", grout: "rgba(24,20,14,0.34)",
+      doorGlow: "#ffe28a", ambient: "rgba(242, 206, 138, 0.08)", furnitureStyle: "crate",
+    },
+    whisper: "FLOOR 20 // WAREHOUSE 20\nSky-high timber pallets and supply crates. Watch the shadows between aisles.",
+  },
+  21: {
+    name: "NUMBERED DOORS",
+    theme: THEME_FAMILIES.HOTEL,
+    rule: LEVEL_RULES.SHIFTING_HOTEL,
+    whimsy: "gold_motes",
+    layoutArchetype: "apartment_corridor",
+    siloStyle: "hotel_atrium",
+    siloLayout: "split_towers",
+    entities: ["faceling", "duller", "smiler"],
+    paletteOverride: {
+      outerBg: "#0d0c16", wallTop: "#5a6b8c", wallFace: "#3a4761", wallTrim: "#f5c864", wallDark: "#192030",
+      floorA: "#4b5266", floorB: "#3e4456", floorC: "#5c647a", grout: "rgba(245,200,100,0.22)",
+      doorGlow: "#ffe08c", ambient: "rgba(130, 168, 240, 0.09)",
+    },
+    whisper: "FLOOR 21 // NUMBERED DOORS\nCheckpoint saved! Endless brass-plated doors humming down a cobalt hall.",
+  },
+  22: {
+    name: "RUINS LEFT BEHIND",
+    theme: THEME_FAMILIES.GLITCH_VOID,
+    rule: LEVEL_RULES.SIGNAL_COLLAPSE,
+    whimsy: "petals",
+    layoutArchetype: "chasm_bridges",
+    siloStyle: "cavern_shaft",
+    siloLayout: "grand_atrium",
+    entities: ["wretch", "smudge", "hound"],
+    paletteOverride: {
+      outerBg: "#0b100c", wallTop: "#647a62", wallFace: "#445443", wallTrim: "#b2f09c", wallDark: "#1c261c",
+      floorA: "#586356", floorB: "#485247", floorC: "#697567", grout: "rgba(140,224,132,0.22)",
+      doorGlow: "#c8ffad", ambient: "rgba(148, 232, 146, 0.08)",
+    },
+    whisper: "FLOOR 22 // RUINS LEFT BEHIND\nCrumbling moss-draped concrete over open drops. Dash carefully across cracks.",
   },
   23: {
     name: "PETRIFIED GARDEN",
     theme: THEME_FAMILIES.MEADOW,
     rule: LEVEL_RULES.SUNLIT_CALM,
     whimsy: "petals",
-    whisper: "level 23 // petrified garden\nwildflowers sway across mossy flagstones under glass",
+    layoutArchetype: "wheat_paths",
+    siloStyle: "aquatic_tower",
+    siloLayout: "zigzag_racks",
+    entities: ["phantom", "faceling", "duller"],
+    paletteOverride: {
+      outerBg: "#0c1410", wallTop: "#5fa87c", wallFace: "#3f7858", wallTrim: "#ffe48c", wallDark: "#1a3626",
+      floorA: "#789e68", floorB: "#668a58", floorC: "#8ab079", grout: "rgba(255,232,148,0.22)",
+      doorGlow: "#fff4b8", ambient: "rgba(164, 244, 178, 0.10)",
+    },
+    whisper: "FLOOR 23 // PETRIFIED GARDEN\nOvergrown greenhouse walkways under warm skylights. Sanity steadies here.",
+  },
+  24: {
+    name: "THE MOON",
+    theme: THEME_FAMILIES.MOONLIT,
+    rule: LEVEL_RULES.MEMORY_SCALE,
+    whimsy: "crayon_stars",
+    layoutArchetype: "chasm_bridges",
+    siloStyle: "whimsy_climb",
+    siloLayout: "split_towers",
+    entities: ["duller", "smiler", "wretch"],
+    paletteOverride: {
+      outerBg: "#05060c", wallTop: "#8b94a8", wallFace: "#5c6478", wallTrim: "#8ef4ff", wallDark: "#242836",
+      floorA: "#6e7485", floorB: "#5c6272", floorC: "#808799", grout: "rgba(148,236,255,0.20)",
+      waterBase: "#161c36", waterDeep: "#090c1c", doorGlow: "#c8f6ff", ambient: "rgba(166, 206, 255, 0.09)",
+    },
+    whisper: "FLOOR 24 // THE MOON\nCheckpoint saved! Low-gravity lunar craters stretch indoors. Watch your footing.",
+  },
+  25: {
+    name: "THE QUARTER HUB",
+    theme: THEME_FAMILIES.ARCADE,
+    rule: LEVEL_RULES.NEON_OVERDRIVE,
+    whimsy: "neon_sparks",
+    layoutArchetype: "scifi_corridor",
+    siloStyle: "whimsy_climb",
+    siloLayout: "grand_atrium",
+    entities: ["skitter", "faceling", "smiler"],
+    paletteOverride: {
+      outerBg: "#0b0516", wallTop: "#9e38a8", wallFace: "#662070", wallTrim: "#42f6ff", wallDark: "#290a30",
+      floorA: "#2b1640", floorB: "#211033", floorC: "#381d52", grout: "rgba(255,72,214,0.34)",
+      doorGlow: "#72f8ff", ambient: "rgba(232, 72, 255, 0.11)", furnitureStyle: "arcade",
+    },
+    whisper: "FLOOR 25 // THE QUARTER HUB\nEndless neon arcade cabinets and synth overdrive. Move fast!",
   },
   27: {
     name: "BUNKER SPRINGS",
@@ -872,6 +954,58 @@ export function getLevelConfig(levelNum) {
     ? BIG_BAD_POOL[(BIG_BAD_POOL.indexOf(bigBad) + 1) % BIG_BAD_POOL.length]
     : null;
 
+  // Floor & wall bespoke material styles for rich visual variety across LV00..LV25!
+  const FLOOR_STYLE_BY_LEVEL = {
+    0: "carpet",      1: "concrete",    2: "steel_grate",  3: "voltage_tile",
+    4: "office_tile", 5: "hotel_plush", 6: "obsidian",     7: "pier_planks",
+    8: "rocky_cave",  9: "asphalt",     10: "wheat_dirt",  11: "neon_city",
+    12: "matrix_white", 13: "wood_planks", 14: "marble",   15: "scifi_deck",
+    16: "rocky_cave", 17: "carrier_steel", 18: "playmat",  19: "cedar_attic",
+    20: "concrete",   21: "hotel_plush", 22: "rocky_cave", 23: "wheat_dirt",
+    24: "moon_crater", 25: "neon_city",
+  };
+  const floorStyle = FLOOR_STYLE_BY_LEVEL[num] || (
+    theme === THEME_FAMILIES.POOLROOMS ? "marble" :
+    theme === THEME_FAMILIES.HOTEL ? "hotel_plush" :
+    theme === THEME_FAMILIES.PIPES ? "steel_grate" :
+    theme === THEME_FAMILIES.MEADOW ? "wheat_dirt" :
+    theme === THEME_FAMILIES.LIGHTS_OUT ? "rocky_cave" : "carpet"
+  );
+
+  // Handcrafted level-specific optional novelty interaction for EVERY floor 00..25!
+  const LEVEL_NOVELTIES = {
+    0:  { icon: "thermostat", label: "THERMOSTAT", reward: "sanity", text: "* A beige hallway thermostat set to 71°F. Tape over it says 'DO NOT TOUCH — GARY.'\n  You nudge it to 72° anyway. (+18 Sanity)" },
+    1:  { icon: "horn", label: "FORKLIFT HORN", reward: "battery", text: "* HONK! The air horn echoes down the concrete bay for nine solid seconds.\n  Somewhere nearby, a Hound looks genuinely offended. (Light +50%)" },
+    2:  { icon: "valve", label: "STEAM VALVE", reward: "sanity", text: "* You twist the red brass wheel. Pressurized steam plays three notes that sound\n  suspiciously like an old TV network chime. (+18 Sanity)" },
+    3:  { icon: "breaker", label: "BREAKER #9", reward: "battery", text: "* CLACK! You flip switch #9. Every bulb on the floor blinks once\n  and your crank flashlight surges straight to 100%!" },
+    4:  { icon: "cooler", label: "WATER COOLER", reward: "heal", text: "* Glug-blub. You drink lukewarm Almond Water out of a tiny pointy paper cup.\n  (+1 Heart & +25 Sanity)" },
+    5:  { icon: "bell", label: "SERVICE BELL", reward: "sanity", text: "* DING! You tap the brass front-desk bell. Nobody checks you in,\n  though the chandeliers start swaying slightly faster. (+18 Sanity)" },
+    6:  { icon: "switch", label: "WALL SWITCH", reward: "battery", text: "* Click. Click. Click. The switch isn't wired to a single bulb,\n  yet your crank battery magically jumps +55%." },
+    7:  { icon: "buoy", label: "LIFE RING", reward: "heal", text: "* Painted 'NAVARRE PIER #4'. Still smells faintly of salt air and sunscreen.\n  (+1 Heart & +20 Sanity)" },
+    8:  { icon: "crystal", label: "AMETHYST GEODE", reward: "battery", text: "* You tap the glowing purple cavern crystal. It rings like a bell\n  and charges your flashlight beam to 100%!" },
+    9:  { icon: "mailbox", label: "MAILBOX", reward: "treat", text: "* Flag's up. Inside: a 1996 pizza coupon for a town that doesn't exist\n  and one crunchy treat tucked in the corner." },
+    10: { icon: "scarecrow", label: "SCARECROW", reward: "sanity", text: "* Wearing an Async yellow hard hat with eyebrows drawn on in Sharpie.\n  Honestly? Pretty solid company out here. (+22 Sanity)" },
+    11: { icon: "phone", label: "PAYPHONE", reward: "sanity", text: "* You lift the damp receiver. Just dial tone, then a tired voice says\n  'wrong floor' and hangs up. (+18 Sanity)" },
+    12: { icon: "chair", label: "WHITE CHAIR", reward: "battery", text: "* One plain folding chair sitting dead center in the white static.\n  A fresh spare battery is taped under the seat. (100% Light)" },
+    13: { icon: "intercom", label: "APT INTERCOM", reward: "sanity", text: "* You press buzzer 4B. Static answers, followed by the clear ding\n  of a microwave finishing somewhere up on Floor 13. (+20 Sanity)" },
+    14: { icon: "fountain", label: "PETAL BASIN", reward: "heal", text: "* Warm rose-gold water ripples over marble. You splash your visor\n  and catch your breath. (+1 Heart & +20 Sanity)" },
+    15: { icon: "console", label: "SHIP CONSOLE", reward: "battery", text: "* Monitor reads: 'HULL INTEGRITY: YES.'\n  Somehow less reassuring than a percentage. (Light 100%)" },
+    16: { icon: "compass", label: "ODD COMPASS", reward: "sanity", text: "* The brass needle spins like a ceiling fan, stops dead,\n  and points straight up at the ceiling. (+20 Sanity)" },
+    17: { icon: "radio", label: "DECK RADIO", reward: "battery", text: "* Maritime forecast crackles: 'Inside the hull, 100% chance of damp socks.'\n  Battery topped off to 100%!" },
+    18: { icon: "register", label: "TOY REGISTER", reward: "treat", text: "* KA-CHING! Pops open with three plastic quarters and a bonus crunchy treat!" },
+    19: { icon: "trunk", label: "CEDAR TRUNK", reward: "heal", text: "* Stacked with home videos labeled 'XMAS 1993' — all yellow hallways.\n  There's an unopened Almond Water tucked inside! (+1 Heart)" },
+    20: { icon: "clipboard", label: "MANIFEST", reward: "treat", text: "* Crate #404: 2,000 bottles of Almond Water. Destination: 'Downstairs.'\n  A spare treat was clipped to the back." },
+    21: { icon: "keys", label: "KEY RACK", reward: "sanity", text: "* Seventeen brass keys all tagged 'ROOM 21'. Not a single one matches\n  the others. (+20 Sanity)" },
+    22: { icon: "bench", label: "MOSS BENCH", reward: "heal", text: "* Someone carved 'KEEP GOING' into the mossy concrete backrest.\n  (+1 Heart & +20 Sanity)" },
+    23: { icon: "terrarium", label: "TERRARIUM", reward: "sanity", text: "* Tiny green ferns thriving under a humming tube light.\n  Smells like real rain outside. (+25 Sanity)" },
+    24: { icon: "telescope", label: "TELESCOPE", reward: "sanity", text: "* You peek through the brass eyepiece. From lunar orbit, you can\n  clearly see the damp yellow carpet of Floor 00. (+25 Sanity)" },
+    25: { icon: "claw", label: "CLAW MACHINE", reward: "battery", text: "* The neon claw drops on its own, grabs a battery pack, and actually\n  drops it down the chute! (Light 100%)" },
+  };
+  const novelty = LEVEL_NOVELTIES[num] || LEVEL_NOVELTIES[num % 26];
+  const electricWater = num === 7; // Level 07 Thalassophobia: electrified ocean water hurts!
+  const lowGravity = num === 24;   // Level 24 The Moon: floaty low-gravity jumps & dashes!
+  const isCheckpoint = num >= 3 && (num % 3 === 0 || num === 7); // LV03, LV06, LV07, LV09, LV12...
+
   const depth = num / 99;
   const hazardProfile = {
     monsterRate: 0.52 + depth * 0.35,
@@ -895,6 +1029,11 @@ export function getLevelConfig(levelNum) {
     theme,
     rule,
     whimsy,
+    floorStyle,
+    novelty,
+    electricWater,
+    lowGravity,
+    isCheckpoint,
     siloHeavy: Boolean(iconic && iconic.siloHeavy) || (num > 0 && num % 9 === 2),
     siloStyle,
     siloLayout,

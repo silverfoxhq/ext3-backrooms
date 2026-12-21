@@ -1537,4 +1537,60 @@ export class LiminalAudio {
     osc.start(now);
     osc.stop(now + 0.3);
   }
+
+  playElectricZap() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "sawtooth";
+    [1200, 320, 1480, 260, 940].forEach((hz, i) => osc.frequency.setValueAtTime(hz, now + i * 0.032));
+    g.gain.setValueAtTime(0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(g); g.connect(this.master); g.connect(this.reverb);
+    osc.start(now); osc.stop(now + 0.24);
+  }
+
+  playGoatBleat() {
+    // Hilarious synthesized tremolo goat "BAAAAH!" for Bright Oaks Boulevard!
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [0, 0.26].forEach((off, idx) => {
+      const o = this.ctx.createOscillator();
+      const lfo = this.ctx.createOscillator();
+      const lfoG = this.ctx.createGain();
+      const bp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      o.type = "sawtooth";
+      const base = idx === 0 ? 290 : 340;
+      o.frequency.setValueAtTime(base, now + off);
+      o.frequency.linearRampToValueAtTime(base * 0.82, now + off + 0.22);
+      lfo.frequency.value = 24;
+      lfoG.gain.value = 28;
+      lfo.connect(lfoG); lfoG.connect(o.frequency);
+      bp.type = "bandpass"; bp.frequency.value = 980; bp.Q.value = 3.2;
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(0.16, now + off + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.24);
+      o.connect(bp); bp.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); lfo.start(now + off);
+      o.stop(now + off + 0.26); lfo.stop(now + off + 0.26);
+    });
+  }
+
+  playBarkShockwave() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [0, 0.12].forEach((off, i) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(i === 0 ? 460 : 540, now + off);
+      o.frequency.exponentialRampToValueAtTime(160, now + off + 0.11);
+      g.gain.setValueAtTime(0.24, now + off);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.14);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.16);
+    });
+  }
 }

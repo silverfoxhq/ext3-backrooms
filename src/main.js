@@ -138,6 +138,8 @@ const state = {
     bubbleText: "",
     bubbleTimer: 0,
     growlCd: 0,
+    barkCd: 0,
+    inWater: false,
     moving: false,
   },
   tapesCollected: 0,
@@ -150,6 +152,9 @@ const state = {
     spring_boots: false,
     sonic_soda: false,
     uv_lens: false,
+    bark_collar: false,
+    grip_cleats: false,
+    sun_thermos: false,
   },
   motionNightBlend: 0,
   perspective: {
@@ -252,6 +257,9 @@ function restoreFromCheckpoint() {
     spring_boots: Boolean(cp.upgrades && cp.upgrades.spring_boots),
     sonic_soda: Boolean(cp.upgrades && cp.upgrades.sonic_soda),
     uv_lens: Boolean(cp.upgrades && cp.upgrades.uv_lens),
+    bark_collar: Boolean(cp.upgrades && cp.upgrades.bark_collar),
+    grip_cleats: Boolean(cp.upgrades && cp.upgrades.grip_cleats),
+    sun_thermos: Boolean(cp.upgrades && cp.upgrades.sun_thermos),
   };
   state.dog.rescued = Boolean(cp.dogRescued);
   state.dog.treats = Math.max(0, cp.treats || 0);
@@ -295,10 +303,10 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false) {
     state.dog.cooldown = 0;
     state.dog.bubbleText = "";
     state.dog.bubbleTimer = 0;
-    state.upgrades = { spring_boots: false, sonic_soda: false, uv_lens: false };
+    state.upgrades = { spring_boots: false, sonic_soda: false, uv_lens: false, bark_collar: false, grip_cleats: false, sun_thermos: false };
     state.maxHp = 3;
-  } else if (clamped === 0) {
-    state.dog.rescued = false;
+  } else {
+    // Keep your rescued miniature poodle across ALL additional floors once you've found him!
     state.dog.assistTimer = 0;
     state.dog.cooldown = 0;
     state.dog.bubbleText = "";
@@ -356,8 +364,8 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false) {
   state.dog.y = state.player.y + 4;
   state.dog.vy = 0;
 
-  // Automatic Checkpoint Save on reaching Level 03 and every 3rd level after (LV03, LV06, LV09...)!
-  if (clamped >= 3 && clamped % 3 === 0) {
+  // Automatic Checkpoint Save on all Checkpoint Floors (LV03, LV06, LV07 Ocean, LV09, LV12...)!
+  if (cfg.isCheckpoint || (clamped >= 3 && clamped % 3 === 0)) {
     saveCheckpoint(clamped);
   }
 
@@ -677,27 +685,83 @@ function triggerDash() {
   completeTutorialStep("dash");
 }
 
+function triggerDogBarkScare(room, dog) {
+  if (!room || !dog || !dog.rescued) return false;
+  let scared = 0;
+  for (const e of room.enemies) {
+    if (e.hp <= 0) continue;
+    const dx = e.x - dog.x;
+    const dy = e.y - dog.y;
+    const d = Math.hypot(dx, dy) || 1;
+    if (d < 118) {
+      e.blindTimer = 2.6;
+      e.stunTimer = 0.65;
+      e.vx = (dx / d) * 195;
+      e.vy = (dy / d) * 195;
+      scared++;
+    }
+  }
+  // Even scares away Bright Oaks Bible kids briefly!
+  if (room.brightOaks && room.brightOaks.kids.length) {
+    for (const k of room.brightOaks.kids) {
+      const dx = k.x - dog.x;
+      const dy = k.y - dog.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d < 110) {
+        k.x = Math.max(20, Math.min(ROOM_W - 20, k.x + (dx / d) * 34));
+        k.y = Math.max(20, Math.min(ROOM_H - 20, k.y + (dy / d) * 34));
+        k.bubble = "AAAH! DOG!";
+        scared++;
+      }
+    }
+  }
+  dog.bubbleText = "WOOF!! 🔊";
+  dog.bubbleTimer = 2.2;
+  audio.playBarkShockwave();
+  triggerHaptic("pulse");
+  state.shake = Math.max(state.shake, 3.0);
+  state.pulses.push({ x: dog.x, y: dog.y, age: 0, life: 0.38, maxR: 88 });
+  spawnParticles(dog.x, dog.y - 6, ["#ffae42", "#ffe866", "#ffffff", "#7cf6ff"], 18, 86);
+  return scared > 0;
+}
+
 function triggerDogTreat() {
   if (state.mode !== "playing" || state.paused || state.transition || state.storyCard) return;
   const dog = state.dog;
   if (!dog.rescued) {
     if (dog.treats > 0) {
-      showSubtitle("* You hold up a Mysterious Dog Treat.\n* (...Nothing happens. Yet.)", 3.2);
+      showSubtitle("* You hold up a Mysterious Dog Treat.\n  (...Nothing happens. Yet.)", 4.2, true);
     } else {
-      showSubtitle("* Your treat pocket is empty.", 2.4);
+      showSubtitle("* Your treat pocket is empty.", 3.0, false);
+    }
+    return;
+  }
+  // If Bark Megaphone is equipped and player has no treats (or dog is resting), still allow free Bark Scare!
+  if (state.upgrades.bark_collar && (dog.treats <= 0 || dog.cooldown > 0)) {
+    if (dog.barkCd <= 0) {
+      dog.barkCd = 4.5;
+      triggerDogBarkScare(state.currentRoom, dog);
+      showSubtitle("* WOOF!! Your poodle's Bark Megaphone scares nearby entities right away!", 4.2, false);
+    } else {
+      showSubtitle(`* Bark Megaphone recharging (${Math.ceil(dog.barkCd)}s)...`, 2.5, false);
     }
     return;
   }
   if (dog.assistTimer > 0) {
-    showSubtitle(`* Pup already has ZOOMIES + flashlight (${Math.ceil(dog.assistTimer)}s left)!`, 2.2);
+    if (state.upgrades.bark_collar && dog.barkCd <= 0) {
+      dog.barkCd = 4.5;
+      triggerDogBarkScare(state.currentRoom, dog);
+    } else {
+      showSubtitle(`* Pup already has ZOOMIES + flashlight (${Math.ceil(dog.assistTimer)}s left)!`, 2.4, false);
+    }
     return;
   }
   if (dog.cooldown > 0) {
-    showSubtitle(`* Pup is catching his breath (${Math.ceil(dog.cooldown)}s cooldown)`, 2.4);
+    showSubtitle(`* Pup is catching his breath (${Math.ceil(dog.cooldown)}s cooldown)`, 2.6, false);
     return;
   }
   if (dog.treats <= 0) {
-    showSubtitle("* Out of treats! Search alcoves for more crunchy bones.", 3.0);
+    showSubtitle("* Out of treats! Search alcoves for more crunchy bones.", 3.4, false);
     return;
   }
   dog.treats -= 1;
@@ -705,9 +769,13 @@ function triggerDogTreat() {
   dog.bubbleText = "ZOOMIES! ♥";
   dog.bubbleTimer = 2.4;
   audio.playDogBark(true);
+  if (state.upgrades.bark_collar) {
+    dog.barkCd = 4.5;
+    triggerDogBarkScare(state.currentRoom, dog);
+  }
   triggerHaptic("rescue");
   spawnParticles(dog.x, dog.y - 8, ["#ffe494", "#ffffff", "#ff6892", "#7cf6ff"], 18, 72);
-  showSubtitle("* TREAT BOOST! Pup grabbed your light + ZOOMIES (+22% speed) for 6.5s!", 3.8);
+  showSubtitle("* TREAT BOOST! Pup grabbed your light + ZOOMIES (+22% speed) for 6.5s!", 4.4, false);
 }
 
 function triggerInteract() {
@@ -715,7 +783,57 @@ function triggerInteract() {
   const room = state.currentRoom;
   const pl = state.player;
 
-  // 0. Glowing CHECKPOINT SAVE CRT (Level 03, 06, 09...) — Saves progress & fully restores Health + Sanity!
+  // 0a. BRIGHT OAKS BOULEVARD HOUSE FIRE — Triggers 7 Bible-holding kids + 10s Goat Rescue!
+  if (room.brightOaks && Math.hypot(pl.x - room.brightOaks.fire.x, pl.y - room.brightOaks.fire.y) < 52) {
+    const bo = room.brightOaks;
+    if (bo.phase === "idle") {
+      bo.phase = "kids";
+      bo.timer = 10.0;
+      bo.fire.triggered = true;
+      bo.kids = [];
+      const quips = ["HAVE YOU READ THIS?", "EXCUSE ME!", "WAIT UP!", "LOOK!", "HEY!", "HOLD ON!", "HI!!"];
+      for (let i = 0; i < 7; i++) {
+        bo.kids.push({
+          x: bo.oppositeHouse.x + (i - 3) * 8,
+          y: bo.oppositeHouse.y - (i % 2) * 10,
+          vx: 0,
+          vy: 0,
+          shirt: ["#4ca8ff", "#ff6888", "#68e88c", "#ffbe48", "#c278ff", "#5ceeff", "#ff8248"][i],
+          bubble: quips[i],
+          phase: i * 1.1,
+          carried: false,
+        });
+      }
+      audio.playEasterEgg("chime");
+      triggerHaptic("pulse");
+      state.shake = Math.max(state.shake, 3.0);
+      showSubtitle("* You poke the house fire on Bright Oaks Blvd.\n  Across the street, the front door bursts open — 7 kids holding Bibles are sprinting straight at you!", 7.0, true);
+    } else if (bo.phase === "kids") {
+      showSubtitle("* They aren't hurting you, they just REALLY keep bumping into you with those Bibles...", 4.5, false);
+    } else {
+      showSubtitle("* The bonfire crackles peacefully. Still zero explanation for the goats.", 4.8, true);
+    }
+    return;
+  }
+
+  // 0b. Level-Specific Optional Novelty Prop (unique on EVERY floor 00..25!)
+  if (room.noveltyProp && Math.hypot(pl.x - room.noveltyProp.x, pl.y - room.noveltyProp.y) < 48) {
+    const nv = room.noveltyProp;
+    audio.playEasterEgg(nv.reward === "heal" ? "waltz" : "chime");
+    triggerHaptic("pickup");
+    spawnParticles(nv.x, nv.y - 4, ["#ffe866", "#7cf6ff", "#ff74c4", "#ffffff"], 18, 68);
+    if (!nv.used) {
+      nv.used = true;
+      if (nv.reward === "sanity") pl.sanity = Math.min(100, pl.sanity + 22);
+      else if (nv.reward === "battery") { pl.battery = 100; pl.overchargeTimer = 8; }
+      else if (nv.reward === "heal") { pl.hp = Math.min(pl.maxHp, pl.hp + 1); pl.sanity = Math.min(100, pl.sanity + 22); }
+      else if (nv.reward === "treat") { state.dog.treats += 1; }
+    }
+    showSubtitle(nv.text, 6.5, true);
+    return;
+  }
+
+  // 0. Glowing CHECKPOINT SAVE CRT (Level 03, 06, 07, 09...) — Saves progress & fully restores Health + Sanity!
   if (room.savePoint && Math.hypot(pl.x - room.savePoint.x, pl.y - room.savePoint.y) < 48) {
     pl.hp = pl.maxHp;
     pl.sanity = 100;
@@ -995,6 +1113,10 @@ function checkDoorTransitions() {
     audio.playApexDread(apexHere.kind);
     triggerHaptic("roar");
     showSubtitle(apexHere.alert || "!! BIG BAD SPOTTED YOU — RUN !!", 4.5, false);
+  } else if (nextRoom.specialRoom === "bright_oaks") {
+    showSubtitle("BRIGHT OAKS BOULEVARD\nEmpty houses, riderless bikes circling the cul-de-sac... and a house fire ahead. Cross through to reach the Exit TV.", 6.8, true);
+  } else if (nextRoom.specialRoom === "navarre_beach") {
+    showSubtitle("NAVARRE BEACH, FL\nWhite sugar sand and clear emerald water! Swim underneath the concrete bridge to reach the Exit TV.", 6.8, true);
   } else if (nextRoom.rescueDog && !nextRoom.rescueDog.rescued) {
     audio.playDogWhimper();
     showSubtitle("a tiny black-and-white miniature poodle is shivering here!\nwalk over and press [E] to pick up the little runt", 5.4);
@@ -1303,6 +1425,20 @@ function updateDogCompanion(dt, room, pl) {
 
   dog.bubbleTimer = Math.max(0, dog.bubbleTimer - dt);
   dog.growlCd = Math.max(0, dog.growlCd - dt);
+  dog.barkCd = Math.max(0, (dog.barkCd || 0) - dt);
+  dog.inWater = room.mode === "topdown" && isWaterAt(room, dog.x, dog.y);
+  if (dog.inWater && Math.random() < dt * 4.5) {
+    room.ripples.push({ x: dog.x, y: dog.y + 4, r: 2.5, age: 0, life: 0.6 });
+  }
+
+  // Bark Megaphone Auto-Protect: automatically barks to scare off crowding monsters!
+  if (state.upgrades.bark_collar && dog.barkCd <= 0 && room.enemies.length > 0) {
+    const closeThreat = room.enemies.find((e) => e.hp > 0 && e.blindTimer <= 0 && Math.hypot(e.x - pl.x, e.y - pl.y) < 58);
+    if (closeThreat) {
+      dog.barkCd = 7.0;
+      triggerDogBarkScare(room, dog);
+    }
+  }
 
   if (dog.assistTimer > 0) {
     dog.assistTimer -= dt;
@@ -1467,9 +1603,11 @@ function update(dt) {
   audio.setDynamicState(apexHere, levelRuleId === "motion" && state.motionNightBlend > 0.62, activeBigBad ? activeBigBad.kind : null);
 
   let sanityDrain = levelRuleId === "quiet" ? 0.38 : 0.72;
+  if (state.upgrades.sun_thermos) sanityDrain *= 0.5; // Almond Thermos cuts sanity drain in half!
   if (levelRuleId === "sunlit" && !room.isDark) sanityDrain = -1.5; // Meadow / Courtyard calms & heals!
   if (levelRuleId === "sublime" && pl.inWater) sanityDrain = -3.4;  // Poolrooms warm water heals sanity!
-  if (room.isDark && pl.battery < 25 && state.dog.assistTimer <= 0) sanityDrain += 3.2;
+  if (room.isDark && pl.battery < 25 && state.dog.assistTimer <= 0 && !state.dog.rescued) sanityDrain += 3.2;
+  if (room.isDark && pl.battery < 25 && state.dog.assistTimer <= 0 && state.dog.rescued) sanityDrain += 1.4; // Glowing poodle comforts you in the dark!
   if (levelRuleId === "motion" && state.motionNightBlend > 0.62) sanityDrain += 1.6;
   if (apexHere) sanityDrain += 2.6;
   pl.sanity = Math.max(0, Math.min(100, pl.sanity - sanityDrain * dt));
@@ -1547,10 +1685,11 @@ function update(dt) {
       if (Math.abs(ix) > Math.abs(iy)) pl.dir = ix < 0 ? "left" : "right";
       else pl.dir = iy < 0 ? "up" : "down";
 
-      // Water slows walking by ~45%; Neon Overdrive +12%; Poodle Treat Zoomies +22%!
+      // Water slows walking by ~45% (unless Cavern Cleats equipped!); Neon Overdrive +12%; Poodle Treat Zoomies +22%!
       const neonBoost = levelRuleId === "neon" ? 1.12 : 1.0;
       const zoomiesBoost = state.dog.rescued && state.dog.assistTimer > 0 ? 1.22 : 1.0;
-      const speed = (inWaterNow ? 52 : 94) * neonBoost * zoomiesBoost;
+      const waterSpeed = state.upgrades.grip_cleats ? 84 : (room.safeWater ? 66 : 52);
+      const speed = (inWaterNow ? waterSpeed : 94) * neonBoost * zoomiesBoost;
       const prevX = pl.x;
       const prevY = pl.y;
       moveWithCollision(room, pl, ix * speed * dt, iy * speed * dt, 6.5, true);
@@ -1576,13 +1715,21 @@ function update(dt) {
     const pr = Math.floor(pl.y / TILE_SIZE);
     if (pr >= 0 && pr < ROOM_ROWS && pc >= 0 && pc < ROOM_COLS) {
       const curTile = room.grid[pr][pc];
-      if (curTile === TILE.FLOOR || curTile === TILE.WATER) {
+      const isElectric = Boolean(state.dungeon.levelConfig.electricWater && !room.safeWater);
+      if (curTile === TILE.WATER && isElectric && pl.dashTimer <= 0) {
+        // Level 07 Thalassophobia: Electrified ocean water zaps you & snaps you back to the pier!
+        audio.playElectricZap();
+        spawnParticles(pl.x, pl.y, ["#5cf6ff", "#ffe842", "#ffffff"], 20, 86);
+        pl.x = pl.safeX;
+        pl.y = pl.safeY;
+        damagePlayer(1, "* BZZT! Electrified ocean water! Stick to the platforms or Dash across!");
+      } else if (curTile === TILE.FLOOR || (curTile === TILE.WATER && !isElectric)) {
         pl.safeX = pl.x;
         pl.safeY = pl.y;
       } else if (curTile === TILE.CRACKED && pl.dashTimer <= 0) {
         const ck = `${pr},${pc}`;
         if (!room.cracks.has(ck)) {
-          room.cracks.set(ck, 0.52);
+          room.cracks.set(ck, state.upgrades.grip_cleats ? 0.96 : 0.52);
           audio.playCrack();
           spawnParticles(pc * TILE_SIZE + 12, pr * TILE_SIZE + 12, ["#d8c6a8", "#685848"], 6, 40);
         }
@@ -1592,6 +1739,74 @@ function update(dt) {
         pl.x = pl.safeX;
         pl.y = pl.safeY;
         damagePlayer(1, "fell into a pitfall — phase dash [shift] across!");
+      }
+    }
+  }
+
+  // BRIGHT OAKS BOULEVARD LIVE ANIMATION (Autonomous Bikes + 7 Bible Kids + 10s Goat Rescue!)
+  if (room.brightOaks) {
+    const bo = room.brightOaks;
+    for (const b of bo.bikes) {
+      b.angle += b.speed * dt;
+    }
+    if (bo.phase === "kids") {
+      bo.timer -= dt;
+      for (const k of bo.kids) {
+        const dx = pl.x - k.x;
+        const dy = pl.y - k.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const sp = 84 + Math.sin(state.elapsed * 7 + k.phase) * 12;
+        k.x += (dx / d) * sp * dt;
+        k.y += (dy / d) * sp * dt;
+        // Playfully bump & jostle the player around (zero damage!)
+        if (d < 14) {
+          const nx = dx / d;
+          const ny = dy / d;
+          pl.x = Math.max(16, Math.min(ROOM_W - 16, pl.x + nx * 120 * dt));
+          pl.y = Math.max(16, Math.min(ROOM_H - 16, pl.y + ny * 120 * dt));
+          k.x -= nx * 42 * dt;
+          k.y -= ny * 42 * dt;
+        }
+      }
+      if (bo.timer <= 0) {
+        bo.phase = "goats";
+        bo.timer = 4.6;
+        bo.goats = [];
+        for (let i = 0; i < 5; i++) {
+          bo.goats.push({
+            x: -18 - i * 18,
+            y: 38 + i * 32,
+            targetKidIdx: i,
+            color: i % 2 === 0 ? "#f4efe6" : "#b89674",
+          });
+        }
+        audio.playGoatBleat();
+        state.shake = Math.max(state.shake, 3.0);
+        pl.sanity = Math.min(100, pl.sanity + 25);
+        showSubtitle("* BAAAAH!! A herd of goats just charged onto Bright Oaks Blvd and hauled all seven kids away! Nobody explains this. (+25 Sanity)", 7.2, true);
+      }
+    } else if (bo.phase === "goats") {
+      bo.timer -= dt;
+      for (let i = 0; i < bo.goats.length; i++) {
+        const g = bo.goats[i];
+        g.x += 126 * dt;
+        g.y += Math.sin(state.elapsed * 14 + i) * 28 * dt;
+      }
+      // Kids get scooped up & whisked off the right side of the cul-de-sac by the goats!
+      for (let i = 0; i < bo.kids.length; i++) {
+        const k = bo.kids[i];
+        const g = bo.goats[i % bo.goats.length];
+        if (g.x > k.x - 14) k.carried = true;
+        if (k.carried) {
+          k.x = g.x + (i % 2 === 0 ? 4 : -4);
+          k.y = g.y - 6;
+          k.bubble = "HEY! PUT ME DOWN!";
+        }
+      }
+      if (bo.timer <= 0) {
+        bo.phase = "done";
+        bo.kids = [];
+        bo.goats = [];
       }
     }
   }
@@ -1686,10 +1901,11 @@ function update(dt) {
         completeTutorialStep("explore");
       } else if (p.type === "almond") {
         pl.sanity = Math.min(100, pl.sanity + 45);
-        if (pl.hp < pl.maxHp) pl.hp = Math.min(pl.maxHp, pl.hp + 1);
+        const healAmt = state.upgrades.sun_thermos ? 2 : 1;
+        if (pl.hp < pl.maxHp) pl.hp = Math.min(pl.maxHp, pl.hp + healAmt);
         audio.playDrink();
         spawnParticles(p.x, p.y, ["#42d8f5", "#ffe494", "#ffffff"], 16, 65);
-        showSubtitle("* Almond Water. Slightly warm, oddly calming. (+1 Heart & Sanity)", 5.2, false);
+        showSubtitle(`* Almond Water. Slightly warm, oddly calming. (+${healAmt} Heart & Sanity)`, 5.2, false);
         completeTutorialStep("explore");
       } else if (p.type === "battery") {
         pl.battery = 100;
@@ -2127,12 +2343,17 @@ const tBtnLvlPrev = document.getElementById("t-btn-lvl-prev");
 const tBtnLvlNext = document.getElementById("t-btn-lvl-next");
 const tBtnMute = document.getElementById("t-btn-mute");
 
+const stickRing = stickZone ? stickZone.querySelector(".stick-ring") : null;
+let stickOriginX = 0;
+let stickOriginY = 0;
+
 function resetStickState() {
   touchInput.stickPointerId = null;
   touchInput.stickTouchId = null;
   touchInput.stickX = 0;
   touchInput.stickY = 0;
   if (stickNub) stickNub.style.transform = "translate3d(0, 0, 0)";
+  if (stickRing) stickRing.style.transform = "translate3d(0, 0, 0)";
   if (stickZone) stickZone.classList.remove("active");
 }
 
@@ -2212,7 +2433,15 @@ function syncTouchUI() {
     let ready = false;
     let main = "USE";
     let sub = state.dog.rescued ? "TV / PUP" : "TV / LOG";
-    if (room.savePoint && Math.hypot(pl.x - room.savePoint.x, pl.y - room.savePoint.y) < 48) {
+    if (room.brightOaks && Math.hypot(pl.x - room.brightOaks.fire.x, pl.y - room.brightOaks.fire.y) < 54) {
+      ready = true;
+      main = "FIRE!";
+      sub = "INSPECT";
+    } else if (room.noveltyProp && Math.hypot(pl.x - room.noveltyProp.x, pl.y - room.noveltyProp.y) < 48) {
+      ready = true;
+      main = "CHECK!";
+      sub = room.noveltyProp.label.slice(0, 10);
+    } else if (room.savePoint && Math.hypot(pl.x - room.savePoint.x, pl.y - room.savePoint.y) < 48) {
       ready = true;
       main = "SAVE!";
       sub = "CHECKPOINT";
@@ -2567,20 +2796,44 @@ window.addEventListener("click", () => {
 }, { capture: true, passive: true });
 
 if (stickZone && stickNub) {
-  const updateStickFromXY = (clientX, clientY) => {
+  // Archero / Brawl Stars Dynamic Floating-Origin Thumbpad!
+  // Touch ANYWHERE inside the spacious left pad -> ring anchors right under your thumb!
+  const anchorStickAt = (clientX, clientY) => {
     const rect = stickZone.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const maxR = Math.max(24, rect.width * 0.36);
-    let dx = clientX - cx;
-    let dy = clientY - cy;
+    const restCx = rect.left + rect.width / 2;
+    const restCy = rect.top + rect.height / 2;
+    // Clamp floating anchor gently inside the pad so the ring stays cleanly visible
+    const offX = Math.max(-28, Math.min(28, clientX - restCx));
+    const offY = Math.max(-22, Math.min(22, clientY - restCy));
+    stickOriginX = restCx + offX;
+    stickOriginY = restCy + offY;
+    if (stickRing) stickRing.style.transform = `translate3d(${offX.toFixed(1)}px, ${offY.toFixed(1)}px, 0)`;
+    stickNub.style.transform = "translate3d(0, 0, 0)";
+    touchInput.stickX = 0;
+    touchInput.stickY = 0;
+  };
+
+  const updateStickFromXY = (clientX, clientY) => {
+    const maxR = 38;
+    let dx = clientX - stickOriginX;
+    let dy = clientY - stickOriginY;
     const dist = Math.hypot(dx, dy);
     if (dist > maxR) {
       dx = (dx / dist) * maxR;
       dy = (dy / dist) * maxR;
     }
-    touchInput.stickX = dx / maxR;
-    touchInput.stickY = dy / maxR;
+    const nx = dx / maxR;
+    const ny = dy / maxR;
+    const mag = Math.hypot(nx, ny);
+    // Crisp 12% deadzone with smooth full-speed ramp so micro-thumb drags feel instant!
+    if (mag < 0.12) {
+      touchInput.stickX = 0;
+      touchInput.stickY = 0;
+    } else {
+      const scaled = Math.min(1, (mag - 0.12) / 0.72);
+      touchInput.stickX = (nx / mag) * scaled;
+      touchInput.stickY = (ny / mag) * scaled;
+    }
     stickNub.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
   };
 
@@ -2594,7 +2847,7 @@ if (stickZone && stickNub) {
     if (!t) return;
     touchInput.stickTouchId = t.identifier;
     stickZone.classList.add("active");
-    updateStickFromXY(t.clientX, t.clientY);
+    anchorStickAt(t.clientX, t.clientY);
   }, { passive: false });
 
   window.addEventListener("touchmove", (e) => {
@@ -2616,7 +2869,7 @@ if (stickZone && stickNub) {
     touchInput.stickPointerId = e.pointerId;
     try { stickZone.setPointerCapture(e.pointerId); } catch {}
     stickZone.classList.add("active");
-    updateStickFromXY(e.clientX, e.clientY);
+    anchorStickAt(e.clientX, e.clientY);
   });
   stickZone.addEventListener("pointermove", (e) => {
     if (e.pointerType === "touch" || e.pointerId !== touchInput.stickPointerId) return;
@@ -2915,6 +3168,38 @@ if (preview) {
     }
     state.tutorial.active = false;
     showSubtitle("* Tactical beam blinds small entities! Sealed vault ahead needs B-Soda Blast!", 10);
+  } else if (preview === "brightoaks") {
+    const boRoom = [...state.dungeon.rooms.values()].find((r) => r.specialRoom === "bright_oaks") || state.currentRoom;
+    boRoom.visited = true;
+    state.currentRoom = boRoom;
+    state.player.x = 186;
+    state.player.y = 82;
+    state.player.dir = "right";
+    state.tutorial.active = false;
+    showSubtitle("BRIGHT OAKS BOULEVARD\nEmpty houses, riderless bikes circling the cul-de-sac... and a roaring house fire ahead!", 10, true);
+  } else if (preview === "navarre") {
+    const nbRoom = [...state.dungeon.rooms.values()].find((r) => r.specialRoom === "navarre_beach") || state.currentRoom;
+    nbRoom.visited = true;
+    state.currentRoom = nbRoom;
+    state.dog.rescued = true;
+    state.player.x = ROOM_W / 2 + 12;
+    state.player.y = ROOM_H / 2;
+    state.dog.x = state.player.x - 18;
+    state.dog.y = state.player.y + 4;
+    state.tutorial.active = false;
+    showSubtitle("NAVARRE BEACH, FL\nWhite sugar sand, wooden pier, clear emerald water — swim under the bridge to reach the Exit TV!", 10, true);
+  } else if (preview === "cave") {
+    const cRoom = [...state.dungeon.rooms.values()].find((r) => r.mode === "topdown" && r.role !== "start") || state.currentRoom;
+    cRoom.visited = true;
+    cRoom.isDark = false;
+    state.currentRoom = cRoom;
+    state.dog.rescued = true;
+    state.player.x = ROOM_W / 2;
+    state.player.y = ROOM_H / 2 + 12;
+    state.dog.x = state.player.x - 20;
+    state.dog.y = state.player.y + 4;
+    state.tutorial.active = false;
+    showSubtitle("FLOOR 08 // CAVE SYSTEMS — Organic rocky cavern floor & walls!", 10, true);
   } else if (preview === "showcase") {
     const r = [...state.dungeon.rooms.values()].find((rm) => rm.easterEgg && rm.enemies.length > 0)
       || [...state.dungeon.rooms.values()].find((rm) => rm.easterEgg)

@@ -2210,12 +2210,14 @@ function wrapTextLines(ctx, text, maxW) {
 // Native Full-Screen Vertical Portrait CRT OSD (for edge-to-edge iPhone portrait!)
 // Docks compact HUD cleanly below the notch & top micro-bar, and lifts subtitles
 // comfortably above the semi-transparent bottom-left/bottom-right thumb controls.
-export function renderPortraitCRTOSD(ctx, state, time, W, H) {
+export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
   const room = state.currentRoom;
   const cfg = state.dungeon.levelConfig;
   const pl = state.player;
   const apexInRoom = state.dungeon.apex && state.dungeon.apex.roomKey === `${room.gx},${room.gy}`;
-  const topY = 48; // sits cleanly below Dynamic Island + translucent top utility pills!
+  const topY = layout ? layout.hudTopY : 18;
+  const viewTop = layout ? layout.viewTop : topY + 41;
+  const deckTopY = layout ? layout.deckTopY : H - 88;
 
   ctx.save();
 
@@ -2368,7 +2370,7 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H) {
     ctx.fillText(stripText.slice(0, 34), 9, topY + 47);
   }
 
-  // 3. Progressive Tutorial Banner (compact portrait width right under HUD!)
+  // 3. Progressive Tutorial Banner (sits cleanly at top edge of game viewport!)
   if (state.mode === "playing" && state.tutorial && state.tutorial.active) {
     const tut = state.tutorial;
     const step = tut.steps[tut.stepIdx];
@@ -2376,7 +2378,7 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H) {
       const isDone = tut.completeFlash > 0;
       const bw = W - 12;
       const bx = 6;
-      const by = topY + 42 + tutOffsetY;
+      const by = viewTop + 4;
       ctx.fillStyle = "rgba(8, 7, 18, 0.80)";
       ctx.fillRect(bx, by, bw, 25);
       ctx.strokeStyle = isDone ? "rgba(88, 255, 146, 0.95)" : "rgba(104, 242, 255, 0.78)";
@@ -2392,16 +2394,16 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H) {
     }
   }
 
-  // 4. Glowing CRT Subtitles (sits comfortably ABOVE the floating semi-transparent thumb controls!)
+  // 4. Glowing CRT Subtitles (docks cleanly along the bottom rim of the viewport, above the control deck!)
   if (state.mode !== "title" && state.subtitle && state.subtitleTimer > 0) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, state.subtitleTimer * 1.4);
-    ctx.font = "bold 7px monospace";
+    ctx.font = "bold 6.8px monospace";
     ctx.textAlign = "center";
-    const lines = wrapTextLines(ctx, state.subtitle, W - 24).slice(0, 3);
-    const baseY = H - 104 - (lines.length - 1) * 10;
+    const lines = wrapTextLines(ctx, state.subtitle, W - 20).slice(0, 3);
+    const baseY = deckTopY - 6 - (lines.length - 1) * 9.5;
     lines.forEach((line, idx) => {
-      const y = baseY + idx * 10;
+      const y = baseY + idx * 9.5;
       const suffix = idx === lines.length - 1 && Math.floor(time * 3.5) % 2 === 0 ? " █" : "";
       const txt = line + suffix;
       const tw = ctx.measureText(txt).width + 10;

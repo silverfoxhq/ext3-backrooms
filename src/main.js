@@ -1701,9 +1701,11 @@ function render(time) {
     glCanvas.clientHeight > glCanvas.clientWidth * 1.12;
 
   if (isPortraitFull) {
-    // True Full-Screen Vertical Portrait CRT with 2x Zoomed Smooth Follow-Camera!
-    const aspect = Math.max(1.25, Math.min(2.25, glCanvas.clientHeight / Math.max(1, glCanvas.clientWidth)));
-    const portW = 196;
+    // True Dedicated-Deck Vertical Handheld CRT (ZERO top gap & ZERO controls covering the action!)
+    const cw = Math.max(1, glCanvas.clientWidth);
+    const ch = Math.max(1, glCanvas.clientHeight);
+    const aspect = Math.max(1.25, Math.min(2.35, ch / cw));
+    const portW = 216;
     const portH = Math.round(portW * aspect);
     if (portCanvas.width !== portW || portCanvas.height !== portH) {
       portCanvas.width = portW;
@@ -1711,39 +1713,85 @@ function render(time) {
       portCtx.imageSmoothingEnabled = false;
     }
 
-    // Smooth horizontal follow-camera centered on player inside the 384-wide room!
-    const targetCamX = Math.max(0, Math.min(BASE_W - portW, ROOM_OX + state.player.x - portW / 2));
+    // Measure actual live top utility pills & bottom thumb controls in portCanvas coordinates!
+    const canvasRect = glCanvas.getBoundingClientRect();
+    const scaleY = portH / Math.max(1, canvasRect.height);
+    const topBarEl = document.querySelector(".touch-topbar");
+    const rightWingEl = document.querySelector(".touch-right-wing");
+    const leftWingEl = document.querySelector(".touch-left-wing");
+
+    let topBarBot = 16;
+    if (topBarEl) {
+      const r = topBarEl.getBoundingClientRect();
+      if (r.height > 0) topBarBot = Math.ceil((r.bottom - canvasRect.top) * scaleY);
+    }
+    let controlsTop = portH - 84;
+    if (rightWingEl && leftWingEl) {
+      const rr = rightWingEl.getBoundingClientRect();
+      const lr = leftWingEl.getBoundingClientRect();
+      const minTopPx = Math.min(rr.height > 0 ? rr.top : canvasRect.bottom, lr.height > 0 ? lr.top : canvasRect.bottom);
+      if (minTopPx < canvasRect.bottom) {
+        controlsTop = Math.floor((minTopPx - canvasRect.top) * scaleY);
+      }
+    }
+
+    const hudTopY = Math.max(14, Math.min(44, topBarBot + 3));
+    const hasStrip =
+      (state.dog && (state.dog.rescued || state.dog.treats > 0)) ||
+      (state.upgrades && (state.upgrades.spring_boots || state.upgrades.sonic_soda || state.upgrades.uv_lens));
+    const hudH = hasStrip ? 50 : 39;
+    const viewTop = hudTopY + hudH + 2;
+    const deckTopY = Math.max(viewTop + 132, Math.min(portH - 58, controlsTop - 4));
+    const viewH = Math.max(132, deckTopY - viewTop);
+
+    // Fill top bezel & dedicated bottom handheld controller faceplate
+    const bgCol = (state.currentRoom && state.currentRoom.palette && state.currentRoom.palette.outerBg) || "#0b0912";
+    portCtx.fillStyle = "#08070d";
+    portCtx.fillRect(0, 0, portW, portH);
+    portCtx.fillStyle = bgCol;
+    portCtx.fillRect(0, viewTop, portW, viewH);
+
+    // Fit the FULL vertical room (north door to south door, top Silo hatch to flooded basin!)
+    // cleanly inside [viewTop .. deckTopY] at 1:1 aspect ratio so NOTHING is ever covered by buttons!
+    const srcY = 16;
+    const srcH = 256; // full playable room + north/south walls (strips only empty outer black margin)
+    const fitScale = viewH / srcH;
+    const srcW = Math.max(184, Math.min(BASE_W, Math.round(portW / fitScale)));
+
+    const targetCamX = Math.max(0, Math.min(BASE_W - srcW, ROOM_OX + state.player.x - srcW / 2));
     if (state.transition) {
       portraitCam.x = targetCamX;
     } else {
-      portraitCam.x += (targetCamX - portraitCam.x) * 0.18;
+      portraitCam.x += (targetCamX - portraitCam.x) * 0.2;
     }
+    const camX = Math.max(0, Math.min(BASE_W - srcW, Math.round(portraitCam.x)));
 
-    // Fill edge-to-edge portrait background with the room's dark CRT wall color
-    const bgCol = (state.currentRoom && state.currentRoom.palette && state.currentRoom.palette.outerBg) || "#0b0912";
-    portCtx.fillStyle = bgCol;
-    portCtx.fillRect(0, 0, portW, portH);
-
-    // Place full 288px room height comfortably in the vertical sweet spot below Dynamic Island + HUD
-    const roomTopY = Math.max(88, Math.round((portH - BASE_H) * 0.58));
+    portCtx.imageSmoothingEnabled = false;
     portCtx.drawImage(
       bufCanvas,
-      Math.round(portraitCam.x), 0, portW, BASE_H,
-      0, roomTopY, portW, BASE_H
+      camX, srcY, srcW, srcH,
+      0, viewTop, portW, viewH
     );
 
-    // Subtle atmospheric vignette gradient behind the floating bottom controls
-    const botGrad = portCtx.createLinearGradient(0, portH - 120, 0, portH);
-    botGrad.addColorStop(0, "rgba(6, 5, 12, 0)");
-    botGrad.addColorStop(1, "rgba(6, 5, 12, 0.52)");
-    portCtx.fillStyle = botGrad;
-    portCtx.fillRect(0, portH - 120, portW, 120);
+    // Dedicated sleek Trinitron dark controller deck BELOW the game viewport
+    const deckGrad = portCtx.createLinearGradient(0, deckTopY, 0, portH);
+    deckGrad.addColorStop(0, "#151320");
+    deckGrad.addColorStop(0.18, "#0d0b14");
+    deckGrad.addColorStop(1, "#07060b");
+    portCtx.fillStyle = deckGrad;
+    portCtx.fillRect(0, deckTopY, portW, portH - deckTopY);
 
-    // Crisp portrait-native CRT OSD (HUD, minimap, tutorial, subtitles, overlays)
-    renderPortraitCRTOSD(portCtx, state, time, portW, portH);
+    // Crisp phosphor screen rim lines framing the unobstructed game screen
+    portCtx.fillStyle = "rgba(124, 240, 255, 0.26)";
+    portCtx.fillRect(0, viewTop, portW, 1);
+    portCtx.fillStyle = "rgba(255, 202, 86, 0.34)";
+    portCtx.fillRect(0, deckTopY, portW, 1);
 
-    // Gentle CRT curvature (0.24) so full-screen vertical phone glass never clips corners!
-    crt.render(portCanvas, time, state.tearBoost, state.flash, 0.24);
+    // Crisp portrait-native CRT OSD (HUD hugs right under top pills; subtitles hug bottom rim above deck!)
+    renderPortraitCRTOSD(portCtx, state, time, portW, portH, { hudTopY, viewTop, deckTopY });
+
+    // Gentle CRT curvature (0.18) so handheld vertical glass stays super crisp edge-to-edge
+    crt.render(portCanvas, time, state.tearBoost, state.flash, 0.18);
   } else {
     renderCRTOSD(bufCtx, state, time);
     if (outCanvas.width !== BASE_W || outCanvas.height !== BASE_H) {

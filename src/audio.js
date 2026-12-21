@@ -1593,4 +1593,29 @@ export class LiminalAudio {
       o.start(now + off); o.stop(now + off + 0.16);
     });
   }
+
+  playKidChatter(isBump = false) {
+    // Playful high-pitched little kid voices / giggles / "hey!" chirps for Bright Oaks Blvd!
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const count = isBump ? 1 : 2;
+    for (let i = 0; i < count; i++) {
+      const off = i * 0.085;
+      const o = this.ctx.createOscillator();
+      const bp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      const pitch = 520 + Math.random() * 340;
+      o.type = "triangle";
+      o.frequency.setValueAtTime(pitch, now + off);
+      o.frequency.exponentialRampToValueAtTime(pitch * (isBump ? 1.32 : 0.85 + Math.random() * 0.45), now + off + 0.075);
+      bp.type = "bandpass";
+      bp.frequency.value = 1450 + Math.random() * 550;
+      bp.Q.value = 3.0;
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(isBump ? 0.12 : 0.085, now + off + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.09);
+      o.connect(bp); bp.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.1);
+    }
+  }
 }

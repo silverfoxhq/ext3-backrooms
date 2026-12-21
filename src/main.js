@@ -475,6 +475,7 @@ function spawnParticles(x, y, colors, count = 12, speed = 58) {
 }
 
 function damagePlayer(amount = 1, msg = null) {
+  if (state.currentRoom?.specialRoom === "bright_oaks") return; // Bright Oaks Blvd is a 100% safe room!
   const pl = state.player;
   if (pl.invuln > 0) return;
   pl.hp -= amount;
@@ -793,18 +794,24 @@ function triggerInteract() {
       bo.kids = [];
       const quips = ["HAVE YOU READ THIS?", "EXCUSE ME!", "WAIT UP!", "LOOK!", "HEY!", "HOLD ON!", "HI!!"];
       for (let i = 0; i < 7; i++) {
+        const ang = (i / 7) * Math.PI * 2;
         bo.kids.push({
-          x: bo.oppositeHouse.x + (i - 3) * 8,
-          y: bo.oppositeHouse.y - (i % 2) * 10,
+          x: bo.oppositeHouse.x + Math.cos(ang) * 18,
+          y: bo.oppositeHouse.y + Math.sin(ang) * 12,
           vx: 0,
           vy: 0,
+          orbitAngle: ang,
+          orbitDir: i % 2 === 0 ? 1 : -1,
+          swoopPhase: i * 1.35,
+          peelTimer: 0,
           shirt: ["#4ca8ff", "#ff6888", "#68e88c", "#ffbe48", "#c278ff", "#5ceeff", "#ff8248"][i],
           bubble: quips[i],
           phase: i * 1.1,
           carried: false,
         });
       }
-      audio.playEasterEgg("chime");
+      bo.chatterCd = 0.25;
+      audio.playKidChatter(false);
       triggerHaptic("pulse");
       state.shake = Math.max(state.shake, 3.0);
       showSubtitle("* You poke the house fire on Bright Oaks Blvd.\n  Across the street, the front door bursts open — 7 kids holding Bibles are sprinting straight at you!", 7.0, true);
@@ -1248,7 +1255,7 @@ function updateApexStalker(dt) {
             if (!aRoom.doors[d.k]) continue;
             const nk = `${aRoom.gx + d.dx},${aRoom.gy + d.dy}`;
             const nb = state.dungeon.rooms.get(nk);
-            if (nb && nb.role !== "start" && nb.mode !== "sidescroll") {
+            if (nb && nb.role !== "start" && nb.mode !== "sidescroll" && !nb.specialRoom) {
               const distToPl = Math.abs(nb.gx - curRoom.gx) + Math.abs(nb.gy - curRoom.gy);
               neighbors.push({ key: nk, dist: distToPl, fromDx: -d.dx, fromDy: -d.dy });
             }
@@ -1610,6 +1617,7 @@ function update(dt) {
   if (room.isDark && pl.battery < 25 && state.dog.assistTimer <= 0 && state.dog.rescued) sanityDrain += 1.4; // Glowing poodle comforts you in the dark!
   if (levelRuleId === "motion" && state.motionNightBlend > 0.62) sanityDrain += 1.6;
   if (apexHere) sanityDrain += 2.6;
+  if (room.specialRoom === "bright_oaks") sanityDrain = -0.8; // Bright Oaks Blvd is a safe sanctuary room!
   pl.sanity = Math.max(0, Math.min(100, pl.sanity - sanityDrain * dt));
 
   // Low Sanity CRT hallucination effects!
@@ -1751,21 +1759,64 @@ function update(dt) {
     }
     if (bo.phase === "kids") {
       bo.timer -= dt;
-      for (const k of bo.kids) {
+      bo.chatterCd = Math.max(0, (bo.chatterCd || 0) - dt);
+      if (bo.chatterCd <= 0) {
+        bo.chatterCd = 0.42 + Math.random() * 0.45;
+        audio.playKidChatter(false);
+      }
+
+      // Bee-swarm movement: kids spread out, buzz in orbits around you, swoop in to bump you, and peel back out!
+      for (let i = 0; i < bo.kids.length; i++) {
+        const k = bo.kids[i];
+        k.orbitAngle = (k.orbitAngle || 0) + k.orbitDir * (2.6 + (i % 3) * 0.45) * dt;
+        k.peelTimer = Math.max(0, (k.peelTimer || 0) - dt);
+
+        // Swoop in close to bump, then peel back out into a wide buzzing ring so all 7 stay clearly spread out!
+        const swooping = k.peelTimer <= 0 && Math.sin(state.elapsed * 2.5 + k.swoopPhase) > 0.32;
+        const targetDist = swooping ? 10 : 32 + (i % 3) * 11;
+        const tx = pl.x + Math.cos(k.orbitAngle) * targetDist;
+        const ty = pl.y + Math.sin(k.orbitAngle) * targetDist;
+
+        let ax = (tx - k.x) * 4.2;
+        let ay = (ty - k.y) * 4.2;
+
+        // Strong kid-to-kid separation so they NEVER bunch into one blob!
+        for (let j = 0; j < bo.kids.length; j++) {
+          if (i === j) continue;
+          const o = bo.kids[j];
+          const sdx = k.x - o.x;
+          const sdy = k.y - o.y;
+          const sd = Math.hypot(sdx, sdy) || 0.1;
+          if (sd < 28) {
+            const push = ((28 - sd) / 28) * 320;
+            ax += (sdx / sd) * push;
+            ay += (sdy / sd) * push;
+          }
+        }
+
+        k.vx = (k.vx || 0) * 0.84 + ax * dt;
+        k.vy = (k.vy || 0) * 0.84 + ay * dt;
+        const vMag = Math.hypot(k.vx, k.vy);
+        if (vMag > 118) { k.vx = (k.vx / vMag) * 118; k.vy = (k.vy / vMag) * 118; }
+        k.x = Math.max(18, Math.min(ROOM_W - 18, k.x + k.vx * dt));
+        k.y = Math.max(20, Math.min(ROOM_H - 18, k.y + k.vy * dt));
+
+        // Playfully bump & jostle the player around (zero damage + funny kid bump chirp!)
         const dx = pl.x - k.x;
         const dy = pl.y - k.y;
         const d = Math.hypot(dx, dy) || 1;
-        const sp = 84 + Math.sin(state.elapsed * 7 + k.phase) * 12;
-        k.x += (dx / d) * sp * dt;
-        k.y += (dy / d) * sp * dt;
-        // Playfully bump & jostle the player around (zero damage!)
-        if (d < 14) {
+        if (d < 15) {
           const nx = dx / d;
           const ny = dy / d;
-          pl.x = Math.max(16, Math.min(ROOM_W - 16, pl.x + nx * 120 * dt));
-          pl.y = Math.max(16, Math.min(ROOM_H - 16, pl.y + ny * 120 * dt));
-          k.x -= nx * 42 * dt;
-          k.y -= ny * 42 * dt;
+          pl.x = Math.max(16, Math.min(ROOM_W - 16, pl.x + nx * 135 * dt));
+          pl.y = Math.max(16, Math.min(ROOM_H - 16, pl.y + ny * 135 * dt));
+          k.vx = -nx * 96;
+          k.vy = -ny * 96;
+          k.peelTimer = 0.85; // peel back out into the swarm after bumping!
+          if (bo.chatterCd < 0.25) {
+            bo.chatterCd = 0.35;
+            audio.playKidChatter(true);
+          }
         }
       }
       if (bo.timer <= 0) {
@@ -3168,15 +3219,42 @@ if (preview) {
     }
     state.tutorial.active = false;
     showSubtitle("* Tactical beam blinds small entities! Sealed vault ahead needs B-Soda Blast!", 10);
-  } else if (preview === "brightoaks") {
+  } else if (preview === "brightoaks" || preview === "brightoaks_kids") {
     const boRoom = [...state.dungeon.rooms.values()].find((r) => r.specialRoom === "bright_oaks") || state.currentRoom;
     boRoom.visited = true;
     state.currentRoom = boRoom;
-    state.player.x = 186;
-    state.player.y = 82;
+    state.player.x = preview === "brightoaks_kids" ? 156 : 186;
+    state.player.y = preview === "brightoaks_kids" ? 108 : 82;
     state.player.dir = "right";
     state.tutorial.active = false;
-    showSubtitle("BRIGHT OAKS BOULEVARD\nEmpty houses, riderless bikes circling the cul-de-sac... and a roaring house fire ahead!", 10, true);
+    if (preview === "brightoaks_kids" && boRoom.brightOaks) {
+      const bo = boRoom.brightOaks;
+      bo.phase = "kids";
+      bo.timer = 7.4;
+      bo.kids = [];
+      const quips = ["HAVE YOU READ THIS?", "EXCUSE ME!", "WAIT UP!", "LOOK!", "HEY!", "HOLD ON!", "HI!!"];
+      for (let i = 0; i < 7; i++) {
+        const ang = (i / 7) * Math.PI * 2;
+        const r = 34 + (i % 3) * 11;
+        bo.kids.push({
+          x: state.player.x + Math.cos(ang) * r,
+          y: state.player.y + Math.sin(ang) * r,
+          vx: 0,
+          vy: 0,
+          orbitAngle: ang,
+          orbitDir: i % 2 === 0 ? 1 : -1,
+          swoopPhase: i * 1.35,
+          peelTimer: 0,
+          shirt: ["#4ca8ff", "#ff6888", "#68e88c", "#ffbe48", "#c278ff", "#5ceeff", "#ff8248"][i],
+          bubble: quips[i],
+          phase: i * 1.1,
+          carried: false,
+        });
+      }
+      showSubtitle("BRIGHT OAKS BOULEVARD — SAFE ROOM\n7 kids holding Bibles are buzzing around you like bees!", 10, false);
+    } else {
+      showSubtitle("BRIGHT OAKS BOULEVARD\nEmpty houses, riderless bikes circling the cul-de-sac... and a roaring house fire ahead!", 10, true);
+    }
   } else if (preview === "navarre") {
     const nbRoom = [...state.dungeon.rooms.values()].find((r) => r.specialRoom === "navarre_beach") || state.currentRoom;
     nbRoom.visited = true;

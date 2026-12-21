@@ -161,6 +161,7 @@ const state = {
   trails: [],
   subtitle: "",
   subtitleTimer: 0,
+  subtitleSticky: false,
   tearBoost: 0,
   flash: 0,
   drawPlayerInThisRoom: true,
@@ -307,9 +308,79 @@ function triggerHaptic(kind) {
   } catch {}
 }
 
-function showSubtitle(text, duration = 4.6) {
-  state.subtitle = text;
-  state.subtitleTimer = duration;
+const crtDialogEl = document.getElementById("crt-dialog");
+const crtDialogTextEl = document.getElementById("crt-dialog-text");
+const crtDialogHintEl = document.getElementById("crt-dialog-hint");
+let lastDialogVisible = false;
+let lastDialogText = "";
+let lastDialogSticky = false;
+let lastDialogBottom = "";
+
+function dismissSubtitle() {
+  state.subtitle = "";
+  state.subtitleTimer = 0;
+  state.subtitleSticky = false;
+  syncDialogUI();
+}
+
+function showSubtitle(text, duration = 6.8, sticky = null) {
+  state.subtitle = String(text || "");
+  // Auto-pin narrative / terminal / multi-line / Deltarune (* ...) messages so players NEVER miss text!
+  const shouldStick =
+    typeof sticky === "boolean"
+      ? sticky
+      : (duration >= 5.0 || state.subtitle.includes("\n") || state.subtitle.trim().startsWith("*"));
+  state.subtitleSticky = shouldStick;
+  state.subtitleTimer = shouldStick ? 9999 : Math.max(duration, 6.2);
+  syncDialogUI();
+}
+
+function syncDialogUI(deckBottomCssPx = null) {
+  if (!crtDialogEl || !crtDialogTextEl || !crtDialogHintEl) return;
+  const visible =
+    state.mode !== "title" &&
+    !state.paused &&
+    !state.storyCard &&
+    Boolean(state.subtitle) &&
+    (state.subtitleSticky || state.subtitleTimer > 0);
+  if (visible !== lastDialogVisible) {
+    crtDialogEl.classList.toggle("hidden", !visible);
+    lastDialogVisible = visible;
+  }
+  if (!visible) return;
+  if (state.subtitle !== lastDialogText) {
+    crtDialogTextEl.textContent = state.subtitle;
+    lastDialogText = state.subtitle;
+  }
+  if (state.subtitleSticky !== lastDialogSticky) {
+    crtDialogEl.classList.toggle("sticky", state.subtitleSticky);
+    crtDialogHintEl.textContent = state.subtitleSticky ? "TAP TO CONTINUE ×" : "TAP TO DISMISS ×";
+    lastDialogSticky = state.subtitleSticky;
+  }
+  if (touchInput.active && typeof deckBottomCssPx === "number") {
+    const bStr = `${Math.max(120, Math.round(deckBottomCssPx))}px`;
+    if (bStr !== lastDialogBottom) {
+      crtDialogEl.style.bottom = bStr;
+      lastDialogBottom = bStr;
+    }
+  } else if (!touchInput.active && lastDialogBottom !== "84px") {
+    crtDialogEl.style.bottom = "84px";
+    lastDialogBottom = "84px";
+  }
+}
+
+if (crtDialogEl) {
+  const onDismiss = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dismissSubtitle();
+    triggerHaptic("crank");
+  };
+  crtDialogEl.addEventListener("touchstart", onDismiss, { passive: false });
+  crtDialogEl.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") return;
+    onDismiss(e);
+  });
 }
 
 function spawnParticles(x, y, colors, count = 12, speed = 58) {
@@ -815,6 +886,7 @@ function checkDoorTransitions() {
   state.tearBoost = Math.max(state.tearBoost, prevMode !== nextRoom.mode ? 0.92 : 0.72);
   audio.playTransition();
   completeTutorialStep("explore");
+  dismissSubtitle();
 
   const nextKey = `${nextRoom.gx},${nextRoom.gy}`;
   if (state.dungeon.apex && state.dungeon.apex.roomKey === nextKey) {
@@ -1164,7 +1236,10 @@ function updateDogCompanion(dt, room, pl) {
 function update(dt) {
   state.tearBoost = Math.max(0, state.tearBoost - dt * 1.45);
   state.flash = Math.max(0, state.flash - dt * 3.2);
-  if (state.subtitleTimer > 0 && !state.paused) state.subtitleTimer = Math.max(0, state.subtitleTimer - dt);
+  if (state.subtitleTimer > 0 && !state.subtitleSticky && !state.paused) {
+    state.subtitleTimer = Math.max(0, state.subtitleTimer - dt);
+  }
+  syncDialogUI();
 
   if (state.mode !== "playing" || state.paused) return;
   state.elapsed += dt;
@@ -1593,8 +1668,8 @@ function update(dt) {
         e.dashTimer -= dt;
         moveWithCollision(room, e, e.vx * dt, e.vy * dt, 7, true);
       }
-    } else if (e.type === "watcher") {
-      // Hovers at mid-range and fires slow dodgeable static orbs
+    } else if (e.type === "watcher" || e.type === "smiler") {
+      // Smiler: hovers at mid-range and fires slow dodgeable static orbs
       if (dist > 90) moveWithCollision(room, e, (dx / dist) * 24 * dt, (dy / dist) * 24 * dt, 8, false);
       e.actionCd -= dt;
       if (e.actionCd <= 0 && dist < 190) {
@@ -1607,8 +1682,42 @@ function update(dt) {
           life: 2.6,
         });
       }
+    } else if (e.type === "hound") {
+      // Backrooms Hound: fast crouched hunter (recoils hard when blinded by flashlight!)
+      const sp = 52 + Math.min(20, state.dungeon.floorNum * 0.32);
+      moveWithCollision(room, e, (dx / dist) * sp * dt, (dy / dist) * sp * dt, 8, true);
+    } else if (e.type === "duller") {
+      // Backrooms Duller: Weeping-Angel style — glides ONLY when your back is turned!
+      const toE = Math.atan2(e.y - pl.y, e.x - pl.x);
+      let lookDiff = toE - beamAim;
+      while (lookDiff > Math.PI) lookDiff -= Math.PI * 2;
+      while (lookDiff < -Math.PI) lookDiff += Math.PI * 2;
+      const playerLookingAt = Math.abs(lookDiff) < 0.72 && dist < 145;
+      if (!playerLookingAt) {
+        const sp = 54 + Math.min(20, state.dungeon.floorNum * 0.28);
+        moveWithCollision(room, e, (dx / dist) * sp * dt, (dy / dist) * sp * dt, 8, false);
+      }
+    } else if (e.type === "faceling") {
+      // Backrooms Faceling: wanders calmly until startled up close, then rushes!
+      if (!e.awake) {
+        if (dist < 56) e.awake = true;
+        else {
+          const wanderA = Math.sin(state.elapsed * 0.8 + e.phase) * Math.PI;
+          moveWithCollision(room, e, Math.cos(wanderA) * 18 * dt, Math.sin(wanderA) * 18 * dt, 8, true);
+        }
+      } else {
+        const sp = 48 + Math.min(18, state.dungeon.floorNum * 0.25);
+        moveWithCollision(room, e, (dx / dist) * sp * dt, (dy / dist) * sp * dt, 8, true);
+      }
+    } else if (e.type === "wretch") {
+      // Backrooms Wretch / Insanity: relentless hunter that drains Sanity on contact!
+      const sp = 56 + Math.min(22, state.dungeon.floorNum * 0.30);
+      const zig = Math.sin(state.elapsed * 7 + e.phase) * 0.28;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      moveWithCollision(room, e, (nx - ny * zig) * sp * dt, (ny + nx * zig) * sp * dt, 8, true);
     } else {
-      // Phantom glides through walls
+      // Deathmoth (phantom) glides through walls
       const sp = 35 + Math.min(22, state.dungeon.floorNum * 0.3);
       const sway = Math.sin(state.elapsed * 3.5 + e.phase) * 0.45;
       const nx = dx / dist;
@@ -1619,6 +1728,7 @@ function update(dt) {
 
     if (dist < 14 && pl.invuln <= 0) {
       damagePlayer(1);
+      if (e.type === "wretch") pl.sanity = Math.max(0, pl.sanity - 12);
     }
   }
 
@@ -1705,7 +1815,7 @@ function render(time) {
     const cw = Math.max(1, glCanvas.clientWidth);
     const ch = Math.max(1, glCanvas.clientHeight);
     const aspect = Math.max(1.25, Math.min(2.35, ch / cw));
-    const portW = 216;
+    const portW = 240;
     const portH = Math.round(portW * aspect);
     if (portCanvas.width !== portW || portCanvas.height !== portH) {
       portCanvas.width = portW;
@@ -1726,14 +1836,18 @@ function render(time) {
       if (r.height > 0) topBarBot = Math.ceil((r.bottom - canvasRect.top) * scaleY);
     }
     let controlsTop = portH - 84;
+    let controlsTopCss = canvasRect.bottom - 160;
     if (rightWingEl && leftWingEl) {
       const rr = rightWingEl.getBoundingClientRect();
       const lr = leftWingEl.getBoundingClientRect();
       const minTopPx = Math.min(rr.height > 0 ? rr.top : canvasRect.bottom, lr.height > 0 ? lr.top : canvasRect.bottom);
       if (minTopPx < canvasRect.bottom) {
+        controlsTopCss = minTopPx;
         controlsTop = Math.floor((minTopPx - canvasRect.top) * scaleY);
       }
     }
+    // Keep the Retina #crt-dialog docked cleanly right above the bottom controller deck!
+    syncDialogUI(window.innerHeight - controlsTopCss + 10);
 
     const hudTopY = Math.max(14, Math.min(44, topBarBot + 3));
     const hasStrip =
@@ -1787,11 +1901,17 @@ function render(time) {
     portCtx.fillStyle = "rgba(255, 202, 86, 0.34)";
     portCtx.fillRect(0, deckTopY, portW, 1);
 
-    // Crisp portrait-native CRT OSD (HUD hugs right under top pills; subtitles hug bottom rim above deck!)
+    // Crisp portrait-native CRT OSD (HUD hugs right under top pills; subtitles render in crisp Retina DOM!)
     renderPortraitCRTOSD(portCtx, state, time, portW, portH, { hudTopY, viewTop, deckTopY });
 
-    // Gentle CRT curvature (0.18) so handheld vertical glass stays super crisp edge-to-edge
-    crt.render(portCanvas, time, state.tearBoost, state.flash, 0.18);
+    // Lighter blur & chroma split on small vertical mobile screens so HUD & pixel art stay razor-sharp!
+    const savedBlur = crt.params.edgeBlur;
+    const savedChroma = crt.params.chroma;
+    crt.params.edgeBlur = savedBlur * 0.42;
+    crt.params.chroma = savedChroma * 0.45;
+    crt.render(portCanvas, time, state.tearBoost, state.flash, 0.16);
+    crt.params.edgeBlur = savedBlur;
+    crt.params.chroma = savedChroma;
   } else {
     renderCRTOSD(bufCtx, state, time);
     if (outCanvas.width !== BASE_W || outCanvas.height !== BASE_H) {

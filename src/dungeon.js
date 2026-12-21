@@ -441,9 +441,72 @@ function buildRoomInterior(room, rng, levelConfig) {
   const midC = Math.floor(ROOM_COLS / 2); // 6
   const midR = Math.floor(ROOM_ROWS / 2); // 4
   const theme = room.theme;
+  const arch = levelConfig.layoutArchetype || theme;
 
-  // 1. Theme-specific architectural layout
-  if (theme === THEME_FAMILIES.POOLROOMS) {
+  // 1. Level-Specific Architectural Layout (unique room geometry across Levels 00..19!)
+  if (arch === "matrix_chamber") {
+    // Level 12: Matrix — stark symmetrical white test chamber with minimalist central plinths & glitch edges
+    grid[2][2] = TILE.GLITCH_WALL; grid[2][10] = TILE.GLITCH_WALL;
+    grid[6][2] = TILE.GLITCH_WALL; grid[6][10] = TILE.GLITCH_WALL;
+    if (rng() < 0.6) { grid[midR][3] = TILE.PILLAR; grid[midR][9] = TILE.PILLAR; }
+  } else if (arch === "warehouse_bays") {
+    // Level 01: Habitable Zone — wide concrete loading bays & stacked pallet aisles
+    for (const c of [3, 9]) {
+      grid[1][c] = TILE.PILLAR; grid[2][c] = TILE.PILLAR;
+      grid[6][c] = TILE.PILLAR; grid[7][c] = TILE.PILLAR;
+    }
+    if (rng() < 0.45) { grid[3][5] = TILE.WATER; grid[3][7] = TILE.WATER; }
+  } else if (arch === "generator_hall") {
+    // Level 03: Electrical Station — twin high-voltage transformer banks & conduit trenches
+    for (let r = 2; r <= 6; r += 2) {
+      grid[r][3] = TILE.PIPE; grid[r][9] = TILE.PIPE;
+    }
+    grid[2][midC] = TILE.GLITCH_WALL; grid[6][midC] = TILE.GLITCH_WALL;
+  } else if (arch === "cubicle_grid") {
+    // Level 04: Abandoned Office — tidy rows of office cubicle walls & rainy window puddles
+    for (const [r, c] of [[2, 2], [2, 4], [2, 8], [2, 10], [6, 2], [6, 4], [6, 8], [6, 10]]) {
+      grid[r][c] = TILE.PILLAR;
+    }
+    if (rng() < 0.5) { grid[1][5] = TILE.WATER; grid[1][7] = TILE.WATER; }
+  } else if (arch === "apartment_corridor") {
+    // Level 13: Infinite Apartments — long parallel interior walls with doorways punched through
+    for (let c = 2; c <= 10; c++) {
+      if (c !== 4 && c !== midC && c !== 8) {
+        grid[2][c] = TILE.PILLAR;
+        grid[6][c] = TILE.PILLAR;
+      }
+    }
+  } else if (arch === "scifi_corridor") {
+    // Level 15: Futuristic Halls — angular starship bulkhead ribs & plasma conduit bays
+    grid[1][3] = TILE.PIPE; grid[1][9] = TILE.PIPE;
+    grid[7][3] = TILE.PIPE; grid[7][9] = TILE.PIPE;
+    grid[3][2] = TILE.GLITCH_WALL; grid[5][2] = TILE.GLITCH_WALL;
+    grid[3][10] = TILE.GLITCH_WALL; grid[5][10] = TILE.GLITCH_WALL;
+  } else if (arch === "chasm_bridges" || arch === "cavern_tunnels") {
+    // Level 08 & 16: Cavern Tunnels / Altered Topography — narrow rock bridges over deep chasms!
+    for (const [r, c] of [[1, 1], [1, 2], [1, 10], [1, 11], [7, 1], [7, 2], [7, 10], [7, 11]]) {
+      grid[r][c] = arch === "chasm_bridges" ? TILE.PIT : TILE.PILLAR;
+    }
+    if (rng() < 0.65) {
+      grid[3][3] = TILE.CRACKED; grid[3][9] = TILE.CRACKED;
+      grid[5][3] = TILE.CRACKED; grid[5][9] = TILE.CRACKED;
+    }
+  } else if (arch === "carrier_deck") {
+    // Level 17: The Carrier — flooded steel hangar strips flanked by heavy industrial pipes
+    for (let r = 1; r <= 7; r++) {
+      if (r !== midR) { grid[r][1] = TILE.WATER; grid[r][11] = TILE.WATER; }
+    }
+    grid[2][4] = TILE.PIPE; grid[2][8] = TILE.PIPE;
+    grid[6][4] = TILE.PIPE; grid[6][8] = TILE.PIPE;
+  } else if (arch === "attic_rafters") {
+    // Level 19: Attic Floorboards — creaky timber rafters with brittle cracked boards between joists!
+    for (let c = 2; c <= 10; c += 2) {
+      grid[2][c] = TILE.CRACKED;
+      grid[6][c] = TILE.CRACKED;
+    }
+    grid[3][2] = TILE.PILLAR; grid[3][10] = TILE.PILLAR;
+    grid[5][2] = TILE.PILLAR; grid[5][10] = TILE.PILLAR;
+  } else if (theme === THEME_FAMILIES.POOLROOMS) {
     const v = Math.floor(rng() * 3);
     if (room.role === "start" || v === 0) {
       for (let r = 2; r <= 6; r++) {
@@ -856,12 +919,13 @@ function buildRoomInterior(room, rng, levelConfig) {
       1 + Math.floor(rng() * 2);
     const count = Math.min(5, baseCount + Math.floor(levelConfig.num / 35));
 
+    // Use each level's canonical Backrooms Wiki entity roster (8 distinct entities across LV00..LV19!)
     const pool =
-      theme === THEME_FAMILIES.MOONLIT || theme === THEME_FAMILIES.LIGHTS_OUT
-        ? ["phantom", "skitter", "watcher"]
-        : theme === THEME_FAMILIES.ARCADE || theme === THEME_FAMILIES.GLITCH_VOID
-        ? ["watcher", "phantom", "skitter", "smudge"]
-        : ["smudge", "skitter", "phantom", "watcher"];
+      (levelConfig.entities && levelConfig.entities.length > 0)
+        ? levelConfig.entities
+        : theme === THEME_FAMILIES.MOONLIT || theme === THEME_FAMILIES.LIGHTS_OUT
+        ? ["smiler", "wretch", "hound"]
+        : ["smudge", "skitter", "phantom", "duller", "faceling"];
 
     let placed = 0;
     for (let tries = 0; tries < 60 && placed < count; tries++) {
@@ -870,8 +934,8 @@ function buildRoomInterior(room, rng, levelConfig) {
       if (Math.abs(c - midC) <= 1 && Math.abs(r - midR) <= 1) continue;
       if (grid[r][c] > TILE.WATER) continue;
       const pos = tileCenter(c, r);
-      const type = pool[Math.floor(rng() * pool.length)];
-      const hp = type === "smudge" ? 3 : type === "watcher" ? 3 : 2;
+      const type = pool[(placed + Math.floor(rng() * pool.length)) % pool.length];
+      const hp = (type === "smudge" || type === "watcher" || type === "smiler" || type === "wretch") ? 3 : 2;
       room.enemies.push({
         type,
         x: pos.x,
@@ -880,7 +944,7 @@ function buildRoomInterior(room, rng, levelConfig) {
         vy: 0,
         hp,
         maxHp: hp,
-        awake: type !== "smudge",
+        awake: type !== "smudge" && type !== "faceling",
         stunTimer: 0,
         hitFlash: 0,
         actionCd: 1.0 + rng() * 1.2,
@@ -892,9 +956,9 @@ function buildRoomInterior(room, rng, levelConfig) {
   }
 }
 
-// Purposeful 2D Side-Scroller Silo / Ladder Shaft Builder!
-// Every ladder leads directly to either a real exit hatch OR a rewarding upper loft/vault!
-// Also includes a high Spring-Boots Secret Loft (Animal Well "I need an upgrade!" teaser!).
+// Purposeful Multi-Biome 2D Side-Scroller Platformer Builder!
+// 6 distinct visual styles + 4 varied platform/ladder layouts so NO two adjacent levels share the same shaft!
+// Every ladder leads directly to either a real exit hatch OR a rewarding upper loft/vault.
 function buildSideScrollSiloRoom(room, rng, levelConfig) {
   const grid = Array.from({ length: ROOM_ROWS }, () => Array(ROOM_COLS).fill(TILE.FLOOR));
   room.grid = grid;
@@ -912,67 +976,32 @@ function buildSideScrollSiloRoom(room, rng, levelConfig) {
   const H = ROOM_ROWS * TILE_SIZE; // 216
   const groundY = H - 22;          // 194
 
-  // Flooded slow-wading water trench across the lower silo floor!
-  room.waterZone = { x: 86, w: 140, y: groundY - 4, h: 26 };
+  room.siloStyle = levelConfig.siloStyle || "pipe_silo";
+  const layoutList = ["twin_silo", "zigzag_racks", "grand_atrium", "split_towers"];
+  // Pick level's signature layout (and vary if a level has multiple platformer rooms!)
+  const roomSalt = Math.abs(room.gx * 3 + room.gy * 5);
+  const baseIdx = Math.max(0, layoutList.indexOf(levelConfig.siloLayout || "twin_silo"));
+  room.siloLayout = layoutList[(baseIdx + roomSalt) % layoutList.length];
 
-  // Multi-tier Mario-style catwalk platforms (every reachable platform has a clear purpose!)
-  room.platforms = [
-    { x: 0, y: groundY, w: W, h: 22, solidFloor: true }, // Bottom floor
-    { x: 12, y: 142, w: 112, h: 9 },                     // Mid-left catwalk
-    { x: 188, y: 142, w: 112, h: 9 },                    // Mid-right catwalk
-    { x: 88, y: 94, w: 136, h: 9 },                      // Center bridge
-    { x: 14, y: 50, w: 86, h: 9 },                       // High-left supply loft (has ladder!)
-    { x: 212, y: 34, w: 84, h: 9, springVault: true },   // High-right SPRING BOOTS Secret Vault!
-  ];
+  // Give each platformer style its own fitting hazard tag!
+  const STYLE_TAGS = {
+    pipe_silo: "STEAM SILO [2D CLIMB]",
+    warehouse_racks: "STORAGE RACKS [2D CLIMB]",
+    hotel_atrium: "ATRIUM BALCONIES [2D]",
+    aquatic_tower: "DIVING TOWER [2D]",
+    cavern_shaft: "MINE SHAFT [2D CLIMB]",
+    whimsy_climb: levelConfig.num === 10 ? "BARN RAFTERS [2D]" :
+      levelConfig.num === 18 ? "JUNGLE GYM [2D]" :
+      levelConfig.num === 12 ? "MATRIX GRID [2D]" : "FIRE ESCAPE [2D]",
+  };
+  room.hazardTag = STYLE_TAGS[room.siloStyle] || "VERTICAL SHAFT [2D]";
 
-  // Purposeful Climbable Ladders — NEVER end into an empty blank ceiling!
-  room.ladders = [
-    { x: 56, yTop: 140, yBot: groundY, w: 18 },   // Bottom -> Mid-left
-    { x: 240, yTop: 140, yBot: groundY, w: 18 },  // Bottom -> Mid-right
-    { x: 108, yTop: 92, yBot: 144, w: 18 },       // Mid-left -> Center bridge
-    { x: 190, yTop: 92, yBot: 144, w: 18 },       // Mid-right -> Center bridge
-    { x: 40, yTop: 48, yBot: 144, w: 18 },        // Mid-left -> High-left supply loft!
-  ];
-
-  if (room.doors.N) {
-    // North door exists: central ladder climbs directly into the illuminated TOP HATCH!
-    room.ladders.push({ x: 147, yTop: 8, yBot: 96, w: 18 });
-  } else {
-    // No North door: build an Upper Observation Deck right at the top of the central ladder
-    // with a guaranteed reward so climbing it ALWAYS leads somewhere meaningful!
-    room.platforms.push({ x: 114, y: 48, w: 84, h: 9 });
-    room.ladders.push({ x: 147, yTop: 46, yBot: 96, w: 18 });
-    room.pickups.push({
-      type: room.role === "tape" ? "tape" : "treat",
-      x: W / 2,
-      y: 34,
-      collected: false,
-      label: `TAPE // ${levelConfig.code}-${room.id}`,
-    });
-  }
-
-  // Pickups perched rewardingly on upper platforms!
-  if (room.role === "tape" && room.doors.N) {
-    room.pickups.push({
-      type: "tape",
-      x: W / 2,
-      y: 78,
-      collected: false,
-      label: `TAPE // ${levelConfig.code}-${room.id}`,
-    });
-  }
-  room.pickups.push({ type: "almond", x: 54, y: 36, collected: false });
-  // High-right Spring Boots Secret Vault reward (double-jump up from Center Bridge!)
-  room.pickups.push({ type: "battery", x: 238, y: 20, collected: false, springReward: true });
-  room.pickups.push({ type: "treat", x: 270, y: 20, collected: false, springReward: true });
-
-  // Small patrolling platformer enemy on the center bridge
-  const enemyType = rng() < 0.5 ? "skitter" : "smudge";
-  room.enemies.push({
-    type: enemyType,
-    x: W / 2 + 24,
-    y: 86,
-    vx: 36,
+  const enemyPool = (levelConfig.entities && levelConfig.entities.length) ? levelConfig.entities : ["skitter", "hound", "smudge"];
+  const pickPatrolEnemy = (x, y, minX, maxX) => ({
+    type: enemyPool[Math.floor(rng() * enemyPool.length)],
+    x,
+    y,
+    vx: 36 + Math.min(20, levelConfig.num * 0.4),
     vy: 0,
     hp: 2,
     maxHp: 2,
@@ -982,9 +1011,145 @@ function buildSideScrollSiloRoom(room, rng, levelConfig) {
     actionCd: 1.0,
     dashTimer: 0,
     phase: rng() * Math.PI * 2,
-    patrolMinX: 96,
-    patrolMaxX: 214,
+    patrolMinX: minX,
+    patrolMaxX: maxX,
   });
+
+  if (room.siloLayout === "zigzag_racks") {
+    // LAYOUT B: Zigzag Warehouse / Fire-Escape Switchback Racks!
+    room.waterZone = room.siloStyle === "aquatic_tower"
+      ? { x: 40, w: 232, y: groundY - 4, h: 26 }
+      : { x: 140, w: 120, y: groundY - 4, h: 26 };
+    room.platforms = [
+      { x: 0, y: groundY, w: W, h: 22, solidFloor: true },
+      { x: 14, y: 148, w: 158, h: 9 },                     // Lower-left wide shelf
+      { x: 138, y: 106, w: 158, h: 9 },                    // Mid-right wide shelf
+      { x: 18, y: 64, w: 154, h: 9 },                      // High-left walkway
+      { x: 214, y: 36, w: 82, h: 9, springVault: true },   // High-right SPRING BOOTS Secret Loft!
+    ];
+    room.ladders = [
+      { x: 46, yTop: 146, yBot: groundY, w: 18 },          // Bottom -> Lower-left
+      { x: 150, yTop: 104, yBot: 150, w: 18 },             // Lower-left -> Mid-right
+      { x: 148, yTop: 62, yBot: 108, w: 18 },              // Mid-right -> High-left
+    ];
+    if (room.doors.N) {
+      room.ladders.push({ x: 147, yTop: 8, yBot: 66, w: 18 }); // High-left -> TOP HATCH!
+    } else {
+      room.pickups.push({ type: room.role === "tape" ? "tape" : "treat", x: 52, y: 50, collected: false, label: `TAPE // ${levelConfig.code}-${room.id}` });
+    }
+    if (room.role === "tape" && room.doors.N) {
+      room.pickups.push({ type: "tape", x: 244, y: 92, collected: false, label: `TAPE // ${levelConfig.code}-${room.id}` });
+    }
+    room.pickups.push({ type: "almond", x: 92, y: 50, collected: false });
+    room.pickups.push({ type: "battery", x: 238, y: 22, collected: false, springReward: true });
+    room.pickups.push({ type: "treat", x: 270, y: 22, collected: false, springReward: true });
+    room.enemies.push(pickPatrolEnemy(200, 98, 148, 286));
+  } else if (room.siloLayout === "grand_atrium") {
+    // LAYOUT C: Symmetrical Grand Atrium Balconies + Central Loft!
+    room.waterZone = { x: 106, w: 100, y: groundY - 4, h: 26 };
+    room.platforms = [
+      { x: 0, y: groundY, w: W, h: 22, solidFloor: true },
+      { x: 16, y: 140, w: 88, h: 9 },                      // West lower balcony
+      { x: 208, y: 140, w: 88, h: 9 },                     // East lower balcony
+      { x: 16, y: 88, w: 104, h: 9 },                      // West upper gallery
+      { x: 192, y: 88, w: 104, h: 9 },                     // East upper gallery
+      { x: 112, y: 62, w: 88, h: 9 },                      // Center chandelier bridge
+      { x: 214, y: 34, w: 82, h: 9, springVault: true },   // High-right SPRING BOOTS Secret Loft!
+    ];
+    room.ladders = [
+      { x: 48, yTop: 86, yBot: groundY, w: 18 },           // West main shaft
+      { x: 246, yTop: 86, yBot: groundY, w: 18 },          // East main shaft
+      { x: 112, yTop: 60, yBot: 90, w: 18 },               // West gallery -> Center bridge
+    ];
+    if (room.doors.N) {
+      room.ladders.push({ x: 147, yTop: 8, yBot: 64, w: 18 }); // Center bridge -> TOP HATCH!
+    } else {
+      room.pickups.push({ type: room.role === "tape" ? "tape" : "treat", x: W / 2, y: 48, collected: false, label: `TAPE // ${levelConfig.code}-${room.id}` });
+    }
+    if (room.role === "tape" && room.doors.N) {
+      room.pickups.push({ type: "tape", x: W / 2, y: 48, collected: false, label: `TAPE // ${levelConfig.code}-${room.id}` });
+    }
+    room.pickups.push({ type: "almond", x: 76, y: 74, collected: false });
+    room.pickups.push({ type: "battery", x: 238, y: 20, collected: false, springReward: true });
+    room.pickups.push({ type: "treat", x: 270, y: 20, collected: false, springReward: true });
+    room.enemies.push(pickPatrolEnemy(236, 80, 200, 286));
+  } else if (room.siloLayout === "split_towers") {
+    // LAYOUT D: Twin Towers Over Deep Flooded Basin (high-altitude bridge crossing!)
+    room.waterZone = { x: 56, w: 200, y: groundY - 4, h: 26 };
+    room.platforms = [
+      { x: 0, y: groundY, w: W, h: 22, solidFloor: true },
+      { x: 12, y: 132, w: 86, h: 9 },                      // West tower mid
+      { x: 214, y: 132, w: 86, h: 9 },                     // East tower mid
+      { x: 64, y: 84, w: 184, h: 9 },                      // High skybridge spanning both towers!
+      { x: 14, y: 46, w: 74, h: 9 },                       // West crow's nest
+      { x: 216, y: 34, w: 82, h: 9, springVault: true },   // High-right SPRING BOOTS Secret Loft!
+    ];
+    room.ladders = [
+      { x: 28, yTop: 130, yBot: groundY, w: 18 },          // Bottom -> West tower
+      { x: 266, yTop: 130, yBot: groundY, w: 18 },         // Bottom -> East tower
+      { x: 72, yTop: 82, yBot: 134, w: 18 },               // West tower -> Skybridge
+      { x: 222, yTop: 82, yBot: 134, w: 18 },              // East tower -> Skybridge
+      { x: 46, yTop: 44, yBot: 134, w: 18 },               // West tower -> Crow's nest
+    ];
+    if (room.doors.N) {
+      room.ladders.push({ x: 147, yTop: 8, yBot: 86, w: 18 });
+    } else {
+      room.platforms.push({ x: 118, y: 46, w: 76, h: 9 });
+      room.ladders.push({ x: 147, yTop: 44, yBot: 86, w: 18 });
+      room.pickups.push({ type: room.role === "tape" ? "tape" : "treat", x: W / 2, y: 32, collected: false, label: `TAPE // ${levelConfig.code}-${room.id}` });
+    }
+    if (room.role === "tape" && room.doors.N) {
+      room.pickups.push({ type: "tape", x: W / 2, y: 70, collected: false, label: `TAPE // ${levelConfig.code}-${room.id}` });
+    }
+    room.pickups.push({ type: "almond", x: 34, y: 32, collected: false });
+    room.pickups.push({ type: "battery", x: 240, y: 20, collected: false, springReward: true });
+    room.pickups.push({ type: "treat", x: 272, y: 20, collected: false, springReward: true });
+    room.enemies.push(pickPatrolEnemy(W / 2, 76, 74, 238));
+  } else {
+    // LAYOUT A: Classic Twin-Side Silo Shaft
+    room.waterZone = { x: 86, w: 140, y: groundY - 4, h: 26 };
+    room.platforms = [
+      { x: 0, y: groundY, w: W, h: 22, solidFloor: true },
+      { x: 12, y: 142, w: 112, h: 9 },
+      { x: 188, y: 142, w: 112, h: 9 },
+      { x: 88, y: 94, w: 136, h: 9 },
+      { x: 14, y: 50, w: 86, h: 9 },
+      { x: 212, y: 34, w: 84, h: 9, springVault: true },
+    ];
+    room.ladders = [
+      { x: 56, yTop: 140, yBot: groundY, w: 18 },
+      { x: 240, yTop: 140, yBot: groundY, w: 18 },
+      { x: 108, yTop: 92, yBot: 144, w: 18 },
+      { x: 190, yTop: 92, yBot: 144, w: 18 },
+      { x: 40, yTop: 48, yBot: 144, w: 18 },
+    ];
+    if (room.doors.N) {
+      room.ladders.push({ x: 147, yTop: 8, yBot: 96, w: 18 });
+    } else {
+      room.platforms.push({ x: 114, y: 48, w: 84, h: 9 });
+      room.ladders.push({ x: 147, yTop: 46, yBot: 96, w: 18 });
+      room.pickups.push({
+        type: room.role === "tape" ? "tape" : "treat",
+        x: W / 2,
+        y: 34,
+        collected: false,
+        label: `TAPE // ${levelConfig.code}-${room.id}`,
+      });
+    }
+    if (room.role === "tape" && room.doors.N) {
+      room.pickups.push({
+        type: "tape",
+        x: W / 2,
+        y: 78,
+        collected: false,
+        label: `TAPE // ${levelConfig.code}-${room.id}`,
+      });
+    }
+    room.pickups.push({ type: "almond", x: 54, y: 36, collected: false });
+    room.pickups.push({ type: "battery", x: 238, y: 20, collected: false, springReward: true });
+    room.pickups.push({ type: "treat", x: 270, y: 20, collected: false, springReward: true });
+    room.enemies.push(pickPatrolEnemy(W / 2 + 24, 86, 96, 214));
+  }
 }
 
 // Rich per-room decorative storytelling props (rugs, wall signs, floor clutter, chalk arrows, wheat tufts!)

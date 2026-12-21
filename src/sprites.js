@@ -842,6 +842,128 @@ function buildPoodleFrame(seed, mode = "right") {
   return c;
 }
 
+// Backrooms Entity: HOUND (Crouched 4-legged beast with tangled black hair, outlined in fiery orange!)
+function buildHoundFrame(seed) {
+  const c = createCanvas(34, 30);
+  const ctx = c.getContext("2d");
+  const rng = makeRng(seed);
+  const j = (rng() - 0.5) * 1.6;
+
+  crayonEllipse(ctx, 17, 25, 11, 3.0, "#ff6818", rng, 0.85, 0.05, 0.52);
+  // Signature vibrant orange crayon outline
+  crayonOutline(ctx, 17, 17, 11.5, 6.8, "#ff7418", rng, 18, -1.0, 0, 0.82);
+  crayonOutline(ctx, 17, 17, 11.5, 6.8, "#ffb838", rng, 12, 1.0, 0.4, 0.58);
+  // Lore-accurate crouched ash-gray/sepia quadrupedal torso & bent spidery limbs
+  crayonEllipse(ctx, 16, 17 + j * 0.4, 9.5, 5.2, "#463f3b", rng, 1.45, -0.1, 0.94);
+  ctx.strokeStyle = "#2b2522";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(9, 19); ctx.lineTo(6, 25 + j);
+  ctx.moveTo(13, 20); ctx.lineTo(12, 26 - j);
+  ctx.moveTo(21, 20); ctx.lineTo(23, 26 + j);
+  ctx.moveTo(25, 18); ctx.lineTo(28, 25 - j);
+  ctx.stroke();
+  // Head + long tangled black hair + glowing pale feral eyes & snapping fangs!
+  crayonEllipse(ctx, 23, 14 + j * 0.4, 5.5, 4.6, "#1b181c", rng, 1.5, 0.2, 0.96);
+  ctx.strokeStyle = "#121014";
+  ctx.lineWidth = 1.3;
+  for (let i = 0; i < 6; i++) {
+    ctx.beginPath();
+    ctx.moveTo(19 + i * 1.4, 10);
+    ctx.lineTo(17 + i * 1.6 + j, 17.5);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#fff4c2";
+  ctx.fillRect(21.5, 13.5, 2.2, 1.6);
+  ctx.fillRect(25.2, 13.5, 2.2, 1.6);
+  ctx.fillStyle = "#ff4e32";
+  ctx.fillRect(22.5, 16.5, 4.2, 1.3);
+  return c;
+}
+
+// Backrooms Entity: DULLER (Tall featureless slate mannequin, outlined in ghostly violet!)
+function buildDullerFrame(seed) {
+  const c = createCanvas(30, 38);
+  const ctx = c.getContext("2d");
+  const rng = makeRng(seed);
+  const sway = (rng() - 0.5) * 1.4;
+
+  crayonEllipse(ctx, 15, 34, 7.5, 2.5, "#a852ff", rng, 0.8, 0.05, 0.52);
+  // Ghostly violet crayon outline
+  crayonOutline(ctx, 15, 19, 6.2, 13.5, "#b664ff", rng, 20, -1.0, 0, 0.82);
+  crayonOutline(ctx, 15, 19, 6.2, 13.5, "#68e2ff", rng, 12, 1.0, 0, 0.54);
+  // Lore-accurate tall featureless muted slate-gray body & impossibly long thin arms!
+  crayonRect(ctx, 11.5, 13, 7, 13, "#6d7078", rng, 1.45, 0.94);
+  crayonEllipse(ctx, 15, 8.5, 4.2, 5.0, "#8c9099", rng, 1.4, 0, 0.95); // completely blank head!
+  ctx.strokeStyle = "#5c5f68";
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(11.5, 15); ctx.lineTo(7.5 + sway, 27);
+  ctx.moveTo(18.5, 15); ctx.lineTo(22.5 - sway, 27);
+  ctx.moveTo(13, 26); ctx.lineTo(12.2, 34);
+  ctx.moveTo(17, 26); ctx.lineTo(17.8, 34);
+  ctx.stroke();
+  // Subtle eerie hollow shade where eyes aren't
+  ctx.fillStyle = "rgba(32, 30, 44, 0.32)";
+  ctx.fillRect(13, 7.5, 4, 2);
+  return c;
+}
+
+// Backrooms Entity: FACELING (Blank-faced muted vintage suit/trenchcoat humanoid, outlined in magenta!)
+function buildFacelingFrame(seed) {
+  const c = createCanvas(32, 36);
+  const ctx = c.getContext("2d");
+  const rng = makeRng(seed);
+  const step = (rng() - 0.5) * 1.8;
+
+  crayonEllipse(ctx, 16, 32, 8.5, 2.6, "#ff48b0", rng, 0.8, 0.05, 0.50);
+  // Vibrant magenta crayon outline
+  crayonOutline(ctx, 16, 19, 7.4, 11.5, "#ff4ab8", rng, 18, -1.0, 0, 0.80);
+  crayonOutline(ctx, 16, 19, 7.4, 11.5, "#ffe466", rng, 12, 1.0, 0.3, 0.50);
+  // Muted beige/taupe trenchcoat & dark trousers (lore-accurate Backrooms Faceling!)
+  crayonRect(ctx, 10.5, 14, 11, 12.5, "#877a6a", rng, 1.5, 0.95);
+  ctx.fillStyle = "#5a4f44";
+  ctx.fillRect(14.8, 15, 2.4, 11); // coat lapel / tie shadow
+  ctx.fillStyle = "#3a3532";
+  ctx.fillRect(12 + step * 0.4, 26.5, 3, 5.5);
+  ctx.fillRect(17 - step * 0.4, 26.5, 3, 5.5);
+  // Completely smooth blank skin-tone oval head (ZERO eyes, ZERO mouth!)
+  crayonEllipse(ctx, 16, 9, 4.6, 5.2, "#ccb8a0", rng, 1.45, 0, 0.96);
+  crayonEllipse(ctx, 15.5, 8.2, 3.0, 3.4, "#decab2", rng, 0.9, 0, 0.65);
+  return c;
+}
+
+// Backrooms Entity: WRETCH / INSANITY (Hunched crimson-ash scarred crawler, outlined in hot glitch-red!)
+function buildWretchFrame(seed) {
+  const c = createCanvas(34, 34);
+  const ctx = c.getContext("2d");
+  const rng = makeRng(seed);
+  const j = (rng() - 0.5) * 2.0;
+
+  crayonEllipse(ctx, 17, 29, 10, 3.0, "#ff2042", rng, 0.9, 0.05, 0.56);
+  crayonOutline(ctx, 17, 18, 9.5, 9.5, "#ff2244", rng, 20, -1.2, 0, 0.86);
+  crayonOutline(ctx, 17, 18, 9.5, 9.5, "#3ceeff", rng, 10, 1.2, 0.4, 0.55);
+  // Hunched gaunt crimson-ash body & stretched ribcage
+  crayonEllipse(ctx, 17, 18 + j * 0.4, 7.6, 8.2, "#593036", rng, 1.5, -0.25, 0.95);
+  crayonEllipse(ctx, 17, 11 + j * 0.4, 4.8, 4.5, "#784c50", rng, 1.4, 0, 0.95);
+  // Clawed arms reaching forward
+  ctx.strokeStyle = "#3b1c22";
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(11, 16); ctx.lineTo(6, 23 + j);
+  ctx.moveTo(23, 16); ctx.lineTo(28, 23 - j);
+  ctx.moveTo(13, 24); ctx.lineTo(11, 30);
+  ctx.moveTo(21, 24); ctx.lineTo(23, 30);
+  ctx.stroke();
+  // Hollow glowing amber-red eyes & jagged shriek mouth
+  ctx.fillStyle = "#ffe666";
+  ctx.fillRect(14.5, 10, 1.8, 1.8);
+  ctx.fillRect(18.2, 10, 1.8, 1.8);
+  ctx.fillStyle = "#16070a";
+  ctx.fillRect(15, 13.2, 4.2, 2.2);
+  return c;
+}
+
 export class SpriteBank {
   constructor() {
     this.frames = {
@@ -854,6 +976,11 @@ export class SpriteBank {
       phantom: [0, 1, 2].map((i) => buildPhantomFrame(709 + i * 53)),
       skitter: [0, 1, 2].map((i) => buildSkitterFrame(1213 + i * 31)),
       watcher: [0, 1, 2].map((i) => buildWatcherFrame(1327 + i * 47)),
+      smiler: [0, 1, 2].map((i) => buildWatcherFrame(1327 + i * 47)),
+      hound: [0, 1, 2].map((i) => buildHoundFrame(3401 + i * 37)),
+      duller: [0, 1, 2].map((i) => buildDullerFrame(3501 + i * 41)),
+      faceling: [0, 1, 2].map((i) => buildFacelingFrame(3601 + i * 43)),
+      wretch: [0, 1, 2].map((i) => buildWretchFrame(3701 + i * 47)),
       apex: [0, 1, 2].map((i) => buildApexFrame(2111 + i * 67)),
       almondWater: [0, 1, 2].map((i) => buildAlmondWaterFrame(2221 + i * 29)),
       battery: [0, 1, 2].map((i) => buildBatteryFrame(2333 + i * 31)),

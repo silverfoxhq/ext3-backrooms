@@ -755,23 +755,27 @@ function drawPoodleCompanion(ctx, dx, dy, dog, sprites, time) {
 // droplets, and live lamp reflections across the flooded lower basin!
 function renderSideScrollSiloLayer(ctx, room, time, sprites, state, offsetX = 0, offsetY = 0) {
   const pal = room.palette;
-  const lvlCode = (state && state.dungeon && state.dungeon.levelConfig && state.dungeon.levelConfig.code) || "LV02";
+  const cfg = state && state.dungeon && state.dungeon.levelConfig;
+  const lvlCode = (cfg && cfg.code) || "LV02";
+  const lvlName = (cfg && cfg.name) || "VERTICAL SHAFT";
+  const style = room.siloStyle || "pipe_silo";
   ctx.save();
   ctx.translate(Math.round(offsetX), Math.round(offsetY));
 
-  // Outer heavy steel bunker bulkhead framing the shaft
-  ctx.fillStyle = "#080a10";
+  // Outer themed architectural framing around the 2D side-view viewport
+  ctx.fillStyle = pal.outerBg || "#080a10";
   ctx.fillRect(0, 0, BASE_W, BASE_H);
 
   const frameGrad = ctx.createLinearGradient(0, 8, 0, BASE_H - 8);
-  frameGrad.addColorStop(0, "#242b38");
-  frameGrad.addColorStop(0.5, "#151922");
-  frameGrad.addColorStop(1, "#0d1018");
+  frameGrad.addColorStop(0, pal.wallFace || "#242b38");
+  frameGrad.addColorStop(0.5, pal.wallDark || "#151922");
+  frameGrad.addColorStop(1, pal.outerBg || "#0d1018");
   ctx.fillStyle = frameGrad;
   ctx.fillRect(10, 8, BASE_W - 20, BASE_H - 16);
 
-  // Riveted industrial steel border bolts around viewport rim
-  ctx.fillStyle = "#3c4658";
+  // Border rivets / trim dots matching level palette
+  ctx.fillStyle = pal.wallTrim || "#3c4658";
+  ctx.globalAlpha = 0.45;
   for (let rx = 18; rx < BASE_W - 14; rx += 18) {
     ctx.fillRect(rx, 12, 2, 2);
     ctx.fillRect(rx, BASE_H - 14, 2, 2);
@@ -780,6 +784,7 @@ function renderSideScrollSiloLayer(ctx, room, time, sprites, state, offsetX = 0,
     ctx.fillRect(14, ry, 2, 2);
     ctx.fillRect(BASE_W - 16, ry, 2, 2);
   }
+  ctx.globalAlpha = 1;
 
   // Clip all interior shaft art cleanly inside ROOM_OX..ROOM_W × ROOM_OY..ROOM_H
   ctx.save();
@@ -787,17 +792,188 @@ function renderSideScrollSiloLayer(ctx, room, time, sprites, state, offsetX = 0,
   ctx.rect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
   ctx.clip();
 
-  // 1. CURVED 3D CYLINDRICAL CONCRETE SHAFT SHADING
-  const cylGrad = ctx.createLinearGradient(ROOM_OX, 0, ROOM_OX + ROOM_W, 0);
-  cylGrad.addColorStop(0.00, "#0b0f17");
-  cylGrad.addColorStop(0.14, "#1d2432");
-  cylGrad.addColorStop(0.36, "#2e3748");
-  cylGrad.addColorStop(0.50, "#384356");
-  cylGrad.addColorStop(0.64, "#2d3646");
-  cylGrad.addColorStop(0.86, "#1b212e");
-  cylGrad.addColorStop(1.00, "#0a0d15");
-  ctx.fillStyle = cylGrad;
-  ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+  // 1. BIOME-MATCHED 2D SIDE-VIEW BACKDROP (6 DISTINCT PLATFORMER ARCHITECTURES!)
+  if (style === "warehouse_racks") {
+    // Warehouse / Lobby / Office / Carrier Racking Bay!
+    const bg = ctx.createLinearGradient(0, ROOM_OY, 0, ROOM_OY + ROOM_H);
+    bg.addColorStop(0, pal.wallFace);
+    bg.addColorStop(0.55, pal.wallDark);
+    bg.addColorStop(1, pal.outerBg);
+    ctx.fillStyle = bg;
+    ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+    // Vertical pallet-rack steel uprights & horizontal shelf crossbars in background
+    ctx.fillStyle = "rgba(18, 22, 32, 0.35)";
+    for (let x = ROOM_OX + 22; x < ROOM_OX + ROOM_W; x += 52) {
+      ctx.fillRect(x, ROOM_OY, 5, ROOM_H);
+      ctx.fillStyle = "rgba(255, 224, 120, 0.14)";
+      ctx.fillRect(x + 1, ROOM_OY, 1.5, ROOM_H);
+      ctx.fillStyle = "rgba(18, 22, 32, 0.35)";
+    }
+    // Overhead buzzing fluorescent light troughs!
+    for (let lx = ROOM_OX + 26; lx < ROOM_OX + ROOM_W - 26; lx += 82) {
+      ctx.fillStyle = "#fff8d6";
+      ctx.fillRect(lx, ROOM_OY + 6, 46, 3.5);
+      const lg = ctx.createLinearGradient(0, ROOM_OY + 8, 0, ROOM_OY + 92);
+      lg.addColorStop(0, "rgba(255, 248, 200, 0.22)");
+      lg.addColorStop(1, "rgba(255, 248, 200, 0)");
+      ctx.fillStyle = lg;
+      ctx.fillRect(lx - 12, ROOM_OY + 9, 70, 84);
+    }
+    // Stacked background storage crates & sector stencil
+    ctx.fillStyle = "rgba(140, 102, 56, 0.34)";
+    ctx.fillRect(ROOM_OX + 36, ROOM_OY + 116, 28, 22);
+    ctx.fillRect(ROOM_OX + 232, ROOM_OY + 112, 34, 26);
+    ctx.strokeStyle = "rgba(240, 202, 122, 0.28)";
+    ctx.strokeRect(ROOM_OX + 36.5, ROOM_OY + 116.5, 27, 21);
+    ctx.strokeRect(ROOM_OX + 232.5, ROOM_OY + 112.5, 33, 25);
+  } else if (style === "hotel_atrium") {
+    // Terror Hotel / Apartments / Attic Multi-Story Grand Atrium!
+    const bg = ctx.createLinearGradient(0, ROOM_OY, 0, ROOM_OY + ROOM_H);
+    bg.addColorStop(0, pal.wallFace);
+    bg.addColorStop(0.6, pal.wallDark);
+    bg.addColorStop(1, "#180b10");
+    ctx.fillStyle = bg;
+    ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+    // Damask vertical wallpaper stripes + gilded molding bands
+    ctx.fillStyle = "rgba(255, 214, 130, 0.08)";
+    for (let x = ROOM_OX + 8; x < ROOM_OX + ROOM_W; x += 16) {
+      ctx.fillRect(x, ROOM_OY, 5, ROOM_H);
+    }
+    ctx.fillStyle = "rgba(242, 198, 102, 0.26)";
+    ctx.fillRect(ROOM_OX, ROOM_OY + 42, ROOM_W, 2);
+    ctx.fillRect(ROOM_OX, ROOM_OY + 102, ROOM_W, 2);
+    ctx.fillRect(ROOM_OX, ROOM_OY + 158, ROOM_W, 2);
+    // Twin hanging golden chandeliers with warm radial glow!
+    for (const cx of [ROOM_OX + 84, ROOM_OX + ROOM_W - 84]) {
+      const cy = ROOM_OY + 28;
+      const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 52);
+      g.addColorStop(0, "rgba(255, 232, 148, 0.45)");
+      g.addColorStop(1, "rgba(255, 192, 82, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - 52, cy - 28, 104, 80);
+      ctx.fillStyle = "#d9a43c";
+      ctx.fillRect(cx - 1, ROOM_OY, 2, 22);
+      ctx.fillRect(cx - 14, cy - 4, 28, 3);
+      ctx.fillStyle = "#fff6c4";
+      ctx.fillRect(cx - 12, cy - 7, 3, 4);
+      ctx.fillRect(cx - 1.5, cy - 8, 3, 5);
+      ctx.fillRect(cx + 9, cy - 7, 3, 4);
+    }
+  } else if (style === "aquatic_tower") {
+    // Poolrooms / Thalassophobia / Paradise Tile Diving Tower & Waterfalls!
+    const bg = ctx.createLinearGradient(0, ROOM_OY, 0, ROOM_OY + ROOM_H);
+    bg.addColorStop(0, pal.wallTop || "#76d4dc");
+    bg.addColorStop(0.5, pal.wallFace || "#3e8b9c");
+    bg.addColorStop(1, pal.waterDeep || "#113b4d");
+    ctx.fillStyle = bg;
+    ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+    // Crisp ceramic subway-tile wall grid
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.lineWidth = 0.8;
+    for (let x = ROOM_OX; x < ROOM_OX + ROOM_W; x += 18) {
+      ctx.beginPath(); ctx.moveTo(x, ROOM_OY); ctx.lineTo(x, ROOM_OY + ROOM_H); ctx.stroke();
+    }
+    for (let y = ROOM_OY; y < ROOM_OY + ROOM_H; y += 14) {
+      ctx.beginPath(); ctx.moveTo(ROOM_OX, y); ctx.lineTo(ROOM_OX + ROOM_W, y); ctx.stroke();
+    }
+    // Animated cascading waterfall ribbons shimmering down the back tile wall!
+    for (const wx of [ROOM_OX + 72, ROOM_OX + ROOM_W - 88]) {
+      ctx.fillStyle = "rgba(176, 252, 255, 0.24)";
+      ctx.fillRect(wx, ROOM_OY + 12, 18, ROOM_H - 28);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+      for (let k = 0; k < 7; k++) {
+        const fy = ROOM_OY + 14 + ((time * 52 + k * 28) % (ROOM_H - 36));
+        ctx.fillRect(wx + 3 + (k % 3) * 4, fy, 2.5, 10);
+      }
+    }
+  } else if (style === "cavern_shaft") {
+    // Lights Out / Cave Systems / Altered Topography Subterranean Mine Shaft!
+    const bg = ctx.createLinearGradient(0, ROOM_OY, 0, ROOM_OY + ROOM_H);
+    bg.addColorStop(0, "#12161b");
+    bg.addColorStop(0.5, pal.wallDark || "#1b2024");
+    bg.addColorStop(1, "#07090d");
+    ctx.fillStyle = bg;
+    ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+    // Hanging jagged ceiling stalactites
+    ctx.fillStyle = "#2b333a";
+    for (let sx = ROOM_OX + 12; sx < ROOM_OX + ROOM_W - 12; sx += 26) {
+      const sh = 14 + ((sx * 7) % 18);
+      ctx.beginPath();
+      ctx.moveTo(sx, ROOM_OY);
+      ctx.lineTo(sx + 14, ROOM_OY);
+      ctx.lineTo(sx + 7, ROOM_OY + sh);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Heavy timber mine-shaft vertical beams + bioluminescent glowing crystal clusters!
+    ctx.fillStyle = "#4d321c";
+    ctx.fillRect(ROOM_OX + 16, ROOM_OY, 8, ROOM_H);
+    ctx.fillRect(ROOM_OX + ROOM_W - 24, ROOM_OY, 8, ROOM_H);
+    for (const [cx, cy, col] of [[68, 66, "#6cffb4"], [242, 74, "#b878ff"], [156, 134, "#5ceeff"]]) {
+      const g = ctx.createRadialGradient(ROOM_OX + cx, ROOM_OY + cy, 2, ROOM_OX + cx, ROOM_OY + cy, 34);
+      g.addColorStop(0, col + "66");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(ROOM_OX + cx - 34, ROOM_OY + cy - 34, 68, 68);
+      ctx.fillStyle = col;
+      ctx.fillRect(ROOM_OX + cx - 3, ROOM_OY + cy - 6, 3, 10);
+      ctx.fillRect(ROOM_OX + cx + 1, ROOM_OY + cy - 3, 3, 7);
+    }
+  } else if (style === "whimsy_climb") {
+    // Barn Rafters (LV10) / Fire-Escape (LV09/11) / Matrix Grid (LV12) / Sci-Fi (LV15) / Jungle Gym (LV18)!
+    const bg = ctx.createLinearGradient(0, ROOM_OY, 0, ROOM_OY + ROOM_H);
+    bg.addColorStop(0, pal.wallTop || "#3b4264");
+    bg.addColorStop(0.55, pal.wallFace || "#252a45");
+    bg.addColorStop(1, pal.wallDark || "#121526");
+    ctx.fillStyle = bg;
+    ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+    // Bold geometric accent stripes/grid matching the level's trim color
+    ctx.strokeStyle = pal.wallTrim || "#3cf2ff";
+    ctx.globalAlpha = 0.24;
+    ctx.lineWidth = 1.2;
+    for (let x = ROOM_OX + 20; x < ROOM_OX + ROOM_W; x += 28) {
+      ctx.beginPath(); ctx.moveTo(x, ROOM_OY); ctx.lineTo(x, ROOM_OY + ROOM_H); ctx.stroke();
+    }
+    for (let y = ROOM_OY + 24; y < ROOM_OY + ROOM_H; y += 28) {
+      ctx.beginPath(); ctx.moveTo(ROOM_OX, y); ctx.lineTo(ROOM_OX + ROOM_W, y); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // Glowing skylight / neon arches across upper wall
+    const glowCol = pal.doorGlow || "#ffe87a";
+    for (const ax of [ROOM_OX + 78, ROOM_OX + ROOM_W - 78]) {
+      const ag = ctx.createRadialGradient(ax, ROOM_OY + 32, 3, ax, ROOM_OY + 32, 48);
+      ag.addColorStop(0, glowCol + "55");
+      ag.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = ag;
+      ctx.fillRect(ax - 48, ROOM_OY, 96, 80);
+    }
+  } else {
+    // Default PIPE SILO (LV02 Pipe Dreams / LV03 Electrical Station): 50x Curved 3D Concrete Cylinder!
+    const cylGrad = ctx.createLinearGradient(ROOM_OX, 0, ROOM_OX + ROOM_W, 0);
+    cylGrad.addColorStop(0.00, "#0b0f17");
+    cylGrad.addColorStop(0.14, "#1d2432");
+    cylGrad.addColorStop(0.36, "#2e3748");
+    cylGrad.addColorStop(0.50, "#384356");
+    cylGrad.addColorStop(0.64, "#2d3646");
+    cylGrad.addColorStop(0.86, "#1b212e");
+    cylGrad.addColorStop(1.00, "#0a0d15");
+    ctx.fillStyle = cylGrad;
+    ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+  }
+
+  // Stenciled level code & room name watermark in the shaft center (unique per level!)
+  ctx.save();
+  ctx.font = "bold 18px monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(255, 232, 168, 0.16)";
+  ctx.fillText(lvlCode, ROOM_OX + ROOM_W / 2, ROOM_OY + 76);
+  ctx.font = "bold 6px monospace";
+  ctx.fillStyle = "rgba(232, 240, 255, 0.24)";
+  ctx.fillText(lvlName.slice(0, 24), ROOM_OX + ROOM_W / 2, ROOM_OY + 85);
+  ctx.restore();
+
+  // Pipe-Silo specific heavy industrial background hardware (ONLY in pipe_silo so other levels stay super distinct!)
+  if (style === "pipe_silo") {
 
   // Subtle depth vertical vignette (brighter skylight top, moody damp bottom)
   const vShade = ctx.createLinearGradient(0, ROOM_OY, 0, ROOM_OY + ROOM_H);
@@ -1033,6 +1209,7 @@ function renderSideScrollSiloLayer(ctx, room, time, sprites, state, offsetX = 0,
       ctx.stroke();
     }
   }
+  } // end pipe_silo industrial backdrop block
 
   // 8. SUBMARINE-STYLE STEEL BULKHEAD AIRLOCK DOORS & ILLUMINATED HATCHES!
   const groundY = ROOM_H - 22;
@@ -1102,10 +1279,21 @@ function renderSideScrollSiloLayer(ctx, room, time, sprites, state, offsetX = 0,
       ctx.fillStyle = "rgba(4, 6, 12, 0.45)";
       ctx.fillRect(px + 2, py + plat.h, plat.w - 4, 5);
 
-      // Steel truss girder housing + diagonal cross-bracing (/\/\)!
-      ctx.fillStyle = "#263040";
+      // Platform body colored to match this level's architectural biome!
+      const platFill =
+        style === "hotel_atrium" ? "#5e222e" :
+        style === "aquatic_tower" ? "#286e80" :
+        style === "cavern_shaft" ? "#453326" :
+        style === "warehouse_racks" ? "#3b4452" :
+        style === "whimsy_climb" ? (pal.wallFace || "#3c3456") : "#263040";
+      const platTop =
+        style === "hotel_atrium" ? "#f0c864" :
+        style === "aquatic_tower" ? "#aef6ff" :
+        style === "cavern_shaft" ? "#9e8568" :
+        style === "whimsy_climb" ? (pal.wallTrim || "#7cf6ff") : "#a8bedb";
+      ctx.fillStyle = platFill;
       ctx.fillRect(px, py, plat.w, plat.h);
-      ctx.strokeStyle = "#536580";
+      ctx.strokeStyle = style === "hotel_atrium" ? "#d9a23c" : style === "aquatic_tower" ? "#72dce8" : "#536580";
       ctx.lineWidth = 1.1;
       ctx.beginPath();
       for (let tx = px + 2; tx < px + plat.w - 6; tx += 10) {
@@ -1115,8 +1303,8 @@ function renderSideScrollSiloLayer(ctx, room, time, sprites, state, offsetX = 0,
       }
       ctx.stroke();
 
-      // Metallic checkered diamond-plate top deck + crisp bevel highlight
-      ctx.fillStyle = "#a8bedb";
+      // Metallic / trimmed top deck + crisp bevel highlight
+      ctx.fillStyle = platTop;
       ctx.fillRect(px, py, plat.w, 2);
       ctx.fillStyle = "#3a485e";
       for (let dx = px + 3; dx < px + plat.w - 3; dx += 6) {
@@ -1960,31 +2148,7 @@ export function renderCRTOSD(ctx, state, time) {
     drawTutorialBanner(ctx, state.tutorial, time);
   }
 
-  // Bottom-center Glowing CRT Subtitle Bar (auto-wrapped so witty lines never clip!)
-  if (state.mode !== "title" && state.subtitle && state.subtitleTimer > 0) {
-    const alpha = Math.min(1, state.subtitleTimer * 1.4);
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.font = "bold 8px monospace";
-    ctx.textAlign = "center";
-    const lines = wrapTextLines(ctx, state.subtitle, BASE_W - 52).slice(0, 3);
-    const baseY = BASE_H - 44 - (lines.length - 1) * 10.5;
-    lines.forEach((line, idx) => {
-      const y = baseY + idx * 10.5;
-      const suffix = idx === lines.length - 1 && Math.floor(time * 3.5) % 2 === 0 ? " █" : "  ";
-      const txt = line + suffix;
-      const w = ctx.measureText(txt).width + 12;
-      ctx.fillStyle = "rgba(8, 6, 16, 0.78)";
-      ctx.fillRect(Math.round(BASE_W / 2 - w / 2), y - 7.5, Math.round(w), 10.5);
-      ctx.fillStyle = "rgba(255, 86, 214, 0.78)";
-      ctx.fillText(txt, BASE_W / 2 - 1, y);
-      ctx.fillStyle = "rgba(88, 224, 255, 0.78)";
-      ctx.fillText(txt, BASE_W / 2 + 1, y);
-      ctx.fillStyle = "#fff6fd";
-      ctx.fillText(txt, BASE_W / 2, y);
-    });
-    ctx.restore();
-  }
+  // Subtitles are now rendered in the razor-sharp Retina #crt-dialog overlay (zero WebGL blur!)
 
   if (state.mode === "title") {
     drawTitleOverlay(ctx, time);
@@ -2394,30 +2558,7 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
     }
   }
 
-  // 4. Glowing CRT Subtitles (docks cleanly along the bottom rim of the viewport, above the control deck!)
-  if (state.mode !== "title" && state.subtitle && state.subtitleTimer > 0) {
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, state.subtitleTimer * 1.4);
-    ctx.font = "bold 6.8px monospace";
-    ctx.textAlign = "center";
-    const lines = wrapTextLines(ctx, state.subtitle, W - 20).slice(0, 3);
-    const baseY = deckTopY - 6 - (lines.length - 1) * 9.5;
-    lines.forEach((line, idx) => {
-      const y = baseY + idx * 9.5;
-      const suffix = idx === lines.length - 1 && Math.floor(time * 3.5) % 2 === 0 ? " █" : "";
-      const txt = line + suffix;
-      const tw = ctx.measureText(txt).width + 10;
-      ctx.fillStyle = "rgba(8, 6, 16, 0.72)";
-      ctx.fillRect(Math.round(W / 2 - tw / 2), y - 7, Math.round(tw), 9.5);
-      ctx.fillStyle = "rgba(255, 86, 214, 0.72)";
-      ctx.fillText(txt, W / 2 - 0.8, y);
-      ctx.fillStyle = "rgba(88, 224, 255, 0.72)";
-      ctx.fillText(txt, W / 2 + 0.8, y);
-      ctx.fillStyle = "#fff6fd";
-      ctx.fillText(txt, W / 2, y);
-    });
-    ctx.restore();
-  }
+  // Subtitles are now rendered in the razor-sharp Retina #crt-dialog overlay above the controls!
 
   // 5. Portrait-Centered Overlays (Title / Story Transmission / End)
   if (state.mode === "title") {

@@ -43,9 +43,11 @@ const touchInput = {
   active: false,
   mode: "auto", // "auto" | "on" | "off"
   stickPointerId: null,
+  stickTouchId: null,
   stickX: 0,
   stickY: 0,
   crankPointerId: null,
+  crankTouchId: null,
   cranking: false,
 };
 
@@ -260,6 +262,10 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false) {
     vy: 0,
     grounded: false,
     jumpsLeft: 1,
+    coyoteTimer: 0,
+    jumpBufferTimer: 0,
+    ladderIgnoreTimer: 0,
+    leapVx: 0,
     onLadder: false,
     inWater: false,
     safeX: ROOM_W / 2,
@@ -474,8 +480,19 @@ function triggerPulse() {
   }
 }
 
+function triggerSiloJump() {
+  if (state.mode !== "playing" || state.paused || state.transition || state.storyCard) return;
+  const pl = state.player;
+  if (!pl) return;
+  pl.jumpBufferTimer = 0.14;
+}
+
 function triggerDash() {
   if (state.mode !== "playing" || state.paused || state.transition) return;
+  if (state.currentRoom && state.currentRoom.mode === "sidescroll") {
+    triggerSiloJump();
+    return;
+  }
   const pl = state.player;
   if (pl.dashCd > 0) return;
   let dx = 0;
@@ -926,20 +943,38 @@ function updateApexStalker(dt) {
 function updateSideScrollMovement(dt, room, pl) {
   const left = keys.has("KeyA") || keys.has("ArrowLeft") || touchInput.stickX < -0.22;
   const right = keys.has("KeyD") || keys.has("ArrowRight") || touchInput.stickX > 0.22;
-  const up = keys.has("KeyW") || keys.has("ArrowUp") || touchInput.stickY < -0.44;
+  const keyUp = keys.has("KeyW") || keys.has("ArrowUp");
+  const stickUp = touchInput.stickY < -0.44;
+  const up = keyUp || stickUp;
   const down = keys.has("KeyS") || keys.has("ArrowDown") || touchInput.stickY > 0.48;
 
   const ix = (right ? 1 : 0) - (left ? 1 : 0);
   if (ix < 0) pl.dir = "left";
   else if (ix > 0) pl.dir = "right";
 
-  // Check if overlapping any climbable silo ladder
-  const touchingLadder = (room.ladders || []).find(
-    (l) => Math.abs(pl.x - (l.x + l.w / 2)) < l.w * 0.72 && pl.y + 8 >= l.yTop && pl.y - 8 <= l.yBot
-  );
+  pl.coyoteTimer = Math.max(0, (pl.coyoteTimer || 0) - dt);
+  pl.jumpBufferTimer = Math.max(0, (pl.jumpBufferTimer || 0) - dt);
+  pl.ladderIgnoreTimer = Math.max(0, (pl.ladderIgnoreTimer || 0) - dt);
+
+  // Desktop W/Up tap also queues jump (when not climbing straight up a ladder, or when tilting sideways off a ladder!).
+  // On mobile touch, the dedicated right-thumb JUMP button handles jumps cleanly so joystick UP is pure ladder climbing!
+  if (keyUp && !pl.jumpWasHeld) {
+    if (!pl.onLadder || ix !== 0) {
+      pl.jumpBufferTimer = 0.13;
+    }
+  }
+
+  // Check if overlapping any climbable silo ladder (suppressed briefly after leaping off a ladder!)
+  const touchingLadder = pl.ladderIgnoreTimer <= 0
+    ? (room.ladders || []).find(
+        (l) => Math.abs(pl.x - (l.x + l.w / 2)) < l.w * 0.72 && pl.y + 8 >= l.yTop && pl.y - 8 <= l.yBot
+      )
+    : null;
+
   if (touchingLadder && (up || down)) {
     pl.onLadder = true;
     pl.vy = 0;
+    pl.leapVx = 0;
   } else if (!touchingLadder) {
     pl.onLadder = false;
   }
@@ -952,6 +987,41 @@ function updateSideScrollMovement(dt, room, pl) {
   const prevX = pl.x;
   const prevY = pl.y;
 
+  // Handle crisp buffered JUMP: works off ladders, on ground/coyote time, AND mid-air Spring Boots double-jump!
+  if (pl.jumpBufferTimer > 0) {
+    if (pl.onLadder) {
+      // Clean Celeste/Mario leap straight off the ladder without re-grabbing it!
+      pl.onLadder = false;
+      pl.ladderIgnoreTimer = 0.26;
+      pl.vy = -246;
+      pl.leapVx = ix * 68;
+      pl.grounded = false;
+      pl.coyoteTimer = 0;
+      pl.jumpsLeft = state.upgrades.spring_boots ? 1 : 0;
+      pl.jumpBufferTimer = 0;
+      audio.playJump(false);
+      triggerHaptic("dash");
+      spawnParticles(pl.x, pl.y + 6, ["#e8f2ff", "#ffca48", "#8ef6ff"], 8, 52);
+    } else if (pl.grounded || pl.coyoteTimer > 0) {
+      pl.vy = inWater ? -202 : -250;
+      pl.grounded = false;
+      pl.coyoteTimer = 0;
+      pl.jumpsLeft = state.upgrades.spring_boots ? 1 : 0;
+      pl.jumpBufferTimer = 0;
+      audio.playJump(false);
+      triggerHaptic("crank");
+      spawnParticles(pl.x, pl.y + 8, ["#e8f2ff", "#ffca48"], 6, 44);
+    } else if (pl.jumpsLeft > 0) {
+      pl.vy = -246;
+      pl.jumpsLeft -= 1;
+      pl.jumpBufferTimer = 0;
+      pl.ladderIgnoreTimer = Math.max(pl.ladderIgnoreTimer, 0.16);
+      audio.playJump(true);
+      triggerHaptic("dash");
+      spawnParticles(pl.x, pl.y + 8, ["#6cf6ff", "#ffe866", "#ffffff"], 12, 62);
+    }
+  }
+
   if (pl.dashTimer > 0) {
     pl.dashTimer -= dt;
     const dashDir = pl.dashDx !== 0 ? Math.sign(pl.dashDx) : (pl.dir === "left" ? -1 : 1);
@@ -962,10 +1032,10 @@ function updateSideScrollMovement(dt, room, pl) {
     pl.moving = true;
   } else if (pl.onLadder && touchingLadder) {
     // Climb up & down ladders smoothly (Mario/Donkey Kong feel!)
-    const climbSp = 84;
+    const climbSp = 88;
     const moveY = (down ? 1 : 0) - (up ? 1 : 0);
     pl.y += moveY * climbSp * dt;
-    pl.x += ix * 62 * dt;
+    pl.x += ix * 68 * dt;
     // Gently center toward ladder rungs while climbing vertically
     if (moveY !== 0 && ix === 0) {
       const lx = touchingLadder.x + touchingLadder.w / 2;
@@ -973,11 +1043,13 @@ function updateSideScrollMovement(dt, room, pl) {
       audio.playLadderStep();
     }
     pl.grounded = false;
+    pl.jumpsLeft = state.upgrades.spring_boots ? 2 : 1;
     pl.moving = moveY !== 0 || ix !== 0;
   } else {
     // Run + Mario Jump + Gravity + One-Way Steel Catwalks!
-    const runSp = inWater ? 52 : 102;
-    pl.x += ix * runSp * dt;
+    const runSp = inWater ? 52 : 106;
+    pl.x += (ix * runSp + (pl.leapVx || 0)) * dt;
+    pl.leapVx = (pl.leapVx || 0) * Math.max(0, 1 - dt * 6.5);
     pl.moving = ix !== 0;
     if (ix !== 0 && pl.grounded) {
       audio.playStep(inWater);
@@ -987,27 +1059,11 @@ function updateSideScrollMovement(dt, room, pl) {
       }
     }
 
-    // Jump on W / ArrowUp when grounded — OR Spring Boots Mid-Air Double Jump!
-    if (up && !pl.jumpWasHeld) {
-      if (pl.grounded) {
-        pl.vy = inWater ? -195 : -248;
-        pl.grounded = false;
-        pl.jumpsLeft = state.upgrades.spring_boots ? 1 : 0;
-        audio.playJump(false);
-        spawnParticles(pl.x, pl.y + 8, ["#e8f2ff", "#ffca48"], 6, 44);
-      } else if (pl.jumpsLeft > 0) {
-        pl.vy = -242;
-        pl.jumpsLeft -= 1;
-        audio.playJump(true);
-        triggerHaptic("dash");
-        spawnParticles(pl.x, pl.y + 8, ["#6cf6ff", "#ffe866", "#ffffff"], 12, 62);
-      }
-    }
-
     pl.vy = Math.min(340, pl.vy + 580 * dt);
     const oldBottom = pl.y + 8;
     pl.y += pl.vy * dt;
     const newBottom = pl.y + 8;
+    const wasGrounded = pl.grounded;
     pl.grounded = false;
 
     for (const plat of room.platforms || []) {
@@ -1018,14 +1074,19 @@ function updateSideScrollMovement(dt, room, pl) {
       if (pl.vy >= 0 && oldBottom <= plat.y + 5 && newBottom >= plat.y) {
         pl.y = plat.y - 8;
         pl.vy = 0;
+        pl.leapVx = 0;
         pl.grounded = true;
+        pl.coyoteTimer = 0.12;
         pl.jumpsLeft = state.upgrades.spring_boots ? 2 : 1;
         break;
       }
     }
+    if (wasGrounded && !pl.grounded && pl.vy >= 0) {
+      pl.coyoteTimer = 0.12;
+    }
   }
 
-  pl.jumpWasHeld = up;
+  pl.jumpWasHeld = keyUp;
   pl.x = Math.max(8, Math.min(ROOM_W - 8, pl.x));
   pl.y = Math.max(10, Math.min(ROOM_H - 28, pl.y));
   state.tutorial.moveDist += Math.hypot(pl.x - prevX, pl.y - prevY);
@@ -1720,6 +1781,8 @@ const stickNub = document.getElementById("stick-nub");
 const stickCaption = document.getElementById("stick-caption");
 const btnTouchPulse = document.getElementById("btn-touch-pulse");
 const btnTouchDash = document.getElementById("btn-touch-dash");
+const tDashMain = document.getElementById("t-dash-main");
+const tDashSub = document.getElementById("t-dash-sub");
 const btnTouchUse = document.getElementById("btn-touch-use");
 const tUseMain = document.getElementById("t-use-main");
 const tUseSub = document.getElementById("t-use-sub");
@@ -1736,15 +1799,25 @@ const tBtnLvlPrev = document.getElementById("t-btn-lvl-prev");
 const tBtnLvlNext = document.getElementById("t-btn-lvl-next");
 const tBtnMute = document.getElementById("t-btn-mute");
 
-function resetTouchState() {
+function resetStickState() {
   touchInput.stickPointerId = null;
+  touchInput.stickTouchId = null;
   touchInput.stickX = 0;
   touchInput.stickY = 0;
-  touchInput.crankPointerId = null;
-  touchInput.cranking = false;
   if (stickNub) stickNub.style.transform = "translate3d(0, 0, 0)";
   if (stickZone) stickZone.classList.remove("active");
+}
+
+function resetCrankState() {
+  touchInput.crankPointerId = null;
+  touchInput.crankTouchId = null;
+  touchInput.cranking = false;
   if (btnTouchLight) btnTouchLight.classList.remove("pressed", "cranking");
+}
+
+function resetTouchState() {
+  resetStickState();
+  resetCrankState();
 }
 
 function applyTouchMode(mode) {
@@ -1771,7 +1844,24 @@ function syncTouchUI() {
   if (!pl || !room) return;
 
   if (stickCaption) {
-    stickCaption.textContent = room.mode === "sidescroll" ? "RUN / CLIMB / JUMP" : "MOVE";
+    stickCaption.textContent = room.mode === "sidescroll" ? "RUN / CLIMB" : "MOVE";
+  }
+
+  // Context-Smart DASH -> JUMP Button in 2D Silo Rooms (dedicated right-thumb Jump & Ladder-Leap!)
+  if (btnTouchDash && tDashMain && tDashSub) {
+    const isSilo = room.mode === "sidescroll";
+    btnTouchDash.classList.toggle("silo-jump", isSilo);
+    if (isSilo) {
+      tDashMain.textContent = "JUMP";
+      tDashSub.textContent = pl.onLadder
+        ? "OFF LADDER"
+        : state.upgrades.spring_boots
+          ? "2x SPRING"
+          : "TAP JUMP";
+    } else {
+      tDashMain.textContent = "DASH";
+      tDashSub.textContent = "PITFALL";
+    }
   }
 
   // Live Crank Light Gauge on the Hold button!
@@ -2019,6 +2109,7 @@ window.addEventListener("keyup", (e) => {
 
 glCanvas.addEventListener("contextmenu", (e) => e.preventDefault());
 glCanvas.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "touch") return;
   audio.unlock();
   if (state.paused) return;
   if (e.button === 2) {
@@ -2051,12 +2142,36 @@ window.addEventListener("blur", () => {
   resetTouchState();
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && audio.started) {
+  if (document.visibilityState === "hidden") {
+    keys.clear();
+    rightMouseHeld = false;
+    resetTouchState();
+  } else if (audio.started) {
     audio.unlock();
   }
 });
+window.addEventListener("pagehide", () => {
+  keys.clear();
+  rightMouseHeld = false;
+  resetTouchState();
+});
 
-// --- Bind Native iOS / Handheld Multi-Touch Controls ---
+// Kill iOS Safari pinch-zoom & double-tap zoom completely on the game surface!
+for (const evt of ["gesturestart", "gesturechange", "gestureend"]) {
+  document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+}
+document.addEventListener("dblclick", (e) => {
+  if (!e.target.closest("#pause-overlay, #tuner-panel")) e.preventDefault();
+}, { passive: false });
+glCanvas.addEventListener("touchstart", (e) => {
+  e.preventDefault();
+  if (state.paused) return;
+  if (!startIfTitleOrAdvanceCard()) {
+    // Tapping the screen directly in Silo mode also jumps? No — keep buttons crisp, only advance overlays/title!
+  }
+}, { passive: false });
+
+// --- Bind Native iOS / Handheld Multi-Touch Controls (Self-Healing, Zero Stuck Stick!) ---
 function startIfTitleOrAdvanceCard() {
   audio.unlock();
   if (state.mode === "title") {
@@ -2077,14 +2192,36 @@ function startIfTitleOrAdvanceCard() {
   return false;
 }
 
+function findTouchById(touchList, id) {
+  if (id === null || !touchList) return null;
+  for (let i = 0; i < touchList.length; i++) {
+    if (touchList[i].identifier === id) return touchList[i];
+  }
+  return null;
+}
+
+// Self-healing watchdog: whenever ANY touch ends/cancels/moves anywhere on screen,
+// verify our tracked stick & crank fingers are STILL actually touching the glass!
+function reconcileActiveTouches(touchList) {
+  if (touchInput.stickTouchId !== null && !findTouchById(touchList, touchInput.stickTouchId)) {
+    resetStickState();
+  }
+  if (touchInput.crankTouchId !== null && !findTouchById(touchList, touchInput.crankTouchId)) {
+    resetCrankState();
+  }
+}
+
+window.addEventListener("touchend", (e) => reconcileActiveTouches(e.touches), { passive: true });
+window.addEventListener("touchcancel", (e) => reconcileActiveTouches(e.touches), { passive: true });
+
 if (stickZone && stickNub) {
-  const updateStickFromEvent = (e) => {
+  const updateStickFromXY = (clientX, clientY) => {
     const rect = stickZone.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    const maxR = rect.width * 0.36;
-    let dx = e.clientX - cx;
-    let dy = e.clientY - cy;
+    const maxR = Math.max(24, rect.width * 0.36);
+    let dx = clientX - cx;
+    let dy = clientY - cy;
     const dist = Math.hypot(dx, dy);
     if (dist > maxR) {
       dx = (dx / dist) * maxR;
@@ -2095,44 +2232,85 @@ if (stickZone && stickNub) {
     stickNub.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
   };
 
-  stickZone.addEventListener("pointerdown", (e) => {
+  // Native Touch Events on iOS/Android (prevents double-tap zoom & never drops finger release!)
+  stickZone.addEventListener("touchstart", (e) => {
     e.preventDefault();
     startIfTitleOrAdvanceCard();
-    if (touchInput.stickPointerId !== null) return;
+    reconcileActiveTouches(e.touches);
+    if (touchInput.stickTouchId !== null) return;
+    const t = e.changedTouches[0];
+    if (!t) return;
+    touchInput.stickTouchId = t.identifier;
+    stickZone.classList.add("active");
+    updateStickFromXY(t.clientX, t.clientY);
+  }, { passive: false });
+
+  window.addEventListener("touchmove", (e) => {
+    if (touchInput.stickTouchId === null) return;
+    const t = findTouchById(e.touches, touchInput.stickTouchId);
+    if (!t) {
+      resetStickState();
+      return;
+    }
+    e.preventDefault();
+    updateStickFromXY(t.clientX, t.clientY);
+  }, { passive: false });
+
+  // Mouse fallback for desktop touch-pad preview mode (strictly non-touch pointers)
+  stickZone.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") return;
+    e.preventDefault();
+    startIfTitleOrAdvanceCard();
     touchInput.stickPointerId = e.pointerId;
     try { stickZone.setPointerCapture(e.pointerId); } catch {}
     stickZone.classList.add("active");
-    updateStickFromEvent(e);
+    updateStickFromXY(e.clientX, e.clientY);
   });
   stickZone.addEventListener("pointermove", (e) => {
-    if (e.pointerId !== touchInput.stickPointerId) return;
+    if (e.pointerType === "touch" || e.pointerId !== touchInput.stickPointerId) return;
     e.preventDefault();
-    updateStickFromEvent(e);
+    updateStickFromXY(e.clientX, e.clientY);
   });
-  const endStick = (e) => {
-    if (e.pointerId !== touchInput.stickPointerId) return;
-    touchInput.stickPointerId = null;
-    touchInput.stickX = 0;
-    touchInput.stickY = 0;
-    stickZone.classList.remove("active");
-    stickNub.style.transform = "translate3d(0, 0, 0)";
+  const endMouseStick = (e) => {
+    if (e.pointerType === "touch") return;
+    if (touchInput.stickPointerId !== null && e.pointerId === touchInput.stickPointerId) {
+      resetStickState();
+    }
   };
-  stickZone.addEventListener("pointerup", endStick);
-  stickZone.addEventListener("pointercancel", endStick);
+  window.addEventListener("pointerup", endMouseStick);
+  window.addEventListener("pointercancel", endMouseStick);
+  stickZone.addEventListener("lostpointercapture", endMouseStick);
 }
 
 const bindTapButton = (el, onPress) => {
   if (!el) return;
+  el.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    el.classList.add("pressed");
+    if (startIfTitleOrAdvanceCard()) return;
+    onPress();
+  }, { passive: false });
+  const endTouch = (e) => {
+    e.preventDefault();
+    el.classList.remove("pressed");
+  };
+  el.addEventListener("touchend", endTouch, { passive: false });
+  el.addEventListener("touchcancel", endTouch, { passive: false });
+
   el.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") return;
     e.preventDefault();
     el.classList.add("pressed");
     if (startIfTitleOrAdvanceCard()) return;
     onPress();
   });
-  const release = () => el.classList.remove("pressed");
-  el.addEventListener("pointerup", release);
-  el.addEventListener("pointercancel", release);
-  el.addEventListener("pointerleave", release);
+  const releaseMouse = (e) => {
+    if (e.pointerType === "touch") return;
+    el.classList.remove("pressed");
+  };
+  el.addEventListener("pointerup", releaseMouse);
+  el.addEventListener("pointercancel", releaseMouse);
+  el.addEventListener("pointerleave", releaseMouse);
 };
 
 bindTapButton(btnTouchPulse, () => triggerPulse());
@@ -2141,7 +2319,26 @@ bindTapButton(btnTouchUse, () => triggerInteract());
 bindTapButton(btnTouchTreat, () => triggerDogTreat());
 
 if (btnTouchLight) {
+  btnTouchLight.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    startIfTitleOrAdvanceCard();
+    const t = e.changedTouches[0];
+    if (!t) return;
+    touchInput.crankTouchId = t.identifier;
+    touchInput.cranking = true;
+    btnTouchLight.classList.add("pressed");
+  }, { passive: false });
+  btnTouchLight.addEventListener("touchend", (e) => {
+    e.preventDefault();
+    reconcileActiveTouches(e.touches);
+  }, { passive: false });
+  btnTouchLight.addEventListener("touchcancel", (e) => {
+    e.preventDefault();
+    reconcileActiveTouches(e.touches);
+  }, { passive: false });
+
   btnTouchLight.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") return;
     e.preventDefault();
     startIfTitleOrAdvanceCard();
     touchInput.crankPointerId = e.pointerId;
@@ -2149,14 +2346,13 @@ if (btnTouchLight) {
     try { btnTouchLight.setPointerCapture(e.pointerId); } catch {}
     btnTouchLight.classList.add("pressed");
   });
-  const endCrank = (e) => {
-    if (e.pointerId !== touchInput.crankPointerId) return;
-    touchInput.crankPointerId = null;
-    touchInput.cranking = false;
-    btnTouchLight.classList.remove("pressed");
+  const endMouseCrank = (e) => {
+    if (e.pointerType === "touch" || e.pointerId !== touchInput.crankPointerId) return;
+    resetCrankState();
   };
-  btnTouchLight.addEventListener("pointerup", endCrank);
-  btnTouchLight.addEventListener("pointercancel", endCrank);
+  window.addEventListener("pointerup", endMouseCrank);
+  window.addEventListener("pointercancel", endMouseCrank);
+  btnTouchLight.addEventListener("lostpointercapture", endMouseCrank);
 }
 
 if (tBtnPause) {

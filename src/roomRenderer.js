@@ -1946,7 +1946,7 @@ export function renderCRTOSD(ctx, state, time) {
   const hasDog = !!(dog && dog.rescued);
   ctx.fillText(
     room.mode === "sidescroll"
-      ? (upgs.spring_boots ? "[W] 2xJUMP/CLIMB  [E] USE" : "[W] JUMP/CLIMB  [E] USE")
+      ? (upgs.spring_boots ? "[SHIFT/W] 2xJUMP  [E] USE" : "[SHIFT/W] JUMP  [E] USE")
       : (hasDog ? "HOLD [F] LIGHT  [E] USE  [T] PUP" : "HOLD [F] LIGHT  [SPACE] PULSE  [E] USE"),
     178,
     BASE_H - 13

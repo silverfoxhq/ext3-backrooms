@@ -2379,8 +2379,17 @@ function reconcileActiveTouches(touchList) {
   }
 }
 
-window.addEventListener("touchend", (e) => reconcileActiveTouches(e.touches), { passive: true });
+window.addEventListener("touchend", (e) => {
+  reconcileActiveTouches(e.touches);
+  if (!audio.started || (audio.ctx && audio.ctx.state !== "running")) audio.unlock();
+}, { passive: true });
 window.addEventListener("touchcancel", (e) => reconcileActiveTouches(e.touches), { passive: true });
+window.addEventListener("pointerup", () => {
+  if (!audio.started || (audio.ctx && audio.ctx.state !== "running")) audio.unlock();
+}, { passive: true });
+window.addEventListener("click", () => {
+  if (!audio.started || (audio.ctx && audio.ctx.state !== "running")) audio.unlock();
+}, { capture: true, passive: true });
 
 if (stickZone && stickNub) {
   const updateStickFromXY = (clientX, clientY) => {
@@ -2552,7 +2561,13 @@ if (tBtnLvlNext) {
 }
 if (tBtnMute) {
   tBtnMute.addEventListener("click", () => {
+    const wasRunning = audio.started && audio.ctx && audio.ctx.state === "running";
     audio.unlock();
+    if (!wasRunning && !audio.muted) {
+      // First tap while iOS audio was suspended simply wakes sound ON without muting!
+      syncMuteLabels();
+      return;
+    }
     audio.setMuted(!audio.muted);
     syncMuteLabels();
   });

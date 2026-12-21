@@ -308,18 +308,37 @@ export class LiminalAudio {
   }
 
   unlock() {
+    // Allow iOS Safari 17+ to play game audio even when the physical side ringer switch is silent!
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== "playback") {
+        navigator.audioSession.type = "playback";
+      }
+    } catch {}
+
+    const pokeIOSAudio = (ctx) => {
+      try {
+        if (ctx.state !== "running") {
+          ctx.resume().catch(() => {});
+        }
+        // Playing a 1-sample silent buffer synchronously inside a gesture reliably unlocks iOS WebKit!
+        const b = ctx.createBuffer(1, 1, 22050);
+        const s = ctx.createBufferSource();
+        s.buffer = b;
+        s.connect(ctx.destination);
+        s.start(0);
+      } catch {}
+    };
+
     if (this.started) {
       if (this.ctx && this.ctx.state !== "running") {
-        this.ctx.resume().catch(() => {});
+        pokeIOSAudio(this.ctx);
       }
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
-    if (this.ctx.state !== "running") {
-      this.ctx.resume().catch(() => {});
-    }
+    pokeIOSAudio(this.ctx);
 
     // Master bus with gentle limiter compressor so layered music + Foley never clips!
     const comp = this.ctx.createDynamicsCompressor();
@@ -331,6 +350,12 @@ export class LiminalAudio {
     this.master = this.ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 0.62;
     this.master.connect(comp);
+
+    this.ctx.onstatechange = () => {
+      if (this.ctx && this.ctx.state === "running" && this.master) {
+        this.master.gain.setTargetAtTime(this.muted ? 0 : 0.62, this.ctx.currentTime, 0.03);
+      }
+    };
 
     // Build shared Stereo Convolver Reverb & reusable Pink/Brown noise buffers
     this.reverb = this._createReverb(2.5, 2.4);

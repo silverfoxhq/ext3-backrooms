@@ -1914,4 +1914,45 @@ export class LiminalAudio {
       o.start(now + off); o.stop(now + off + 0.26);
     });
   }
+
+  playBikeBell() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [0, 0.085].forEach((off) => {
+      [2180, 3240].forEach((f, j) => {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(f, now + off);
+        g.gain.setValueAtTime(j === 0 ? 0.11 : 0.055, now + off);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + off + 0.16);
+        o.connect(g); g.connect(this.master); g.connect(this.reverb);
+        o.start(now + off); o.stop(now + off + 0.18);
+      });
+    });
+  }
+
+  playKidCry() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    // Comical cartoon kid crying warble ("waaa-haaa!")
+    for (let i = 0; i < 2; i++) {
+      const off = i * 0.14;
+      const o = this.ctx.createOscillator();
+      const bp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      const base = 760 + Math.random() * 240;
+      o.type = "triangle";
+      o.frequency.setValueAtTime(base, now + off);
+      o.frequency.exponentialRampToValueAtTime(base * 0.62, now + off + 0.13);
+      bp.type = "bandpass";
+      bp.frequency.value = 1550;
+      bp.Q.value = 3.4;
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(0.11, now + off + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.14);
+      o.connect(bp); bp.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.15);
+    }
+  }
 }

@@ -3864,6 +3864,143 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
     drawList.push({ y: ROOM_OY + h.y + 10, fn: () => drawHouse(h.x, h.y, h.roof, h.wall, h.burn) });
   }
 
+  // BRIGHT OAKS NEIGHBORS standing in front of the 3 non-burning houses!
+  // 1. Upper-left house (42, 40): Big wide/flat fat Black guy chilling out front!
+  drawList.push({
+    y: ROOM_OY + 58,
+    fn: () => {
+      const x = ROOM_OX + 42;
+      const y = ROOM_OY + 55;
+      const bob = Math.sin(time * 2.4) * 0.6;
+      // Wide ground shadow
+      ctx.fillStyle = "rgba(8, 10, 12, 0.42)";
+      ctx.fillRect(x - 12, y + 5, 24, 4);
+      // Legs & sneakers
+      ctx.fillStyle = "#2b3648";
+      ctx.fillRect(x - 7, y + 1, 5, 5);
+      ctx.fillRect(x + 2, y + 1, 5, 5);
+      // Big flat/wide round torso in comfy crimson tee!
+      ctx.fillStyle = "#c83842";
+      ctx.fillRect(Math.round(x - 11), Math.round(y - 10 + bob), 22, 12);
+      ctx.fillStyle = "#e2545e";
+      ctx.fillRect(Math.round(x - 9), Math.round(y - 8 + bob), 18, 4);
+      // Wide sturdy arms
+      ctx.fillStyle = "#4d2b18";
+      ctx.fillRect(Math.round(x - 14), Math.round(y - 9 + bob), 3.5, 8);
+      ctx.fillRect(Math.round(x + 10.5), Math.round(y - 9 + bob), 3.5, 8);
+      // Head (rich dark brown skin + short fade + warm smile)
+      ctx.fillStyle = "#4d2b18";
+      ctx.fillRect(Math.round(x - 5.5), Math.round(y - 18 + bob), 11, 8.5);
+      ctx.fillStyle = "#161214";
+      ctx.fillRect(Math.round(x - 5.5), Math.round(y - 19 + bob), 11, 2.5);
+      // Eyes & friendly smile
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(Math.round(x - 3.5), Math.round(y - 15 + bob), 2, 1.8);
+      ctx.fillRect(Math.round(x + 1.5), Math.round(y - 15 + bob), 2, 1.8);
+      ctx.fillStyle = "#121014";
+      ctx.fillRect(Math.round(x - 2.8), Math.round(y - 14.8 + bob), 1, 1.2);
+      ctx.fillRect(Math.round(x + 2.2), Math.round(y - 14.8 + bob), 1, 1.2);
+      ctx.fillStyle = "#f2d8c8";
+      ctx.fillRect(Math.round(x - 2), Math.round(y - 12 + bob), 4, 1.3);
+    },
+  });
+
+  // 2. Lower-left house (46, 174): White guy with bright blue eyes & black hair with a bold white streak (front yard facing cul-de-sac!)
+  drawList.push({
+    y: ROOM_OY + 156,
+    fn: () => {
+      const x = ROOM_OX + 50;
+      const y = ROOM_OY + 151;
+      const bob = Math.sin(time * 2.8 + 1.2) * 0.6;
+      ctx.fillStyle = "rgba(8, 10, 12, 0.38)";
+      ctx.fillRect(x - 6, y + 5, 12, 3);
+      // Jeans & dark hoodie/jacket
+      ctx.fillStyle = "#283a56";
+      ctx.fillRect(x - 4, y + 1, 3, 5);
+      ctx.fillRect(x + 1, y + 1, 3, 5);
+      ctx.fillStyle = "#242838";
+      ctx.fillRect(Math.round(x - 5.5), Math.round(y - 8 + bob), 11, 10);
+      ctx.fillStyle = "#d8e4f0";
+      ctx.fillRect(Math.round(x - 2), Math.round(y - 7 + bob), 4, 8);
+      // Head (fair skin)
+      ctx.fillStyle = "#f4cfb4";
+      ctx.fillRect(Math.round(x - 4.5), Math.round(y - 16 + bob), 9, 8);
+      // Black hair with unmistakable WHITE STREAK!
+      ctx.fillStyle = "#14141c";
+      ctx.fillRect(Math.round(x - 5), Math.round(y - 18.5 + bob), 10, 3.8);
+      ctx.fillRect(Math.round(x - 5), Math.round(y - 16 + bob), 1.6, 3);
+      ctx.fillRect(Math.round(x + 3.4), Math.round(y - 16 + bob), 1.6, 3);
+      // Crisp bright WHITE streak swooping across his black hair!
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(Math.round(x - 2), Math.round(y - 18.5 + bob), 3, 3.8);
+      // Bright vivid BLUE eyes!
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(Math.round(x - 3.2), Math.round(y - 13.5 + bob), 2.4, 2);
+      ctx.fillRect(Math.round(x + 0.8), Math.round(y - 13.5 + bob), 2.4, 2);
+      ctx.fillStyle = "#22a8ff";
+      ctx.fillRect(Math.round(x - 2.6), Math.round(y - 13.3 + bob), 1.6, 1.6);
+      ctx.fillRect(Math.round(x + 1.4), Math.round(y - 13.3 + bob), 1.6, 1.6);
+    },
+  });
+
+  // 3. Lower-right house (266, 174): White guy with blond hair + his happy wagging Golden Retriever (front yard facing cul-de-sac!)
+  drawList.push({
+    y: ROOM_OY + 156,
+    fn: () => {
+      const x = ROOM_OX + 252;
+      const y = ROOM_OY + 151;
+      const bob = Math.sin(time * 2.6 + 2.4) * 0.6;
+      ctx.fillStyle = "rgba(8, 10, 12, 0.38)";
+      ctx.fillRect(x - 6, y + 5, 12, 3);
+      // Khakis & forest-green polo
+      ctx.fillStyle = "#b8a27a";
+      ctx.fillRect(x - 4, y + 1, 3, 5);
+      ctx.fillRect(x + 1, y + 1, 3, 5);
+      ctx.fillStyle = "#3a8c58";
+      ctx.fillRect(Math.round(x - 5.5), Math.round(y - 8 + bob), 11, 10);
+      // Head (fair skin + bright BLOND hair!)
+      ctx.fillStyle = "#f4cfb4";
+      ctx.fillRect(Math.round(x - 4.5), Math.round(y - 16 + bob), 9, 8);
+      ctx.fillStyle = "#f5d448";
+      ctx.fillRect(Math.round(x - 5), Math.round(y - 18.8 + bob), 10, 4);
+      ctx.fillStyle = "#ffe87a";
+      ctx.fillRect(Math.round(x - 3), Math.round(y - 18.5 + bob), 5, 2);
+      ctx.fillStyle = "#182028";
+      ctx.fillRect(Math.round(x - 2.6), Math.round(y - 13 + bob), 1.4, 1.4);
+      ctx.fillRect(Math.round(x + 1.2), Math.round(y - 13 + bob), 1.4, 1.4);
+
+      // His adorable wagging GOLDEN RETRIEVER right next to him!
+      const dx = ROOM_OX + 272;
+      const dy = ROOM_OY + 154;
+      const wag = Math.sin(time * 16) * 2.5;
+      ctx.fillStyle = "rgba(8, 10, 12, 0.34)";
+      ctx.fillRect(dx - 7, dy + 3, 14, 3);
+      // Wagging golden tail
+      ctx.strokeStyle = "#e8a838";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(dx + 5, dy - 1);
+      ctx.lineTo(dx + 9, dy - 5 + wag);
+      ctx.stroke();
+      // Golden body & legs
+      ctx.fillStyle = "#e8a838";
+      ctx.fillRect(dx - 6, dy - 3, 12, 6);
+      ctx.fillStyle = "#d49024";
+      ctx.fillRect(dx - 5, dy + 2, 2.2, 3.5);
+      ctx.fillRect(dx + 3, dy + 2, 2.2, 3.5);
+      // Fluffy golden head, floppy ear, black nose & happy pink tongue!
+      ctx.fillStyle = "#f4c252";
+      ctx.fillRect(dx - 9.5, dy - 7, 6.5, 5.5);
+      ctx.fillStyle = "#cc8420";
+      ctx.fillRect(dx - 5, dy - 6, 2.5, 4);
+      ctx.fillStyle = "#181414";
+      ctx.fillRect(dx - 10, dy - 4.5, 1.8, 1.5);
+      ctx.fillRect(dx - 7.8, dy - 6, 1.2, 1.2);
+      ctx.fillStyle = "#ff789c";
+      ctx.fillRect(dx - 9.2, dy - 2.8, 1.5, 1.8);
+    },
+  });
+
   // Roaring interactive yard fire in front of the upper-right house!
   drawList.push({
     y: ROOM_OY + bo.fire.y + 8,
@@ -3900,18 +4037,21 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
     },
   });
 
-  // 5 Autonomous Riderless Bicycles cruising around Bright Oaks Blvd all by themselves!
+  // 5 Autonomous Riderless Bicycles cruising around Bright Oaks Blvd (jiggle & swerve when bumped!)
   for (const b of bo.bikes) {
-    const bx = bo.cx + Math.cos(b.angle) * b.rx;
-    const by = bo.cy + Math.sin(b.angle) * b.ry;
+    const bx = bo.cx + Math.cos(b.angle) * b.rx + (b.ox || 0);
+    const by = bo.cy + Math.sin(b.angle) * b.ry + (b.oy || 0);
     const facingLeft = Math.sin(b.angle) * b.speed > 0;
+    const jig = b.jiggle > 0 ? Math.sin(time * 58) * b.jiggle * 0.42 : 0;
+    const jigY = b.jiggle > 0 ? Math.abs(Math.sin(time * 42)) * -2.6 * b.jiggle : 0;
     drawList.push({
       y: ROOM_OY + by + 5,
       fn: () => {
         const x = ROOM_OX + bx;
-        const y = ROOM_OY + by;
+        const y = ROOM_OY + by + jigY;
         ctx.save();
         ctx.translate(Math.round(x), Math.round(y));
+        if (jig) ctx.rotate(jig);
         if (facingLeft) ctx.scale(-1, 1);
         // Two spinning wheels + bike frame + empty handlebars (NO rider!)
         ctx.strokeStyle = "#181a22";
@@ -3932,20 +4072,31 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
     });
   }
 
-  // 7 Bible-holding kids running across the street & bumping into you!
+  // 7 Bible-holding kids running across the street, buzzing around you, & CRYING when the goats herd them!
   for (const k of bo.kids) {
     drawList.push({
       y: ROOM_OY + k.y + 6,
       fn: () => {
         const x = ROOM_OX + k.x;
         const y = ROOM_OY + k.y;
-        const bounce = Math.abs(Math.sin(time * 16 + k.phase)) * -3;
+        const bounce = Math.abs(Math.sin(time * (k.crying ? 24 : 16) + k.phase)) * -3;
         ctx.fillStyle = "rgba(8, 8, 12, 0.35)";
         ctx.fillRect(x - 4, y + 4, 8, 2.5);
         ctx.fillStyle = k.shirt;
         ctx.fillRect(Math.round(x - 3.5), Math.round(y - 4 + bounce), 7, 7);
         ctx.fillStyle = "#f2ccb0";
         ctx.beginPath(); ctx.arc(x, y - 7 + bounce, 3.2, 0, Math.PI * 2); ctx.fill();
+        // Streaming cartoon tears & open crying mouth when goats arrive!
+        if (k.crying) {
+          const tearFall = (time * 18 + k.phase * 3) % 5;
+          ctx.fillStyle = "#5ceeff";
+          ctx.fillRect(Math.round(x - 3.2), Math.round(y - 7.5 + bounce), 1.5, 2.5 + tearFall * 0.5);
+          ctx.fillRect(Math.round(x + 1.8), Math.round(y - 7.5 + bounce), 1.5, 2.5 + tearFall * 0.5);
+          ctx.fillRect(Math.round(x - 4.5), Math.round(y - 5 + tearFall + bounce), 1.3, 1.3);
+          ctx.fillRect(Math.round(x + 3.2), Math.round(y - 5 + tearFall + bounce), 1.3, 1.3);
+          ctx.fillStyle = "#a82438";
+          ctx.fillRect(Math.round(x - 1.2), Math.round(y - 5.6 + bounce), 2.4, 1.6);
+        }
         // Little black Bible with tiny gold cross held out in front!
         ctx.fillStyle = "#14121a";
         ctx.fillRect(Math.round(x + 3), Math.round(y - 3 + bounce), 4.5, 5.5);
@@ -3955,10 +4106,10 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
         if (k.bubble) {
           ctx.font = "bold 5.2px monospace";
           ctx.textAlign = "center";
-          ctx.fillStyle = "rgba(8, 6, 16, 0.78)";
+          ctx.fillStyle = "rgba(8, 6, 16, 0.82)";
           const tw = ctx.measureText(k.bubble).width + 6;
           ctx.fillRect(Math.round(x - tw / 2), Math.round(y - 19 + bounce), Math.round(tw), 7);
-          ctx.fillStyle = "#fff8c8";
+          ctx.fillStyle = k.crying ? "#7cf6ff" : "#fff8c8";
           ctx.fillText(k.bubble, Math.round(x), Math.round(y - 13.8 + bounce));
         }
       },

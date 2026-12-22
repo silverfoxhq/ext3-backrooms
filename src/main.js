@@ -2478,11 +2478,45 @@ function update(dt) {
     }
   }
 
-  // BRIGHT OAKS BOULEVARD LIVE ANIMATION (Autonomous Bikes + 7 Bible Kids + 10s Goat Rescue!)
+  // BRIGHT OAKS BOULEVARD LIVE ANIMATION (Jiggling Dodge Bikes + 7 Bible Kids + Crying Goat Herding & Carry-Off!)
   if (room.brightOaks) {
     const bo = room.brightOaks;
     for (const b of bo.bikes) {
       b.angle += b.speed * dt;
+      b.ox = b.ox || 0;
+      b.oy = b.oy || 0;
+      b.vx = b.vx || 0;
+      b.vy = b.vy || 0;
+      b.jiggle = Math.max(0, (b.jiggle || 0) - dt);
+      b.bellCd = Math.max(0, (b.bellCd || 0) - dt);
+
+      const bx = bo.cx + Math.cos(b.angle) * b.rx + b.ox;
+      const by = bo.cy + Math.sin(b.angle) * b.ry + b.oy;
+      const bdx = bx - pl.x;
+      const bdy = by - pl.y;
+      const bd = Math.hypot(bdx, bdy);
+      if (bd < 18) {
+        const nx = bdx / (bd || 1);
+        const ny = bdy / (bd || 1);
+        b.vx = nx * 135;
+        b.vy = ny * 135;
+        b.jiggle = 0.62;
+        if (b.bellCd <= 0) {
+          b.bellCd = 0.45;
+          audio.playBikeBell();
+          spawnParticles(bx, by - 4, ["#ffe866", "#ffffff", b.color], 5, 42);
+        }
+      }
+      b.ox += b.vx * dt;
+      b.oy += b.vy * dt;
+      const damp = Math.pow(0.88, dt * 60);
+      b.vx *= damp;
+      b.vy *= damp;
+      b.ox *= Math.max(0, 1 - dt * 1.35);
+      b.oy *= Math.max(0, 1 - dt * 1.35);
+      // Keep bikes neatly inside the room while dodging
+      b.ox = Math.max(-44, Math.min(44, b.ox));
+      b.oy = Math.max(-36, Math.min(36, b.oy));
     }
     if (bo.phase === "kids") {
       bo.timer -= dt;
@@ -2547,39 +2581,108 @@ function update(dt) {
         }
       }
       if (bo.timer <= 0) {
-        bo.phase = "goats";
-        bo.timer = 4.6;
+        // STAGE 1: Goats burst onto the cul-de-sac -> kids start crying & try to escape while goats herd them into a tight bunch!
+        bo.phase = "herding";
+        bo.timer = 3.6;
+        bo.herdCx = bo.cx;
+        bo.herdCy = bo.cy;
+        bo.cryCd = 0.15;
         bo.goats = [];
         for (let i = 0; i < 5; i++) {
+          const ang = (i / 5) * Math.PI * 2;
           bo.goats.push({
-            x: -18 - i * 18,
-            y: 38 + i * 32,
-            targetKidIdx: i,
+            x: bo.cx + Math.cos(ang) * 132,
+            y: bo.cy + Math.sin(ang) * 96,
+            ang,
             color: i % 2 === 0 ? "#f4efe6" : "#b89674",
           });
         }
+        const cryLines = ["WAAAH!!", "NOOO!!", "MOMMY!!", "GET AWAY!!", "MY BIBLE!!", "WAAAH!!", "HELP!!"];
+        for (let i = 0; i < bo.kids.length; i++) {
+          bo.kids[i].crying = true;
+          bo.kids[i].bubble = cryLines[i % cryLines.length];
+        }
         audio.playGoatBleat();
+        audio.playKidCry();
         state.shake = Math.max(state.shake, 3.0);
+        showSubtitle("* BAAAAH!! A herd of goats just stormed Bright Oaks Blvd! The kids start crying and trying to run, but the goats are herding them together!", 6.2, false);
+      }
+    } else if (bo.phase === "herding") {
+      bo.timer -= dt;
+      bo.cryCd = Math.max(0, (bo.cryCd || 0) - dt);
+      if (bo.cryCd <= 0) {
+        bo.cryCd = 0.55 + Math.random() * 0.35;
+        audio.playKidCry();
+        if (Math.random() < 0.45) audio.playGoatBleat();
+      }
+      // Goats close in from a wide ring to a tight herding circle, bunching all 7 crying kids together!
+      const prog = Math.max(0, Math.min(1, 1 - bo.timer / 3.6));
+      const ringRx = 115 * (1 - prog) + 20 * prog;
+      const ringRy = 82 * (1 - prog) + 15 * prog;
+      for (let i = 0; i < bo.goats.length; i++) {
+        const g = bo.goats[i];
+        g.ang = (g.ang || 0) + (2.3 + prog * 1.4) * dt;
+        const tx = bo.herdCx + Math.cos(g.ang) * ringRx;
+        const ty = bo.herdCy + Math.sin(g.ang) * ringRy;
+        g.x += (tx - g.x) * Math.min(1, dt * 4.5);
+        g.y += (ty - g.y) * Math.min(1, dt * 4.5);
+      }
+      // Crying kids frantically try to escape away from the closest goat — getting pushed inward into a tight trembling bunch!
+      for (let i = 0; i < bo.kids.length; i++) {
+        const k = bo.kids[i];
+        k.crying = true;
+        let nearG = bo.goats[0];
+        let minD = 999;
+        for (const g of bo.goats) {
+          const d = Math.hypot(k.x - g.x, k.y - g.y);
+          if (d < minD) { minD = d; nearG = g; }
+        }
+        // Flee away from nearest goat + panicked zigzag, while herding pressure pulls the group into one tight bunch!
+        const escX = nearG ? (k.x - nearG.x) / (minD || 1) : 0;
+        const escY = nearG ? (k.y - nearG.y) / (minD || 1) : 0;
+        const bunchPull = 1.6 + prog * 5.8;
+        const bx = (bo.herdCx + Math.cos(i * 1.7 + state.elapsed * 5) * (12 * (1 - prog * 0.7)) - k.x) * bunchPull;
+        const by = (bo.herdCy + Math.sin(i * 1.7 + state.elapsed * 5) * (9 * (1 - prog * 0.7)) - k.y) * bunchPull;
+        const fleeWeight = (1 - prog * 0.82) * 82;
+        k.vx = (k.vx || 0) * 0.8 + (escX * fleeWeight + bx) * dt * 2.5;
+        k.vy = (k.vy || 0) * 0.8 + (escY * fleeWeight + by) * dt * 2.5;
+        k.x = Math.max(24, Math.min(ROOM_W - 24, k.x + k.vx * dt));
+        k.y = Math.max(24, Math.min(ROOM_H - 24, k.y + k.vy * dt));
+      }
+      if (bo.timer <= 0) {
+        // STAGE 2: All 7 crying kids are bunched together -> goats scoop up the whole bundle & carry them off-screen!
+        bo.phase = "goats";
+        bo.timer = 3.8;
+        audio.playGoatBleat();
+        audio.playKidCry();
         pl.sanity = Math.min(100, pl.sanity + 25);
-        showSubtitle("* BAAAAH!! A herd of goats just charged onto Bright Oaks Blvd and hauled all seven kids away! Nobody explains this. (+25 Sanity)", 7.2, true);
+        awardTickets(8, bo.herdCx, bo.herdCy);
+        showSubtitle("* The goats bunched all seven crying kids together and carried the whole bundle off Bright Oaks Blvd! (+25 Sanity & +8 ★)", 6.8, true);
       }
     } else if (bo.phase === "goats") {
       bo.timer -= dt;
+      bo.cryCd = Math.max(0, (bo.cryCd || 0) - dt);
+      if (bo.cryCd <= 0) {
+        bo.cryCd = 0.65;
+        audio.playKidCry();
+      }
+      // Goats march off in a tight pack carrying the bunched crying kids together!
+      bo.herdCx = (bo.herdCx || bo.cx) + 92 * dt;
       for (let i = 0; i < bo.goats.length; i++) {
         const g = bo.goats[i];
-        g.x += 126 * dt;
-        g.y += Math.sin(state.elapsed * 14 + i) * 28 * dt;
+        const gxT = bo.herdCx + ((i % 3) - 1) * 14;
+        const gyT = bo.herdCy + (Math.floor(i / 3) - 0.5) * 16 + Math.sin(state.elapsed * 14 + i) * 4;
+        g.x += (gxT - g.x) * Math.min(1, dt * 8);
+        g.y += (gyT - g.y) * Math.min(1, dt * 8);
       }
-      // Kids get scooped up & whisked off the right side of the cul-de-sac by the goats!
       for (let i = 0; i < bo.kids.length; i++) {
         const k = bo.kids[i];
+        k.carried = true;
+        k.crying = true;
         const g = bo.goats[i % bo.goats.length];
-        if (g.x > k.x - 14) k.carried = true;
-        if (k.carried) {
-          k.x = g.x + (i % 2 === 0 ? 4 : -4);
-          k.y = g.y - 6;
-          k.bubble = "HEY! PUT ME DOWN!";
-        }
+        k.x = g.x + ((i % 2) === 0 ? -3 : 3);
+        k.y = g.y - 7;
+        k.bubble = i % 2 === 0 ? "WAAAH!!" : "PUT ME DOWN!!";
       }
       if (bo.timer <= 0) {
         bo.phase = "done";
@@ -4452,23 +4555,27 @@ if (preview) {
     }
     state.tutorial.active = false;
     showSubtitle("* Tactical beam blinds small entities! Sealed vault ahead needs B-Soda Blast!", 10);
-  } else if (preview === "brightoaks" || preview === "brightoaks_kids") {
+  } else if (preview === "brightoaks" || preview === "brightoaks_kids" || preview === "brightoaks_herd") {
     const boRoom = [...state.dungeon.rooms.values()].find((r) => r.specialRoom === "bright_oaks") || state.currentRoom;
     boRoom.visited = true;
     state.currentRoom = boRoom;
-    state.player.x = preview === "brightoaks_kids" ? 156 : 186;
-    state.player.y = preview === "brightoaks_kids" ? 108 : 82;
+    state.player.x = preview === "brightoaks" ? 186 : 156;
+    state.player.y = preview === "brightoaks" ? 82 : 108;
     state.player.dir = "right";
     state.tutorial.active = false;
-    if (preview === "brightoaks_kids" && boRoom.brightOaks) {
+    if ((preview === "brightoaks_kids" || preview === "brightoaks_herd") && boRoom.brightOaks) {
       const bo = boRoom.brightOaks;
-      bo.phase = "kids";
-      bo.timer = 7.4;
+      bo.phase = preview === "brightoaks_herd" ? "herding" : "kids";
+      bo.timer = preview === "brightoaks_herd" ? 2.4 : 7.4;
+      bo.herdCx = bo.cx;
+      bo.herdCy = bo.cy;
       bo.kids = [];
-      const quips = ["HAVE YOU READ THIS?", "EXCUSE ME!", "WAIT UP!", "LOOK!", "HEY!", "HOLD ON!", "HI!!"];
+      const quips = preview === "brightoaks_herd"
+        ? ["WAAAH!!", "NOOO!!", "MOMMY!!", "GET AWAY!!", "MY BIBLE!!", "WAAAH!!", "HELP!!"]
+        : ["HAVE YOU READ THIS?", "EXCUSE ME!", "WAIT UP!", "LOOK!", "HEY!", "HOLD ON!", "HI!!"];
       for (let i = 0; i < 7; i++) {
         const ang = (i / 7) * Math.PI * 2;
-        const r = 34 + (i % 3) * 11;
+        const r = preview === "brightoaks_herd" ? 20 + (i % 2) * 8 : 34 + (i % 3) * 11;
         bo.kids.push({
           x: state.player.x + Math.cos(ang) * r,
           y: state.player.y + Math.sin(ang) * r,
@@ -4478,13 +4585,28 @@ if (preview) {
           orbitDir: i % 2 === 0 ? 1 : -1,
           swoopPhase: i * 1.35,
           peelTimer: 0,
+          crying: preview === "brightoaks_herd",
           shirt: ["#4ca8ff", "#ff6888", "#68e88c", "#ffbe48", "#c278ff", "#5ceeff", "#ff8248"][i],
           bubble: quips[i],
           phase: i * 1.1,
           carried: false,
         });
       }
-      showSubtitle("BRIGHT OAKS BOULEVARD — SAFE ROOM\n7 kids holding Bibles are buzzing around you like bees!", 10, false);
+      if (preview === "brightoaks_herd") {
+        bo.goats = [];
+        for (let i = 0; i < 5; i++) {
+          const ang = (i / 5) * Math.PI * 2;
+          bo.goats.push({
+            x: bo.cx + Math.cos(ang) * 58,
+            y: bo.cy + Math.sin(ang) * 44,
+            ang,
+            color: i % 2 === 0 ? "#f4efe6" : "#b89674",
+          });
+        }
+        showSubtitle("BRIGHT OAKS BOULEVARD — The goats are herding the crying kids together while all 3 neighbors watch!", 10, false);
+      } else {
+        showSubtitle("BRIGHT OAKS BOULEVARD — SAFE ROOM\n7 kids holding Bibles are buzzing around you like bees!", 10, false);
+      }
     } else {
       showSubtitle("BRIGHT OAKS BOULEVARD\nEmpty houses, riderless bikes circling the cul-de-sac... and a roaring house fire ahead!", 10, true);
     }

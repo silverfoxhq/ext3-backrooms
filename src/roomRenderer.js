@@ -5,6 +5,7 @@
 
 import { ROOM_COLS, ROOM_ROWS, TILE, TILE_SIZE } from "./dungeon.js";
 import { THEME_FAMILIES } from "./levels.js";
+import { getComboRank, VHS_MODS } from "./overdrive.js";
 
 export const BASE_W = 384;
 export const BASE_H = 288;
@@ -125,15 +126,22 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         const fx = ROOM_OX + f.x;
         const fy = ROOM_OY + f.y;
         const shake = f.moving ? Math.sin(time * 36) * 1.0 : 0;
-        // Subtle blue/amber floor slide indicator so furniture is unmistakably NOT a monster
+        const isFast = f.bowling && Math.hypot(f.vx || 0, f.vy || 0) > 25;
+        // Subtle blue/amber floor slide indicator (glows gold when bowling!)
         ctx.save();
-        ctx.strokeStyle = f.moving ? "rgba(255, 218, 92, 0.85)" : "rgba(130, 215, 255, 0.42)";
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = isFast ? "#ffe848" : f.moving ? "rgba(255, 218, 92, 0.85)" : "rgba(130, 215, 255, 0.42)";
+        ctx.lineWidth = isFast ? 1.8 : 1;
         ctx.strokeRect(Math.round(fx - 12.5), Math.round(fy - 4.5), 25, 11);
+        if (isFast) {
+          ctx.translate(Math.round(fx), Math.round(fy));
+          ctx.rotate((time * (f.spin || 8)) % (Math.PI * 2));
+          ctx.drawImage(sp, Math.round(-sp.width / 2), Math.round(-sp.height + 10));
+        } else {
+          ctx.drawImage(sp, Math.round(fx - sp.width / 2 + shake), Math.round(fy - sp.height + 10));
+        }
         ctx.restore();
-        ctx.drawImage(sp, Math.round(fx - sp.width / 2 + shake), Math.round(fy - sp.height + 10));
         // Tiny directional slide cue when moving or about to shift
-        if (f.moving || f.shiftTimer < 0.45) {
+        if (!isFast && (f.moving || f.shiftTimer < 0.45)) {
           ctx.font = "bold 7px monospace";
           ctx.textAlign = "center";
           ctx.fillStyle = "#ffe87a";
@@ -253,9 +261,88 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     });
   }
 
-  // Pickups: VHS Tapes, Almond Water Bottles, Flashlight Batteries, Heart-Up Medkits, Mysterious Treats!
+  // SIGNAL OVERDRIVE FLOOR GADGETS: Bounce Pads, Confetti, Hidden Ghost Switch & UV Chalk Mural!
+  if (room.bouncePads) {
+    for (const bp of room.bouncePads) {
+      drawBouncePad(ctx, ROOM_OX + bp.x, ROOM_OY + bp.y, bp, time);
+    }
+  }
+  if (room.confetti) {
+    for (const cf of room.confetti) {
+      const a = Math.max(0, 1 - cf.age / cf.life);
+      ctx.save();
+      ctx.globalAlpha = a * 0.85;
+      const cols = ["#5ceeff", "#ff68c8", "#ffe848", "#74ff9e"];
+      for (let k = 0; k < 6; k++) {
+        const ang = k * 1.05 + cf.x;
+        ctx.fillStyle = cols[k % cols.length];
+        ctx.fillRect(Math.round(ROOM_OX + cf.x + Math.cos(ang) * (6 + (k % 3) * 4)), Math.round(ROOM_OY + cf.y + Math.sin(ang) * (5 + (k % 2) * 3)), 3, 2);
+      }
+      ctx.restore();
+    }
+  }
+  if (room.phantomMural) {
+    drawPhantomMural(ctx, ROOM_OX + room.phantomMural.x, ROOM_OY + room.phantomMural.y, room.phantomMural, time);
+  }
+  if (room.ghostSwitch) {
+    drawGhostSwitch(ctx, ROOM_OX + room.ghostSwitch.x, ROOM_OY + room.ghostSwitch.y, room.ghostSwitch, time);
+  }
+
+  // ALMOND-MATIC 9000 VENDING MACHINE
+  if (room.vendingMachine) {
+    const vm = room.vendingMachine;
+    drawList.push({
+      y: ROOM_OY + vm.y + 8,
+      fn: () => drawVendingMachine(ctx, ROOM_OX + vm.x, ROOM_OY + vm.y, vm, state, time),
+    });
+  }
+
+  // RINGING ROTARY PAYPHONE
+  if (room.payphone) {
+    const ph = room.payphone;
+    drawList.push({
+      y: ROOM_OY + ph.y + 8,
+      fn: () => drawPayphone(ctx, ROOM_OX + ph.x, ROOM_OY + ph.y, ph, state, time),
+    });
+  }
+
+  // SQUEAKY RUBBER DUCK TOYS
+  if (room.toys) {
+    for (const toy of room.toys) {
+      drawList.push({
+        y: ROOM_OY + toy.y + 5,
+        fn: () => drawRubberDuck(ctx, ROOM_OX + toy.x, ROOM_OY + toy.y, toy, time),
+      });
+    }
+  }
+
+  // Pickups: VHS Tapes, Almond Water Bottles, Flashlight Batteries, Heart-Up Medkits, Brass Tokens, Mysterious Treats!
   for (const p of room.pickups) {
     if (p.collected) continue;
+    if (p.type === "token") {
+      drawList.push({
+        y: ROOM_OY + p.y + 5,
+        fn: () => {
+          const px = ROOM_OX + p.x;
+          const py = ROOM_OY + p.y + Math.sin(time * 5.2 + p.x) * 2.2;
+          const spinW = Math.max(1.5, Math.abs(Math.cos(time * 4.5 + p.y)) * 4.8);
+          const g = ctx.createRadialGradient(px, py - 2, 1, px, py - 2, 15);
+          g.addColorStop(0, "rgba(255, 224, 72, 0.56)");
+          g.addColorStop(1, "rgba(255, 200, 40, 0)");
+          ctx.fillStyle = g;
+          ctx.fillRect(px - 15, py - 17, 30, 30);
+          ctx.fillStyle = "#b87a14";
+          ctx.beginPath(); ctx.ellipse(px, py - 2, spinW + 0.8, 5.2, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#ffe648";
+          ctx.beginPath(); ctx.ellipse(px, py - 2.5, spinW, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+          if (spinW > 2.6) {
+            ctx.fillStyle = "#fff8c8";
+            ctx.fillRect(Math.round(px - 1), Math.round(py - 4.5), 2, 4);
+          }
+        },
+      });
+      continue;
+    }
     const key =
       p.type === "almond" ? "almondWater" :
       p.type === "battery" ? "battery" :
@@ -453,6 +540,30 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
       ctx.restore();
     }
 
+    // << REW (REWIND BUFFER) Cyan Time-Echo Ghost!
+    if (state.timeEcho && state.timeEcho.roomKey === `${room.gx},${room.gy}`) {
+      const te = state.timeEcho;
+      drawList.push({
+        y: ROOM_OY + te.y + 7,
+        fn: () => {
+          const ex = ROOM_OX + te.x;
+          const ey = ROOM_OY + te.y;
+          ctx.save();
+          ctx.strokeStyle = "#5ceeff";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.ellipse(ex, ey + 4, 10 + Math.sin(time * 8) * 1.5, 4.5, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 0.55 + 0.15 * Math.sin(time * 12);
+          const sp = sprites.get(te.spriteKey || "playerDown", time, 6);
+          ctx.drawImage(sp, Math.round(ex - sp.width / 2), Math.round(ey - sp.height + 10));
+          ctx.font = "bold 5.5px monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#8cf8ff";
+          ctx.fillText("<< REW", Math.round(ex), Math.round(ey - 22));
+          ctx.restore();
+        },
+      });
+    }
+
     drawList.push({
       y: ROOM_OY + pl.y + 8,
       fn: () => {
@@ -496,6 +607,26 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
           ctx.drawImage(sp, Math.round(px - sp.width / 2), Math.round(py - sp.height + 10 + walkBob));
         }
         ctx.restore();
+
+        // Expressive Hazmat Visor Emote bubble (^ ^, O_O, ★ ★, > <)
+        if (state.visorEmote && state.visorEmote.mood && state.visorEmote.timer > 0) {
+          const emo =
+            state.visorEmote.mood === "happy" ? "^ ^" :
+            state.visorEmote.mood === "shock" ? "O_O" :
+            state.visorEmote.mood === "overdrive" ? "★ ★" : "> <";
+          const col =
+            state.visorEmote.mood === "happy" ? "#ff88c8" :
+            state.visorEmote.mood === "shock" ? "#ff5248" :
+            state.visorEmote.mood === "overdrive" ? "#ffe848" : "#ff8848";
+          ctx.save();
+          ctx.font = "bold 6.2px monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "rgba(8, 6, 18, 0.78)";
+          ctx.fillRect(Math.round(px - 10), Math.round(py - 31 + walkBob), 20, 8);
+          ctx.fillStyle = col;
+          ctx.fillText(emo, Math.round(px), Math.round(py - 25 + walkBob));
+          ctx.restore();
+        }
 
         // Exit CRT TV glowing phosphor cast directly onto the player character!
         if (room.exitPortal && room.exitPortal.insertedTapes > 0) {
@@ -572,8 +703,37 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
   // 7. Theme-Specific Whimsy Atmosphere (sunbeams, petals, steam jets, sparks, lighthouse beam, motion day/night!)
   drawWhimsyAtmosphere(ctx, room, pal, theme, state, time);
 
+  // Subtle living floating dust motes & ceiling light shimmer in every room!
+  ctx.save();
+  for (let m = 0; m < 10; m++) {
+    const mx = ROOM_OX + ((m * 47 + time * (5 + (m % 3) * 2.5)) % ROOM_W);
+    const my = ROOM_OY + ((m * 31 + Math.sin(time * 0.9 + m * 2.1) * 18 + ROOM_H) % ROOM_H);
+    ctx.fillStyle = m % 2 === 0 ? "rgba(255, 248, 210, 0.24)" : "rgba(130, 238, 255, 0.20)";
+    ctx.fillRect(Math.round(mx), Math.round(my), 1.5, 1.5);
+  }
+  ctx.restore();
+
   // 8. Ambient Lighting + Dynamic Darkness & Crank Flashlight Cone!
   drawLightingAndFlashlight(ctx, room, pal, theme, state, time);
+
+  // 9. Crisp Floating Comic Pop-Up Text (STRIKE!, BONK!, +3¢, ♥ PET!, PHANTOM CACHE!!) above lighting!
+  if (state && state.popups && state.popups.length > 0) {
+    ctx.save();
+    ctx.font = "bold 7.2px monospace";
+    ctx.textAlign = "center";
+    for (const pp of state.popups) {
+      const a = Math.max(0, 1 - pp.age / pp.life);
+      ctx.globalAlpha = Math.min(1, a * 1.45);
+      const tx = Math.round(ROOM_OX + pp.x);
+      const ty = Math.round(ROOM_OY + pp.y);
+      const tw = Math.ceil(ctx.measureText(pp.text).width) + 6;
+      ctx.fillStyle = "rgba(8, 6, 18, 0.86)";
+      ctx.fillRect(Math.round(tx - tw / 2), ty - 7, tw, 9.5);
+      ctx.fillStyle = pp.color;
+      ctx.fillText(pp.text, tx, ty);
+    }
+    ctx.restore();
+  }
 
   ctx.restore();
 }
@@ -2339,6 +2499,40 @@ export function renderCRTOSD(ctx, state, time) {
   // Top-right Minimap (with blinking red Apex Stalker sonar dot!)
   drawMinimap(ctx, state, time);
 
+  // Signal Overdrive HUD Strip: Brass Arcade Tokens + Active Combo Rank + Bootleg VHS Mod Badges!
+  ctx.save();
+  const comboRank = state.combo ? getComboRank(state.combo.count) : { mult: 1, label: "" };
+  ctx.font = "bold 7px monospace";
+  ctx.textAlign = "right";
+  ctx.fillStyle = "rgba(8, 6, 18, 0.78)";
+  ctx.fillRect(BASE_W - 142, 11, 44, 12);
+  ctx.fillStyle = "#ffd84d";
+  ctx.fillText(`¢ ${state.tokens || 0}`, BASE_W - 102, 20);
+  if (comboRank.mult >= 2) {
+    ctx.fillStyle = "rgba(8, 6, 18, 0.84)";
+    ctx.fillRect(BASE_W - 142, 25, 44, 11);
+    ctx.fillStyle = comboRank.color;
+    ctx.fillText(`x${comboRank.mult} HOT!`, BASE_W - 102, 33);
+  }
+  const ownedCodes = VHS_MODS.filter((m) => state.vhsMods && state.vhsMods[m.id]).slice(0, 4);
+  if (ownedCodes.length > 0) {
+    ctx.textAlign = "left";
+    ctx.font = "bold 6px monospace";
+    let bx = 18;
+    for (const m of ownedCodes) {
+      const bw = ctx.measureText(m.code).width + 6;
+      ctx.fillStyle = "rgba(8, 6, 18, 0.84)";
+      ctx.fillRect(bx, 39, bw, 9);
+      ctx.strokeStyle = m.color;
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(bx + 0.4, 39.4, bw - 0.8, 8.2);
+      ctx.fillStyle = m.color;
+      ctx.fillText(m.code, bx + 3, 45.8);
+      bx += bw + 3;
+    }
+  }
+  ctx.restore();
+
   // Progressive One-Step Beginner Tutorial Banner (vanishes cleanly after each action!)
   if (state.mode === "playing" && state.tutorial && state.tutorial.active) {
     drawTutorialBanner(ctx, state.tutorial, time);
@@ -2660,6 +2854,18 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
   ctx.fillRect(85, topY + 30, 38, 4.5);
   ctx.fillStyle = pl.cranking ? "#7eff8e" : (batPct < 0.22 ? "#ff4824" : "#ffe248");
   ctx.fillRect(85, topY + 30, Math.round(38 * batPct), 4.5);
+
+  // Brass Tokens & Active Signal Combo pill in Portrait HUD!
+  ctx.font = "bold 6.2px monospace";
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#ffd84d";
+  ctx.fillText(`${state.tokens || 0}¢`, 5 + leftW - 4, topY + 26);
+  const pRank = state.combo ? getComboRank(state.combo.count) : { mult: 1 };
+  if (pRank.mult >= 2) {
+    ctx.fillStyle = pRank.color;
+    ctx.fillText(`x${pRank.mult}`, 5 + leftW - 4, topY + 17.5);
+  }
+  ctx.textAlign = "left";
 
   // 2. Compact Top-Right Minimap
   const mx = W - mapW - 5;
@@ -3883,5 +4089,208 @@ function drawNoveltyProp(ctx, nx, ny, nv, state, time) {
   ctx.fillRect(Math.round(nx - tw / 2), Math.round(ny - 20), Math.round(tw), 8);
   ctx.fillStyle = close ? "#ffe866" : "#c8f6ff";
   ctx.fillText(tag, Math.round(nx), Math.round(ny - 14));
+  ctx.restore();
+}
+
+function drawVendingMachine(ctx, vx, vy, vm, state, time) {
+  const wob = vm.wobble > 0 ? Math.sin(time * 55) * 2.2 : 0;
+  const close = state && Math.hypot(state.player.x - vm.x, state.player.y - vm.y) < 48;
+  ctx.save();
+  const g = ctx.createRadialGradient(vx, vy - 6, 3, vx, vy - 6, 30);
+  g.addColorStop(0, "rgba(76, 232, 255, 0.44)");
+  g.addColorStop(0.6, "rgba(255, 88, 178, 0.18)");
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(vx - 30, vy - 36, 60, 60);
+
+  const x = Math.round(vx + wob);
+  const y = Math.round(vy);
+  ctx.fillStyle = "rgba(6, 8, 16, 0.45)";
+  ctx.fillRect(x - 12, y + 6, 24, 5);
+  // Retro teal-navy cabinet
+  ctx.fillStyle = "#18283e";
+  ctx.fillRect(x - 10, y - 22, 20, 30);
+  ctx.strokeStyle = "#5ceeff";
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(x - 9.5, y - 21.5, 19, 29);
+  // Glowing glass soda display window with colorful drinks!
+  ctx.fillStyle = "#0e1d30";
+  ctx.fillRect(x - 8, y - 18, 12, 16);
+  const canCols = ["#5ceeff", "#ff68a8", "#ffe848", "#74ff9e", "#c87cff", "#ff8248"];
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      ctx.fillStyle = canCols[(r * 3 + c) % canCols.length];
+      ctx.fillRect(x - 7 + c * 3.8, y - 16.5 + r * 5, 2.6, 3.6);
+    }
+  }
+  // Neon keypad & dispenser flap
+  ctx.fillStyle = Math.floor(time * 4) % 2 === 0 ? "#ffe848" : "#ff68a8";
+  ctx.fillRect(x + 5.5, y - 14, 3, 4);
+  ctx.fillStyle = "#080c16";
+  ctx.fillRect(x - 7, y + 1, 14, 5);
+
+  const label = vm.usesLeft <= 0 ? "SOLD OUT" : close ? `[E] VEND ${vm.cost}¢` : `ALMOND-MATIC ${vm.cost}¢`;
+  ctx.font = "bold 5.8px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.86)";
+  ctx.fillRect(Math.round(x - tw / 2), y - 32, Math.round(tw), 8.5);
+  ctx.fillStyle = close ? "#ffe848" : "#7cf6ff";
+  ctx.fillText(label, x, y - 25.8);
+  ctx.restore();
+}
+
+function drawPayphone(ctx, px, py, ph, state, time) {
+  const ringing = !ph.answered;
+  const vib = ringing && Math.sin(time * 3.5) > 0.35 ? Math.sin(time * 52) * 1.4 : 0;
+  const close = state && Math.hypot(state.player.x - ph.x, state.player.y - ph.y) < 48;
+  ctx.save();
+  const x = Math.round(px + vib);
+  const y = Math.round(py);
+
+  // Animated sound ring waves while ringing!
+  if (ringing) {
+    const rPulse = (time * 24) % 18;
+    ctx.strokeStyle = `rgba(255, 232, 88, ${1 - rPulse / 18})`;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(px, py - 8, 6 + rPulse, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Chrome & retro blue payphone kiosk
+  ctx.fillStyle = "rgba(8, 8, 16, 0.42)";
+  ctx.fillRect(px - 8, py + 4, 16, 4);
+  ctx.fillStyle = "#2b425c";
+  ctx.fillRect(x - 7, y - 16, 14, 21);
+  ctx.fillStyle = "#d8e4f0";
+  ctx.fillRect(x - 5, y - 14, 10, 11);
+  // Black handset
+  ctx.fillStyle = "#14161e";
+  ctx.fillRect(x - 8, y - 13, 3, 10);
+  // Chrome dial & coin return
+  ctx.fillStyle = "#ffe866";
+  ctx.beginPath(); ctx.arc(x + 1, y - 8, 2.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#18202c";
+  ctx.fillRect(x - 3, y - 1, 6, 4);
+
+  const label = close ? (ringing ? "[E] ANSWER!" : "[E] RECALL") : (ringing ? "RING! RING!" : "PAYPHONE");
+  ctx.font = "bold 5.8px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.86)";
+  ctx.fillRect(Math.round(px - tw / 2), Math.round(py - 26), Math.round(tw), 8.5);
+  ctx.fillStyle = ringing ? "#ffe848" : "#9ad8ff";
+  ctx.fillText(label, Math.round(px), Math.round(py - 19.8));
+  ctx.restore();
+}
+
+function drawGhostSwitch(ctx, gx, gy, gs, time) {
+  ctx.save();
+  if (gs.triggered) {
+    ctx.strokeStyle = "rgba(116, 255, 178, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(gx, gy, 7, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  // Tiny subtle glint when unlit, blooming neon cyan phosphor rune when flashlight hits it!
+  const vis = Math.max(0.12 + 0.08 * Math.sin(time * 5 + gx), gs.reveal);
+  ctx.globalAlpha = vis;
+  if (gs.reveal > 0.05) {
+    const g = ctx.createRadialGradient(gx, gy, 1, gx, gy, 18);
+    g.addColorStop(0, "rgba(92, 238, 255, 0.65)");
+    g.addColorStop(1, "rgba(92, 238, 255, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(gx - 18, gy - 18, 36, 36);
+  }
+  ctx.strokeStyle = "#5ceeff";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(gx, gy, 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.15, gs.reveal));
+  ctx.stroke();
+  ctx.fillStyle = "#ffe866";
+  ctx.fillRect(Math.round(gx - 1.5), Math.round(gy - 1.5), 3, 3);
+  if (gs.reveal > 0.12) {
+    ctx.font = "bold 5.5px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#8cf8ff";
+    ctx.fillText(`HOLD LIGHT ${Math.round(gs.reveal * 100)}%`, Math.round(gx), Math.round(gy - 12));
+  }
+  ctx.restore();
+}
+
+function drawPhantomMural(ctx, mx, my, pm, time) {
+  if (pm.reveal <= 0.04) return;
+  ctx.save();
+  ctx.globalAlpha = Math.min(0.92, pm.reveal);
+  ctx.strokeStyle = "#c87cff";
+  ctx.fillStyle = "#e0b8ff";
+  ctx.lineWidth = 1.2;
+  // Whimsical glowing UV chalk doodle!
+  ctx.beginPath();
+  if (pm.glyph === "cat") {
+    ctx.arc(mx, my, 6, 0, Math.PI * 2);
+    ctx.moveTo(mx - 5, my - 4); ctx.lineTo(mx - 6, my - 9); ctx.lineTo(mx - 2, my - 6);
+    ctx.moveTo(mx + 5, my - 4); ctx.lineTo(mx + 6, my - 9); ctx.lineTo(mx + 2, my - 6);
+  } else if (pm.glyph === "crown") {
+    ctx.moveTo(mx - 7, my + 3); ctx.lineTo(mx - 7, my - 4); ctx.lineTo(mx - 2, my);
+    ctx.lineTo(mx, my - 6); ctx.lineTo(mx + 2, my); ctx.lineTo(mx + 7, my - 4); ctx.lineTo(mx + 7, my + 3); ctx.closePath();
+  } else {
+    ctx.arc(mx, my, 6 + Math.sin(time * 4) * 0.6, 0, Math.PI * 2);
+    ctx.moveTo(mx - 3, my + 1); ctx.lineTo(mx, my + 3); ctx.lineTo(mx + 3, my + 1);
+  }
+  ctx.stroke();
+  ctx.font = "bold 5.5px monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#e8c4ff";
+  ctx.fillText("UV CHALK", Math.round(mx), Math.round(my + 13));
+  ctx.restore();
+}
+
+function drawBouncePad(ctx, bx, by, bp, time) {
+  ctx.save();
+  const s = 1 + (bp.anim || 0) * 0.35;
+  ctx.translate(Math.round(bx), Math.round(by));
+  ctx.scale(s, s);
+  ctx.fillStyle = "#1a2434";
+  ctx.fillRect(-10, -8, 20, 16);
+  ctx.fillStyle = Math.floor(time * 4) % 2 === 0 ? "#ffe848" : "#5ceeff";
+  ctx.fillRect(-8, -6, 16, 12);
+  ctx.fillStyle = "#18202c";
+  ctx.fillRect(-6, -4, 12, 8);
+  ctx.fillStyle = "#5ceeff";
+  ctx.font = "bold 6px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("▲▲", 0, 2);
+  ctx.restore();
+}
+
+function drawRubberDuck(ctx, dx, dy, toy, time) {
+  const bob = Math.sin(time * 10 + dx) * 1.4;
+  ctx.save();
+  if (toy.lureTimer > 0) {
+    const r = (time * 28) % 20;
+    ctx.strokeStyle = `rgba(255, 234, 72, ${0.85 * (1 - r / 20)})`;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(dx, dy - 2, 5 + r, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.fillStyle = "rgba(8, 8, 16, 0.35)";
+  ctx.fillRect(Math.round(dx - 5), Math.round(dy + 3), 10, 3);
+  // Bright yellow squeaky rubber duck!
+  ctx.fillStyle = "#ffe838";
+  ctx.beginPath(); ctx.ellipse(dx, dy + bob, 6, 4.2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(dx + 3, dy - 4 + bob, 3.6, 0, Math.PI * 2); ctx.fill();
+  // Orange bill + cute pixel eye
+  ctx.fillStyle = "#ff7820";
+  ctx.fillRect(Math.round(dx + 6), Math.round(dy - 4.5 + bob), 3.5, 2.2);
+  ctx.fillStyle = "#121218";
+  ctx.fillRect(Math.round(dx + 4), Math.round(dy - 5.2 + bob), 1.4, 1.4);
+  if (toy.lureTimer > 0) {
+    ctx.font = "bold 5.4px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffe848";
+    ctx.fillText("♪ LURE!", Math.round(dx), Math.round(dy - 11 + bob));
+  }
   ctx.restore();
 }

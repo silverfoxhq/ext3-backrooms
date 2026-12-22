@@ -4,6 +4,7 @@
 // SHIFTING HALL (living moving furniture), and MIXED ANOMALY.
 
 import { getLevelConfig, THEME_FAMILIES } from "./levels.js";
+import { PAYPHONE_CALLS, PHANTOM_MURALS } from "./overdrive.js";
 import { getTerminalStory } from "./story.js";
 
 export const ROOM_COLS = 13;
@@ -409,7 +410,7 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
   // Place 1 Reinforced Cracked Seal Vault (Animal Well / Baldi upgrade gate!)
   // Teased on Level 00 & 01 ("Need B-Soda Blast!"), smashable on Level 02+!
   const vaultRoom = [...rooms.values()].find(
-    (r) => r.mode === "topdown" && r.role !== "start" && r.role !== "exit" && !r.upgradePedestal && !r.rescueDog
+    (r) => r.mode === "topdown" && !r.specialRoom && r.role !== "start" && r.role !== "exit" && !r.upgradePedestal && !r.rescueDog
   );
   if (vaultRoom) {
     const vc = ROOM_COLS - 2;
@@ -420,6 +421,113 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
       y: vr * TILE_SIZE + TILE_SIZE / 2,
       broken: false,
     };
+  }
+
+  // SIGNAL OVERDRIVE GADGETS & PHANTOM SECRETS (Every Floor 00..99!)
+  const gadgetPool = [...rooms.values()].filter((r) => r.mode === "topdown" && !r.specialRoom && r.role !== "exit");
+
+  // 1. ALMOND-MATIC 9000 VENDING MACHINE (spend Brass Arcade Tokens for wild loot & Bootleg Tapes!)
+  const vendRoom =
+    gadgetPool.find((r) => r.role === "start" && levelConfig.num === 0) ||
+    gadgetPool.find((r) => r.role !== "start" && !r.upgradePedestal && !r.rescueDog && !r.crackedVault) ||
+    gadgetPool[0];
+  if (vendRoom) {
+    const vc = ROOM_COLS - 2;
+    const vr = 1;
+    vendRoom.grid[vr][vc] = TILE.FLOOR;
+    vendRoom.vendingMachine = {
+      x: vc * TILE_SIZE + TILE_SIZE / 2,
+      y: vr * TILE_SIZE + TILE_SIZE / 2 + 2,
+      cost: 4,
+      usesLeft: 3,
+      wobble: 0,
+    };
+  }
+
+  // 2. RINGING ROTARY PAYPHONE (Deltarune-style surreal calls + rewards!)
+  const phoneRoom =
+    gadgetPool.find((r) => r !== vendRoom && r.role !== "start" && !r.upgradePedestal && !r.rescueDog) ||
+    gadgetPool.find((r) => r !== vendRoom) ||
+    gadgetPool[0];
+  if (phoneRoom) {
+    const pc = 1;
+    const pr = 1;
+    phoneRoom.grid[pr][pc] = TILE.FLOOR;
+    const call = PAYPHONE_CALLS[(levelConfig.num * 3 + Math.floor(rng() * PAYPHONE_CALLS.length)) % PAYPHONE_CALLS.length];
+    phoneRoom.payphone = {
+      x: pc * TILE_SIZE + TILE_SIZE / 2,
+      y: pr * TILE_SIZE + TILE_SIZE / 2 + 2,
+      answered: false,
+      ringTimer: 0.4,
+      call,
+    };
+  }
+
+  // 3. HIDDEN PHANTOM GHOST SWITCHES (invisible until illuminated with Crank Flashlight!)
+  const switchRooms = gadgetPool.filter((r) => !r.upgradePedestal && !r.rescueDog);
+  for (let i = 0; i < Math.min(3, switchRooms.length); i++) {
+    const sr = switchRooms[(i * 2 + levelConfig.num) % switchRooms.length];
+    if (!sr || sr.ghostSwitch) continue;
+    const sc = i === 0 ? 3 : ROOM_COLS - 4;
+    const srow = i % 2 === 0 ? ROOM_ROWS - 2 : 2;
+    if (sr.grid[srow][sc] > TILE.WATER) sr.grid[srow][sc] = TILE.FLOOR;
+    sr.ghostSwitch = {
+      x: sc * TILE_SIZE + TILE_SIZE / 2,
+      y: srow * TILE_SIZE + TILE_SIZE / 2,
+      reveal: 0,
+      triggered: false,
+    };
+  }
+
+  // 4. HIDDEN UV CHALK MURALS (only appear when your flashlight beam sweeps across them!)
+  for (let i = 0; i < Math.min(3, gadgetPool.length); i++) {
+    const mr = gadgetPool[(i * 3 + 1 + levelConfig.num) % gadgetPool.length];
+    if (!mr || mr.phantomMural) continue;
+    const mural = PHANTOM_MURALS[(levelConfig.num * 2 + i) % PHANTOM_MURALS.length];
+    const mc = 2 + Math.floor(rng() * (ROOM_COLS - 4));
+    const mrow = 2 + Math.floor(rng() * (ROOM_ROWS - 4));
+    mr.phantomMural = {
+      x: mc * TILE_SIZE + TILE_SIZE / 2,
+      y: mrow * TILE_SIZE + TILE_SIZE / 2,
+      glyph: mural.glyph,
+      caption: mural.caption,
+      reveal: 0,
+      noted: false,
+    };
+  }
+
+  // 5. SQUEAKY RUBBER DUCK & SPRING BOUNCE PADS (Emergent comedy physics sandbox!)
+  const toyRoom =
+    gadgetPool.find((r) => r.enemies && r.enemies.length > 0 && r !== vendRoom) ||
+    gadgetPool.find((r) => r.role === "start") ||
+    gadgetPool[0];
+  if (toyRoom) {
+    toyRoom.toys = toyRoom.toys || [];
+    toyRoom.toys.push({
+      kind: "duck",
+      x: Math.floor(ROOM_COLS / 2) * TILE_SIZE + TILE_SIZE / 2 + 28,
+      y: Math.floor(ROOM_ROWS / 2) * TILE_SIZE + TILE_SIZE / 2 + 12,
+      vx: 0,
+      vy: 0,
+      honkCd: 0,
+      lureTimer: 0,
+    });
+  }
+  const padRooms = gadgetPool.filter((r) => r.role !== "start" && !r.upgradePedestal);
+  for (let i = 0; i < Math.min(2, padRooms.length); i++) {
+    const pr = padRooms[(i * 2 + levelConfig.num) % padRooms.length];
+    if (!pr) continue;
+    const bc = i === 0 ? 3 : ROOM_COLS - 4;
+    const br = Math.floor(ROOM_ROWS / 2);
+    if (pr.grid[br][bc] <= TILE.WATER) {
+      pr.bouncePads = pr.bouncePads || [];
+      pr.bouncePads.push({
+        x: bc * TILE_SIZE + TILE_SIZE / 2,
+        y: br * TILE_SIZE + TILE_SIZE / 2,
+        cooldown: 0,
+        anim: 0,
+      });
+    }
   }
 
   // GUARANTEE EVERY DEAD-END ROOM (1 door only) HAS A PURPOSEFUL REWARD OR STORY BEAT!
@@ -927,6 +1035,13 @@ function buildRoomInterior(room, rng, levelConfig) {
   room.enemies = [];
   room.projectiles = [];
   room.ripples = [];
+  room.toys = [];
+  room.bouncePads = [];
+  room.confetti = [];
+  room.vendingMachine = null;
+  room.payphone = null;
+  room.ghostSwitch = null;
+  room.phantomMural = null;
   room.floorCache = null; // Pre-baked 10x high-detail room art canvas!
   room.decor = buildRoomDecor(room, rng, levelConfig);
   room.steamVents =
@@ -983,6 +1098,10 @@ function buildRoomInterior(room, rng, levelConfig) {
         style: fStyle,
         x: pos.x,
         y: pos.y,
+        vx: 0,
+        vy: 0,
+        spin: 0,
+        bowling: false,
         targetX: pos.x,
         targetY: pos.y,
         axis,
@@ -992,6 +1111,34 @@ function buildRoomInterior(room, rng, levelConfig) {
         stunTimer: 0,
       });
       placed++;
+    }
+  } else if (room.role !== "exit") {
+    // Spawn 1–2 playful pushable bowling props (rolling chairs / CRT carts) in regular rooms too!
+    const fStyle = levelConfig.palette.furnitureStyle || "chair";
+    const propCount = room.role === "start" ? 1 : 1 + (rng() < 0.45 ? 1 : 0);
+    for (let pIdx = 0; pIdx < propCount; pIdx++) {
+      const c = pIdx === 0 ? 3 : ROOM_COLS - 4;
+      const r = pIdx === 0 ? 2 : ROOM_ROWS - 3;
+      if (grid[r][c] === TILE.FLOOR) {
+        const pos = tileCenter(c, r);
+        room.furniture.push({
+          style: fStyle,
+          x: pos.x,
+          y: pos.y,
+          vx: 0,
+          vy: 0,
+          spin: 0,
+          bowling: false,
+          stationary: true,
+          targetX: pos.x,
+          targetY: pos.y,
+          axis: "x",
+          dir: 1,
+          shiftTimer: 999,
+          moving: false,
+          stunTimer: 0,
+        });
+      }
     }
   }
 
@@ -1021,6 +1168,11 @@ function buildRoomInterior(room, rng, levelConfig) {
     grid[midR][ROOM_COLS - 3] = TILE.FLOOR;
     room.pickups.push({ type: "almond", x: aw.x, y: aw.y, collected: false });
     room.pickups.push({ type: "battery", x: bat.x, y: bat.y, collected: false });
+    // Starter Brass Arcade Tokens so players immediately hear the rising chimes & can try Almond-Matic!
+    const tk1 = tileCenter(4, 2);
+    const tk2 = tileCenter(ROOM_COLS - 5, ROOM_ROWS - 3);
+    room.pickups.push({ type: "token", x: tk1.x, y: tk1.y, collected: false });
+    room.pickups.push({ type: "token", x: tk2.x, y: tk2.y, collected: false });
   } else if (room.role === "tape") {
     const p = tileCenter(midC, midR);
     room.pickups.push({
@@ -1069,6 +1221,12 @@ function buildRoomInterior(room, rng, levelConfig) {
     if (rng() < treatChance) {
       const pos = findOpenSpot();
       room.pickups.push({ type: "treat", x: pos.x, y: pos.y, collected: false });
+    }
+    // Shiny Brass Arcade Tokens (spend at Almond-Matic Vending Machines!)
+    const tokenCount = rng() < 0.65 ? (rng() < 0.35 ? 2 : 1) : 0;
+    for (let ti = 0; ti < tokenCount; ti++) {
+      const pos = findOpenSpot();
+      room.pickups.push({ type: "token", x: pos.x, y: pos.y, collected: false });
     }
   }
 

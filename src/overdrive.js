@@ -1,0 +1,199 @@
+// EXT3 // SIGNAL OVERDRIVE — VHS Bootleg Mod Deck, Whimsical Room Gadgets,
+// Interactive Payphone Calls, Almond-Matic Vending Loot, & Hidden Phantom Murals.
+
+export const VHS_MODS = [
+  {
+    id: "rewind_buffer",
+    code: "<< REW",
+    name: "REWIND BUFFER",
+    color: "#5ceeff",
+    tag: "TIME ECHO",
+    desc: "Dashing leaves a cyan Time-Echo ghost for 2.5s. Your Pulse detonates from BOTH you and your ghost — and once per floor, fatal damage auto-rewinds you safely back!",
+  },
+  {
+    id: "static_pinball",
+    code: "PINBALL",
+    name: "STATIC PINBALL",
+    color: "#ffbe48",
+    tag: "PHYSICS",
+    desc: "Pulsing furniture or monsters turns them into high-speed ricochet billiard balls! Bowling strikes shatter enemies & shower extra Arcade Tokens.",
+  },
+  {
+    id: "ghost_channel",
+    code: "CH-00",
+    name: "GHOST CHANNEL",
+    color: "#c87cff",
+    tag: "STEAL",
+    desc: "Phase-dashing right through a monster steals its static: +30% Flashlight Battery, +12 Sanity, and leaves the monster spinning dizzy!",
+  },
+  {
+    id: "fast_forward",
+    code: ">> FF",
+    name: "VCR FAST-FORWARD",
+    color: "#68ff9e",
+    tag: "SPEED",
+    desc: "Moving builds Tape Momentum up to +34% speed with rainbow phosphor afterimages. Every Signal Combo step hits harder and drops bonus Tokens!",
+  },
+  {
+    id: "clown_cartridge",
+    code: "HONK!",
+    name: "CLOWN CARTRIDGE",
+    color: "#ffea48",
+    tag: "WHIMSY",
+    desc: "Every 2nd Pulse launches a bouncing squeaky Rubber Duck! Monsters AND Big Bads get distracted chasing the duck while it honks & boops them!",
+  },
+  {
+    id: "phosphor_magnet",
+    code: "MAG-99",
+    name: "PHOSPHOR MAGNET",
+    color: "#ff72b6",
+    tag: "LOOT",
+    desc: "Tokens, Almond Water, and treats warp-curve straight to you from across the room — and grabbing any item blasts a mini static shockwave!",
+  },
+  {
+    id: "carpet_skates",
+    code: "GLIDE",
+    name: "CARPET SKATES",
+    color: "#74f2ff",
+    tag: "MOBILITY",
+    desc: "Dash cooldown cut in half, zero water slowdown, and dashing drops glittering phosphor confetti that slows chasing monsters & Big Bads!",
+  },
+  {
+    id: "sanity_overclock",
+    code: "MAX-HZ",
+    name: "SANITY OVERCLOCK",
+    color: "#ff7c48",
+    tag: "POWER",
+    desc: "Above 70% Sanity your Pulse is +42% wider, fires double scanline shockwaves, and defeated monsters pop into healing Almond Fizz!",
+  },
+  {
+    id: "prism_beam",
+    code: "PRISM-X",
+    name: "PRISM BEAM",
+    color: "#fff082",
+    tag: "LIGHT",
+    desc: "Your Crank Flashlight beam reaches +45% farther, reveals Hidden Ghost Switches twice as fast, and cooks blinded small monsters with golden sparks!",
+  },
+  {
+    id: "lucky_coin",
+    code: "777-CRT",
+    name: "LUCKY TOKEN SLOT",
+    color: "#ffd84d",
+    tag: "JACKPOT",
+    desc: "Doubles Arcade Token drops from strikes, payphones, & Ghost Switches — and every 15 Tokens collected automatically restores +1 Heart!",
+  },
+];
+
+export function pickDraftMods(ownedMap, rng = Math.random, count = 3) {
+  const pool = VHS_MODS.filter((m) => !ownedMap || !ownedMap[m.id]);
+  const src = pool.length >= count ? [...pool] : [...VHS_MODS];
+  const picks = [];
+  while (picks.length < count && src.length > 0) {
+    const idx = Math.floor(rng() * src.length);
+    picks.push(src.splice(idx, 1)[0]);
+  }
+  return picks;
+}
+
+export const PAYPHONE_CALLS = [
+  {
+    caller: "MARCO'S PIZZA (EXT. 00)",
+    lines: "\"Yeah hi, I've been driving around Bright Oaks Boulevard for 45 minutes. There are five empty bicycles in the road and nobody tipped me. Keep the change.\"",
+    reward: "tokens",
+    amount: 5,
+  },
+  {
+    caller: "BUILDING MAINTENANCE",
+    lines: "\"Fluorescent Bulb #4,108,229 is humming in B-flat again. Do NOT look directly at it. Try bouncing a rolling chair into a monster instead — HR approved it.\"",
+    reward: "hint_tape",
+    amount: 3,
+  },
+  {
+    caller: "WRONG NUMBER (1994)",
+    lines: "\"Hey Mom, did you tape Jeopardy? Wait... why does it sound like wet carpet over there? Hold on, I'm dropping quarters down the line.\"",
+    reward: "tokens",
+    amount: 6,
+  },
+  {
+    caller: "LOST EXPLORER // 'TOBY'",
+    lines: "\"Psst! Sweep your crank flashlight across empty floor patches! Someone hid invisible chalk switches in these rooms — shine light on 'em till they pop!\"",
+    reward: "sanity",
+    amount: 24,
+  },
+  {
+    caller: "THE POODLE FAN CLUB",
+    lines: "\"Important bulletin: if you find a tiny black-and-white dog, you can walk up and pet them with [E]. Scientists confirm it fixes 83% of existential dread.\"",
+    reward: "treat",
+    amount: 1,
+  },
+  {
+    caller: "FRONT DESK (LEVEL 05)",
+    lines: "\"Your wake-up call is ready! Also your refrigerator is running. No, seriously, it just vaulted a wet-floor sign in Corridor 4.\"",
+    reward: "tokens",
+    amount: 4,
+  },
+  {
+    caller: "VCR REPAIR HOTLINE",
+    lines: "\"Have you tried kicking a boombox or tossing a rubber duck when the Big Bad walks in? Those tall guys have the attention span of a moth.\"",
+    reward: "battery",
+    amount: 100,
+  },
+  {
+    caller: "TELEMARKETER FROM VOID",
+    lines: "\"We've been trying to reach you about your hazmat suit's extended warranty. Just kidding — here's a free sanity refill and three shiny quarters.\"",
+    reward: "sanity_tokens",
+    amount: 3,
+  },
+];
+
+export const VENDING_OUTCOMES = [
+  {
+    id: "almond_fizz",
+    label: "ALMOND FIZZ DELUXE",
+    receipt: "* CLUNK-FIZZ! Ice-cold Almond Fizz! (+1 HEART & +40 SANITY)",
+  },
+  {
+    id: "rubber_duck",
+    label: "TACTICAL RUBBER DUCK",
+    receipt: "* SQUEAK! A bright yellow rubber duck rolls out! Monsters can't resist chasing it!",
+  },
+  {
+    id: "mystery_treat",
+    label: "MYSTERY CRUNCH PACK",
+    receipt: "* WHIRR-PLOP! Mysterious crunchy treats tumbled out of slot B-4. Smells faintly of peanut butter...",
+  },
+  {
+    id: "heart_shake",
+    label: "GOLD PHOSPHOR SHAKE",
+    receipt: "* JACKPOT! Gold Phosphor Shake! (+1 MAX HEART & FULL HEAL!)",
+  },
+  {
+    id: "overcharge_cell",
+    label: "TURBO CRANK CELL",
+    receipt: "* BZZT! Supercharged battery cell! Flashlight maxed & +6s Signal Overdrive!",
+  },
+  {
+    id: "bootleg_tape",
+    label: "BOOTLEG VHS MYSTERY BOX",
+    receipt: "* KA-CHUNK! A glowing Bootleg VHS Tape popped out of the dispenser — SPLICE IT NOW!",
+  },
+];
+
+export const PHANTOM_MURALS = [
+  { glyph: "cat", caption: "CHALK CAT: \"DON'T FORGET TO BOWL CHAIRS AT MONSTERS!\"" },
+  { glyph: "arrow_tape", caption: "NEON CHALK: \"THE TAPE HUMS LOUDER WHEN YOU'RE CLOSE...\"" },
+  { glyph: "smiley", caption: "SCRATCHED NOTE: \"NOT A PARTYGOER, JUST A REGULAR GUY :) \"" },
+  { glyph: "duck", caption: "UV DOODLE: \"DUCKS DISTRACT EVEN THE TALLEST MONSTERS!\"" },
+  { glyph: "paw", caption: "TINY PAWPRINTS: \"GOOD BOY WAS HERE. 10/10 WOULD PET.\"" },
+  { glyph: "tv", caption: "PHOSPHOR DIAGRAM: \"PULSE + CHAIR = STRIKE!!\"" },
+  { glyph: "crown", caption: "SECRET MARK: \"SHINE LIGHT ON GHOST SWITCHES FOR LOOT!\"" },
+  { glyph: "spiral", caption: "WALL GRAFFITI: \"WAIT... WHICH WAY WAS BRIGHT OAKS BLVD?\"" },
+];
+
+export function getComboRank(streak) {
+  if (streak >= 10) return { mult: 5, label: "OVERDRIVE x5", color: "#ff5ce8" };
+  if (streak >= 6) return { mult: 4, label: "MAX SIGNAL x4", color: "#5ceeff" };
+  if (streak >= 4) return { mult: 3, label: "GROOVE x3", color: "#ffe848" };
+  if (streak >= 2) return { mult: 2, label: "SYNC x2", color: "#74ff9e" };
+  return { mult: 1, label: "", color: "#ffffff" };
+}

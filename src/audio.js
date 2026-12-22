@@ -1618,4 +1618,200 @@ export class LiminalAudio {
       o.start(now + off); o.stop(now + off + 0.1);
     }
   }
+
+  playComboChime(streak = 1) {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5, 1567.98];
+    const freq = scale[Math.min(scale.length - 1, Math.max(0, streak - 1))];
+    [freq, freq * 1.5].forEach((f, i) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = i === 0 ? "triangle" : "sine";
+      o.frequency.setValueAtTime(f, now + i * 0.032);
+      g.gain.setValueAtTime(0.001, now + i * 0.032);
+      g.gain.linearRampToValueAtTime(i === 0 ? 0.16 : 0.09, now + i * 0.032 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.032 + 0.24);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + i * 0.032); o.stop(now + i * 0.032 + 0.26);
+    });
+  }
+
+  playBowlingStrike() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    // Percussive pin clatter + bright victory chord!
+    [0, 0.045, 0.09, 0.14].forEach((off, i) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      const notes = [330, 523.25, 659.25, 1046.5];
+      o.frequency.setValueAtTime(notes[i], now + off);
+      o.frequency.exponentialRampToValueAtTime(notes[i] * 1.12, now + off + 0.14);
+      g.gain.setValueAtTime(0.18, now + off);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.2);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.22);
+    });
+  }
+
+  playPhoneRing() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    // Authentic retro dual-tone rotary bell ring
+    [440, 480].forEach((f) => {
+      const o = this.ctx.createOscillator();
+      const lfo = this.ctx.createOscillator();
+      const lfoG = this.ctx.createGain();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      o.frequency.value = f;
+      lfo.frequency.value = 20;
+      lfoG.gain.value = 0.045;
+      g.gain.setValueAtTime(0.055, now);
+      g.gain.setValueAtTime(0.055, now + 0.36);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+      lfo.connect(lfoG); lfoG.connect(g.gain);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now); lfo.start(now);
+      o.stop(now + 0.45); lfo.stop(now + 0.45);
+    });
+  }
+
+  playVendingClunk() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    // Coin clink -> mechanical thud -> fizzy pop!
+    const coin = this.ctx.createOscillator();
+    const cg = this.ctx.createGain();
+    coin.type = "sine";
+    coin.frequency.setValueAtTime(1680, now);
+    coin.frequency.exponentialRampToValueAtTime(2240, now + 0.06);
+    cg.gain.setValueAtTime(0.12, now);
+    cg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    coin.connect(cg); cg.connect(this.master);
+    coin.start(now); coin.stop(now + 0.13);
+
+    const thud = this.ctx.createOscillator();
+    const tg = this.ctx.createGain();
+    thud.type = "sawtooth";
+    thud.frequency.setValueAtTime(145, now + 0.14);
+    thud.frequency.exponentialRampToValueAtTime(52, now + 0.28);
+    tg.gain.setValueAtTime(0.2, now + 0.14);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    thud.connect(tg); tg.connect(this.master);
+    thud.start(now + 0.14); thud.stop(now + 0.32);
+
+    [587.33, 880, 1174.66].forEach((f, i) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.11, now + 0.32 + i * 0.05);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.56 + i * 0.05);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + 0.32 + i * 0.05); o.stop(now + 0.58 + i * 0.05);
+    });
+  }
+
+  playRubberDuck() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const bp = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(620, now);
+    o.frequency.exponentialRampToValueAtTime(1180, now + 0.055);
+    o.frequency.exponentialRampToValueAtTime(740, now + 0.13);
+    bp.type = "bandpass";
+    bp.frequency.value = 1400;
+    bp.Q.value = 4.2;
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.22, now + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    o.connect(bp); bp.connect(g); g.connect(this.master); g.connect(this.reverb);
+    o.start(now); o.stop(now + 0.16);
+  }
+
+  playGhostReveal() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+      const off = i * 0.055;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(f, now + off);
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(0.14, now + off + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + off + 0.36);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.38);
+    });
+  }
+
+  playBouncePad() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(190, now);
+    o.frequency.exponentialRampToValueAtTime(680, now + 0.14);
+    o.frequency.exponentialRampToValueAtTime(420, now + 0.24);
+    g.gain.setValueAtTime(0.2, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    o.connect(g); g.connect(this.master); g.connect(this.reverb);
+    o.start(now); o.stop(now + 0.28);
+  }
+
+  playTapeSplice() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    // Crisp VCR cassette lock + lush chord swell!
+    [392, 493.88, 587.33, 783.99, 987.77].forEach((f, i) => {
+      const off = i * 0.05;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = i % 2 === 0 ? "triangle" : "sine";
+      o.frequency.setValueAtTime(f, now + off);
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(0.13, now + off + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + off + 0.48);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.5);
+    });
+  }
+
+  playRewindZip() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(280, now);
+    o.frequency.exponentialRampToValueAtTime(1800, now + 0.26);
+    g.gain.setValueAtTime(0.15, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    o.connect(g); g.connect(this.master); g.connect(this.reverb);
+    o.start(now); o.stop(now + 0.3);
+  }
+
+  playDogHappy() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [560, 740].forEach((f, i) => {
+      const off = i * 0.085;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(f, now + off);
+      o.frequency.exponentialRampToValueAtTime(f * 1.28, now + off + 0.065);
+      g.gain.setValueAtTime(0.13, now + off);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.09);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.1);
+    });
+  }
 }

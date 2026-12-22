@@ -215,26 +215,38 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
   }
 
   const sorted = [...rooms.values()].sort((a, b) => b.dist - a.dist);
-  const exitRoom = sorted[0];
+  // Guarantee exitRoom is never directly adjacent to Start (0,0) on gated floors (LV00 Bright Oaks, LV07 Navarre Beach)
+  const exitRoom =
+    (levelConfig.num === 0 || levelConfig.num === 7)
+      ? (sorted.find((r) => r.dist >= 2) || sorted[0])
+      : sorted[0];
   exitRoom.role = "exit";
 
   // Mandatory Gateway Set-Piece Room right before the Exit CRT TV on Level 00 (Bright Oaks Blvd) & Level 07 (Navarre Beach)!
+  // Strictly severs EVERY other door into exitRoom (including any door to Start) so players MUST go through the gate room first!
   let mandatoryGateRoom = null;
   let mandatoryExitDir = null;
   if (levelConfig.num === 0 || levelConfig.num === 7) {
     const opp = { N: "S", S: "N", E: "W", W: "E" };
-    const exitNeighbors = DIRS
+    const allExitNeighbors = DIRS
       .map((d) => ({ dir: d.key, room: rooms.get(keyOf(exitRoom.gx + d.dx, exitRoom.gy + d.dy)) }))
-      .filter((x) => x.room && !(x.room.gx === 0 && x.room.gy === 0));
-    if (exitNeighbors.length > 0) {
-      // Pick the parent neighbor closest to start and sever any alternate bypass doors into exitRoom so players MUST cross it!
-      exitNeighbors.sort((a, b) => a.room.dist - b.room.dist);
-      mandatoryGateRoom = exitNeighbors[0].room;
-      mandatoryExitDir = opp[exitNeighbors[0].dir]; // direction FROM gateRoom TO exitRoom!
-      for (let i = 1; i < exitNeighbors.length; i++) {
-        const extra = exitNeighbors[i];
-        exitRoom.doors[extra.dir] = false;
-        extra.room.doors[opp[extra.dir]] = false;
+      .filter((x) => Boolean(x.room));
+    const nonStartNeighbors = allExitNeighbors.filter((x) => !(x.room.gx === 0 && x.room.gy === 0));
+    if (nonStartNeighbors.length > 0) {
+      // Pick the neighbor closest to Start (guaranteed on the path from Start!)
+      nonStartNeighbors.sort((a, b) => a.room.dist - b.room.dist);
+      const chosen = nonStartNeighbors[0];
+      mandatoryGateRoom = chosen.room;
+      mandatoryExitDir = opp[chosen.dir]; // direction FROM gateRoom TO exitRoom!
+      // Sever ALL other doors on exitRoom so mandatoryGateRoom is the SOLE entrance to the Exit TV Room!
+      for (const n of allExitNeighbors) {
+        if (n.room === mandatoryGateRoom) {
+          exitRoom.doors[n.dir] = true;
+          n.room.doors[opp[n.dir]] = true;
+        } else {
+          exitRoom.doors[n.dir] = false;
+          n.room.doors[opp[n.dir]] = false;
+        }
       }
     }
   }

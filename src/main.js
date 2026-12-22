@@ -1479,43 +1479,171 @@ function triggerInteract() {
     return;
   }
 
-  // 0a. BRIGHT OAKS BOULEVARD HOUSE FIRE — Triggers 7 Bible-holding kids + 10s Goat Rescue!
-  if (room.brightOaks && Math.hypot(pl.x - room.brightOaks.fire.x, pl.y - room.brightOaks.fire.y) < 52) {
+  // 0a. BRIGHT OAKS BOULEVARD NEIGHBORS & HOUSE FIRE (closest target wins cleanly!)
+  if (room.brightOaks) {
     const bo = room.brightOaks;
-    if (bo.phase === "idle") {
-      bo.phase = "kids";
-      bo.timer = 10.0;
-      bo.fire.triggered = true;
-      bo.kids = [];
-      const quips = ["HAVE YOU READ THIS?", "EXCUSE ME!", "WAIT UP!", "LOOK!", "HEY!", "HOLD ON!", "HI!!"];
-      for (let i = 0; i < 7; i++) {
-        const ang = (i / 7) * Math.PI * 2;
-        bo.kids.push({
-          x: bo.oppositeHouse.x + Math.cos(ang) * 18,
-          y: bo.oppositeHouse.y + Math.sin(ang) * 12,
-          vx: 0,
-          vy: 0,
-          orbitAngle: ang,
-          orbitDir: i % 2 === 0 ? 1 : -1,
-          swoopPhase: i * 1.35,
-          peelTimer: 0,
-          shirt: ["#4ca8ff", "#ff6888", "#68e88c", "#ffbe48", "#c278ff", "#5ceeff", "#ff8248"][i],
-          bubble: quips[i],
-          phase: i * 1.1,
-          carried: false,
-        });
+    const nb = bo.neighbors;
+    const targets = [];
+    if (nb) {
+      if (nb.fatGuy) targets.push({ kind: "fatGuy", d: Math.hypot(pl.x - nb.fatGuy.x, pl.y - nb.fatGuy.y) });
+      if (nb.fireBoy) targets.push({ kind: "fireBoy", d: Math.hypot(pl.x - nb.fireBoy.x, pl.y - nb.fireBoy.y) });
+      if (nb.streakGuy && nb.streakGuy.insideTimer <= 0) {
+        targets.push({ kind: "streakGuy", d: Math.hypot(pl.x - nb.streakGuy.x, pl.y - nb.streakGuy.y) });
       }
-      bo.chatterCd = 0.25;
-      audio.playKidChatter(false);
-      triggerHaptic("pulse");
-      state.shake = Math.max(state.shake, 3.0);
-      showSubtitle("* You poke the house fire on Bright Oaks Blvd.\n  Across the street, the front door bursts open — 7 kids holding Bibles are sprinting straight at you!", 7.0, true);
-    } else if (bo.phase === "kids") {
-      showSubtitle("* They aren't hurting you, they just REALLY keep bumping into you with those Bibles...", 4.5, false);
-    } else {
-      showSubtitle("* The bonfire crackles peacefully. Still zero explanation for the goats.", 4.8, true);
+      if (nb.blondGuy) {
+        const bd = Math.min(
+          Math.hypot(pl.x - nb.blondGuy.x, pl.y - nb.blondGuy.y),
+          Math.hypot(pl.x - nb.blondGuy.dogX, pl.y - nb.blondGuy.dogY)
+        );
+        targets.push({ kind: "blondGuy", d: bd });
+      }
     }
-    return;
+    targets.push({ kind: "fire", d: Math.hypot(pl.x - bo.fire.x, pl.y - bo.fire.y) });
+    targets.sort((a, b) => a.d - b.d);
+    const closest = targets[0];
+
+    if (closest && closest.d < 46) {
+      if (closest.kind === "fatGuy") {
+        const fg = nb.fatGuy;
+        const step = fg.talkCount % 3;
+        fg.talkCount += 1;
+        if (step === 0) {
+          fg.bubble = "I'LL CUT YOU!";
+          fg.bubbleTimer = 3.2;
+          audio.playKnifeShing();
+          triggerHaptic("pulse");
+          spawnParticles(fg.x, fg.y - 10, ["#ffffff", "#d8e6f4"], 8, 52);
+          showSubtitle("* Neighbor: \"I'll cut you!\"", 4.2, false);
+        } else if (step === 1) {
+          fg.bubble = "HEY, HEY, HEY!";
+          fg.bubbleTimer = 3.2;
+          audio.playJollyHey();
+          triggerHaptic("pickup");
+          showSubtitle("* Neighbor: \"Hey, hey, hey!\"", 4.2, false);
+        } else {
+          fg.bubble = "GREEN LANTERN'S LIGHT!!";
+          fg.bubbleTimer = 4.4;
+          fg.lanternTimer = 4.4;
+          audio.playGreenLantern();
+          triggerHaptic("rescue");
+          state.shake = Math.max(state.shake, 3.0);
+          spawnParticles(fg.x, fg.y - 14, ["#2eff7a", "#9effbe", "#ffffff"], 26, 86);
+          spawnPopup(fg.x, fg.y - 24, "GREEN LANTERN!!", "#3eff88");
+          showSubtitle("* Neighbor: \"Beware my power — GREEN LANTERN'S LIGHT!!\"\n  A bright emerald ring glows on his hand and a green mask snaps across his face as he floats into the air!", 5.8, false);
+        }
+        return;
+      }
+
+      if (closest.kind === "fireBoy") {
+        const fb = nb.fireBoy;
+        const step = fb.talkCount % 3;
+        fb.talkCount += 1;
+        if (step === 0) {
+          fb.bubble = "WHERE IS BUBBA?";
+          fb.bubbleTimer = 3.2;
+          audio.playNeighborVoice("boy");
+          showSubtitle("* Hoodie Kid: \"Where is Bubba?\"", 4.2, false);
+        } else if (step === 1) {
+          fb.bubble = "GOATS IN THE WOODS...";
+          fb.bubbleTimer = 3.4;
+          audio.playGoatBleat();
+          showSubtitle("* Hoodie Kid: \"Careful, there's goats in the woods...\"", 4.6, false);
+        } else {
+          fb.bubble = "THE HEART OF THE CARDS!!";
+          fb.bubbleTimer = 3.8;
+          fb.duelTimer = 3.8;
+          fb.slamImpact = 1.0;
+          audio.playDuelSlam();
+          triggerHaptic("vhs");
+          state.shake = Math.max(state.shake, 5.2);
+          state.pulses.push({ x: fb.x + 8, y: fb.y + 4, age: 0, life: 0.42, maxR: 54, echo: true });
+          spawnParticles(fb.x + 8, fb.y + 4, ["#ffe848", "#5ceeff", "#ff68c8", "#ffffff"], 28, 96);
+          spawnPopup(fb.x, fb.y - 22, "CARD SLAM!!", "#ffe848");
+          showSubtitle("* Hoodie Kid: \"THE HEART OF THE CARDS!!\"\n  He whips out a Duel Disk, drops into a swinging stance, and SLAMS a card straight into the ground!", 5.6, false);
+        }
+        return;
+      }
+
+      if (closest.kind === "streakGuy") {
+        const sg = nb.streakGuy;
+        const step = sg.talkCount % 3;
+        sg.talkCount += 1;
+        if (step === 0) {
+          sg.bubble = "BOWL OF CEREAL...";
+          sg.bubbleTimer = 2.0;
+          sg.insideTimer = 5.0;
+          sg.hasCereal = false;
+          audio.playDoorStep();
+          spawnParticles(sg.x, sg.y, ["#d8e4f0", "#ffffff"], 8, 36);
+          showSubtitle("* White-Streak Guy: \"I'm gonna have a bowl of cereal.\"\n  He steps inside his house... (Wait 5 seconds!)", 5.2, false);
+        } else if (step === 1) {
+          sg.bubble = "PhD IN LIFE.";
+          sg.bubbleTimer = 3.4;
+          audio.playWisdomChord();
+          showSubtitle("* White-Streak Guy: \"I got my PhD in life.\"", 4.4, false);
+        } else {
+          sg.bubble = "♪ ROOFTOP SOLO!! ♫";
+          sg.bubbleTimer = 5.0;
+          sg.guitarTimer = 5.0;
+          sg.noteCd = 0.08;
+          sg.notes = [];
+          audio.playGuitarRiff();
+          triggerHaptic("pickup");
+          spawnParticles(46, 152, ["#ffe848", "#5ceeff", "#ff74c4"], 16, 68);
+          showSubtitle("* He pulls out a guitar and LEAPS right onto the roof of his house, shredding a sunny Bright Oaks solo! ♪♫", 5.4, false);
+        }
+        return;
+      }
+
+      if (closest.kind === "blondGuy") {
+        const bg = nb.blondGuy;
+        bg.bubble = "GOOD BOY! ♥";
+        bg.bubbleTimer = 3.0;
+        audio.playDogHappy();
+        triggerHaptic("pickup");
+        spawnParticles(bg.dogX, bg.dogY - 6, ["#ff74b8", "#ffe866", "#ffffff"], 12, 48);
+        spawnPopup(bg.dogX, bg.dogY - 12, "♥ WOOF!", "#ff88c8");
+        showSubtitle("* Blond Neighbor: \"Hey there! Watch out for the bikes.\" His golden retriever wags its tail like crazy!", 4.6, false);
+        return;
+      }
+
+      if (closest.kind === "fire") {
+        if (bo.phase === "idle") {
+          bo.phase = "kids";
+          bo.timer = 10.0;
+          bo.fire.triggered = true;
+          bo.kids = [];
+          const quips = ["HAVE YOU READ THIS?", "EXCUSE ME!", "WAIT UP!", "LOOK!", "HEY!", "HOLD ON!", "HI!!"];
+          for (let i = 0; i < 7; i++) {
+            const ang = (i / 7) * Math.PI * 2;
+            bo.kids.push({
+              x: bo.oppositeHouse.x + Math.cos(ang) * 18,
+              y: bo.oppositeHouse.y + Math.sin(ang) * 12,
+              vx: 0,
+              vy: 0,
+              orbitAngle: ang,
+              orbitDir: i % 2 === 0 ? 1 : -1,
+              swoopPhase: i * 1.35,
+              peelTimer: 0,
+              shirt: ["#4ca8ff", "#ff6888", "#68e88c", "#ffbe48", "#c278ff", "#5ceeff", "#ff8248"][i],
+              bubble: quips[i],
+              phase: i * 1.1,
+              carried: false,
+            });
+          }
+          bo.chatterCd = 0.25;
+          audio.playKidChatter(false);
+          triggerHaptic("pulse");
+          state.shake = Math.max(state.shake, 3.0);
+          showSubtitle("* You poke the house fire on Bright Oaks Blvd.\n  Across the street, the front door bursts open — 7 kids holding Bibles are sprinting straight at you!", 7.0, true);
+        } else if (bo.phase === "kids") {
+          showSubtitle("* They aren't hurting you, they just REALLY keep bumping into you with those Bibles...", 4.5, false);
+        } else {
+          showSubtitle("* The bonfire crackles peacefully. Still zero explanation for the goats.", 4.8, true);
+        }
+        return;
+      }
+    }
   }
 
   // 0b. Level-Specific Optional Novelty Prop (unique on EVERY floor 00..25!)
@@ -2524,9 +2652,67 @@ function update(dt) {
     }
   }
 
-  // BRIGHT OAKS BOULEVARD LIVE ANIMATION (Jiggling Dodge Bikes + 7 Bible Kids + Crying Goat Herding & Carry-Off!)
+  // BRIGHT OAKS BOULEVARD LIVE ANIMATION (Jiggling Dodge Bikes + Interactive Neighbor Stunts + 7 Bible Kids + Crying Goat Herding!)
   if (room.brightOaks) {
     const bo = room.brightOaks;
+    // Update interactive Bright Oaks neighbor timers & stunts!
+    if (bo.neighbors) {
+      const { fatGuy: fg, fireBoy: fb, streakGuy: sg, blondGuy: bg } = bo.neighbors;
+      if (fg) {
+        fg.bubbleTimer = Math.max(0, (fg.bubbleTimer || 0) - dt);
+        if (fg.lanternTimer > 0) {
+          fg.lanternTimer = Math.max(0, fg.lanternTimer - dt);
+          if (Math.random() < 0.35) spawnParticles(fg.x, fg.y - 24, ["#2eff7a", "#b8ffd2", "#ffffff"], 1, 26);
+        }
+      }
+      if (fb) {
+        fb.bubbleTimer = Math.max(0, (fb.bubbleTimer || 0) - dt);
+        fb.duelTimer = Math.max(0, (fb.duelTimer || 0) - dt);
+        fb.slamImpact = Math.max(0, (fb.slamImpact || 0) - dt * 1.4);
+      }
+      if (sg) {
+        sg.bubbleTimer = Math.max(0, (sg.bubbleTimer || 0) - dt);
+        if (sg.insideTimer > 0) {
+          sg.insideTimer = Math.max(0, sg.insideTimer - dt);
+          if (sg.insideTimer <= 0) {
+            sg.hasCereal = true;
+            sg.bubble = "MMM, CEREAL!";
+            sg.bubbleTimer = 3.4;
+            audio.playDoorStep();
+            spawnParticles(sg.x, sg.y - 6, ["#ffffff", "#ffe866", "#7cf6ff"], 10, 40);
+            showSubtitle("* White-Streak Guy walks back out with a fresh bowl of cereal!", 4.2, false);
+          }
+        }
+        if (sg.guitarTimer > 0) {
+          sg.guitarTimer = Math.max(0, sg.guitarTimer - dt);
+          sg.noteCd = Math.max(0, (sg.noteCd || 0) - dt);
+          if (sg.noteCd <= 0) {
+            sg.noteCd = 0.36;
+            sg.notes = sg.notes || [];
+            sg.notes.push({
+              x: 46 + (Math.random() - 0.5) * 20,
+              y: 138,
+              vy: -18 - Math.random() * 10,
+              vx: (Math.random() - 0.5) * 14,
+              sym: Math.random() < 0.5 ? "♪" : "♫",
+              col: ["#ffe848", "#5ceeff", "#ff74c4", "#74ff9e"][Math.floor(Math.random() * 4)],
+              age: 0,
+              life: 1.3,
+            });
+          }
+        }
+        if (sg.notes && sg.notes.length > 0) {
+          for (let i = sg.notes.length - 1; i >= 0; i--) {
+            const n = sg.notes[i];
+            n.age += dt;
+            n.x += n.vx * dt;
+            n.y += n.vy * dt;
+            if (n.age >= n.life) sg.notes.splice(i, 1);
+          }
+        }
+      }
+      if (bg) bg.bubbleTimer = Math.max(0, (bg.bubbleTimer || 0) - dt);
+    }
     for (const b of bo.bikes) {
       b.angle += b.speed * dt;
       b.ox = b.ox || 0;
@@ -3770,10 +3956,25 @@ function syncTouchUI() {
       ready = true;
       main = room.payphone.answered ? "RECALL" : "ANSWER!";
       sub = "PAYPHONE";
-    } else if (room.brightOaks && Math.hypot(pl.x - room.brightOaks.fire.x, pl.y - room.brightOaks.fire.y) < 54) {
-      ready = true;
-      main = "FIRE!";
-      sub = "INSPECT";
+    } else if (room.brightOaks && (() => {
+      const bo = room.brightOaks;
+      const nb = bo.neighbors;
+      const dFire = Math.hypot(pl.x - bo.fire.x, pl.y - bo.fire.y);
+      const dFat = nb?.fatGuy ? Math.hypot(pl.x - nb.fatGuy.x, pl.y - nb.fatGuy.y) : 999;
+      const dBoy = nb?.fireBoy ? Math.hypot(pl.x - nb.fireBoy.x, pl.y - nb.fireBoy.y) : 999;
+      const dStr = nb?.streakGuy && nb.streakGuy.insideTimer <= 0 ? Math.hypot(pl.x - nb.streakGuy.x, pl.y - nb.streakGuy.y) : 999;
+      const dBl = nb?.blondGuy ? Math.min(Math.hypot(pl.x - nb.blondGuy.x, pl.y - nb.blondGuy.y), Math.hypot(pl.x - nb.blondGuy.dogX, pl.y - nb.blondGuy.dogY)) : 999;
+      const best = Math.min(dFire, dFat, dBoy, dStr, dBl);
+      if (best < 48) {
+        ready = true;
+        if (best === dFire) { main = "FIRE!"; sub = "INSPECT"; }
+        else if (best === dBl) { main = "TALK/PET"; sub = "RETRIEVER"; }
+        else { main = "TALK!"; sub = "NEIGHBOR"; }
+        return true;
+      }
+      return false;
+    })()) {
+      // handled above
     } else if (room.noveltyProp && Math.hypot(pl.x - room.noveltyProp.x, pl.y - room.noveltyProp.y) < 48) {
       ready = true;
       main = "CHECK!";
@@ -4606,15 +4807,33 @@ if (preview) {
     }
     state.tutorial.active = false;
     showSubtitle("* Tactical beam blinds small entities! Cracked vault ahead needs the Sonic Amp (LV02)!", 10);
-  } else if (preview === "brightoaks" || preview === "brightoaks_kids" || preview === "brightoaks_herd") {
+  } else if (preview === "brightoaks" || preview === "brightoaks_kids" || preview === "brightoaks_herd" || preview === "brightoaks_stunts") {
     const boRoom = [...state.dungeon.rooms.values()].find((r) => r.specialRoom === "bright_oaks") || state.currentRoom;
     boRoom.visited = true;
     state.currentRoom = boRoom;
-    state.player.x = preview === "brightoaks" ? 186 : 156;
-    state.player.y = preview === "brightoaks" ? 82 : 108;
+    state.player.x = preview === "brightoaks" ? 132 : 132;
+    state.player.y = preview === "brightoaks" ? 112 : 112;
     state.player.dir = "right";
     state.tutorial.active = false;
-    if ((preview === "brightoaks_kids" || preview === "brightoaks_herd") && boRoom.brightOaks) {
+    if (preview === "brightoaks_stunts" && boRoom.brightOaks && boRoom.brightOaks.neighbors) {
+      const nb = boRoom.brightOaks.neighbors;
+      nb.fatGuy.lanternTimer = 4.0;
+      nb.fatGuy.bubble = "GREEN LANTERN'S LIGHT!!";
+      nb.fatGuy.bubbleTimer = 5.0;
+      nb.fireBoy.duelTimer = 3.5;
+      nb.fireBoy.slamImpact = 0.85;
+      nb.fireBoy.bubble = "THE HEART OF THE CARDS!!";
+      nb.fireBoy.bubbleTimer = 5.0;
+      nb.streakGuy.guitarTimer = 4.5;
+      nb.streakGuy.bubble = "♪ ROOFTOP SOLO!! ♫";
+      nb.streakGuy.bubbleTimer = 5.0;
+      nb.streakGuy.notes = [
+        { x: 36, y: 128, vy: -8, vx: -4, sym: "♪", col: "#ffe848", age: 0.2, life: 2 },
+        { x: 58, y: 124, vy: -8, vx: 4, sym: "♫", col: "#5ceeff", age: 0.3, life: 2 },
+        { x: 46, y: 118, vy: -8, vx: 0, sym: "♪", col: "#ff74c4", age: 0.4, life: 2 },
+      ];
+      showSubtitle("BRIGHT OAKS STUNTS: Green Lantern Float • Yu-Gi-Oh Card Slam • Rooftop Guitar • Route 399!", 10, false);
+    } else if ((preview === "brightoaks_kids" || preview === "brightoaks_herd") && boRoom.brightOaks) {
       const bo = boRoom.brightOaks;
       bo.phase = preview === "brightoaks_herd" ? "herding" : "kids";
       bo.timer = preview === "brightoaks_herd" ? 2.4 : 7.4;

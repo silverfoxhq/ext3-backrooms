@@ -1627,22 +1627,63 @@ function buildBrightOaksRoom(room, rng) {
     bikes.push({
       angle: (i / 5) * Math.PI * 2,
       speed: (i % 2 === 0 ? 0.65 : -0.58) + (rng() - 0.5) * 0.14,
-      rx: 52 + (i % 2) * 14,
-      ry: 34 + (i % 3) * 7,
+      rx: 46 + (i % 2) * 12,
+      ry: 30 + (i % 3) * 6,
       color: bikeCols[i % bikeCols.length],
     });
   }
 
   room.brightOaks = {
-    cx: W / 2,
-    cy: H / 2,
-    fire: { x: 242, y: 58, triggered: false },
-    oppositeHouse: { x: 64, y: 162 },
+    cx: 132,
+    cy: 112,
+    fire: { x: 226, y: 60, triggered: false },
+    oppositeHouse: { x: 56, y: 162 },
     bikes,
     kids: [],
     goats: [],
-    phase: "idle", // "idle" | "kids" | "goats" | "done"
+    phase: "idle", // "idle" | "kids" | "herding" | "goats" | "done"
     timer: 0,
+    neighbors: {
+      fatGuy: {
+        x: 42,
+        y: 58,
+        talkCount: 0,
+        lanternTimer: 0,
+        bubble: "",
+        bubbleTimer: 0,
+      },
+      fireBoy: {
+        x: 196,
+        y: 62,
+        talkCount: 0,
+        duelTimer: 0,
+        slamImpact: 0,
+        bubble: "",
+        bubbleTimer: 0,
+      },
+      streakGuy: {
+        x: 50,
+        y: 152,
+        homeX: 50,
+        homeY: 152,
+        talkCount: 0,
+        insideTimer: 0,
+        hasCereal: false,
+        guitarTimer: 0,
+        noteCd: 0,
+        notes: [],
+        bubble: "",
+        bubbleTimer: 0,
+      },
+      blondGuy: {
+        x: 204,
+        y: 152,
+        dogX: 224,
+        dogY: 155,
+        bubble: "",
+        bubbleTimer: 0,
+      },
+    },
   };
 }
 

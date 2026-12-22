@@ -1955,4 +1955,180 @@ export class LiminalAudio {
       o.start(now + off); o.stop(now + off + 0.15);
     }
   }
+
+  playKnifeShing() {
+    // Crisp comedic metallic blade "SHING!"
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [1850, 2940, 4120].forEach((f, i) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = i === 0 ? "sawtooth" : "sine";
+      o.frequency.setValueAtTime(f * 0.78, now);
+      o.frequency.exponentialRampToValueAtTime(f * 1.18, now + 0.08);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(i === 0 ? 0.09 : 0.06, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.28);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now); o.stop(now + 0.3);
+    });
+  }
+
+  playJollyHey() {
+    // Warm booming 3-beat "Hey! Hey! Hey!" bass triad!
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [165, 208, 247].forEach((f, i) => {
+      const off = i * 0.15;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(f, now + off);
+      o.frequency.exponentialRampToValueAtTime(f * 1.12, now + off + 0.09);
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(0.18, now + off + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.14);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.16);
+    });
+  }
+
+  playGreenLantern() {
+    // Soaring emerald power-ring shimmer & heroic levitation chord!
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [261.63, 329.63, 392.0, 523.25, 659.25, 783.99].forEach((f, i) => {
+      const off = i * 0.06;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = i < 2 ? "sawtooth" : "sine";
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(900, now + off);
+      lp.frequency.exponentialRampToValueAtTime(3400, now + off + 0.45);
+      o.frequency.setValueAtTime(f * 0.94, now + off);
+      o.frequency.exponentialRampToValueAtTime(f, now + off + 0.25);
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(i < 2 ? 0.07 : 0.11, now + off + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + off + 0.85);
+      o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.9);
+    });
+  }
+
+  playDuelSlam() {
+    // Anime Duel Disk lock-in zip + dramatic Yu-Gi-Oh card slam impact boom!
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    // Duel disk mechanical zip
+    const zip = this.ctx.createOscillator();
+    const zg = this.ctx.createGain();
+    zip.type = "sawtooth";
+    zip.frequency.setValueAtTime(340, now);
+    zip.frequency.exponentialRampToValueAtTime(1650, now + 0.14);
+    zg.gain.setValueAtTime(0.11, now);
+    zg.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    zip.connect(zg); zg.connect(this.master);
+    zip.start(now); zip.stop(now + 0.17);
+    // Massive card-slam bass impact + dramatic chord at +0.18s!
+    const boom = this.ctx.createOscillator();
+    const bg = this.ctx.createGain();
+    boom.type = "sine";
+    boom.frequency.setValueAtTime(165, now + 0.17);
+    boom.frequency.exponentialRampToValueAtTime(36, now + 0.48);
+    bg.gain.setValueAtTime(0.32, now + 0.17);
+    bg.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+    boom.connect(bg); bg.connect(this.master); bg.connect(this.reverb);
+    boom.start(now + 0.17); boom.stop(now + 0.54);
+    [440, 523.25, 659.25, 880].forEach((f, i) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.1, now + 0.18 + i * 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + 0.18 + i * 0.02); o.stop(now + 0.58);
+    });
+  }
+
+  playDoorStep() {
+    // Cozy suburban door click + cereal bowl clink!
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [220, 155, 1180].forEach((f, i) => {
+      const off = i * 0.09;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = i === 2 ? "sine" : "triangle";
+      o.frequency.setValueAtTime(f, now + off);
+      g.gain.setValueAtTime(0.13, now + off);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.11);
+      o.connect(g); g.connect(this.master);
+      o.start(now + off); o.stop(now + off + 0.13);
+    });
+  }
+
+  playWisdomChord() {
+    // Thoughtful warm "PhD in life" Rhodes chord!
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [293.66, 369.99, 440, 554.37].forEach((f, i) => {
+      const off = i * 0.045;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sine";
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(0.11, now + off + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + off + 0.65);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.68);
+    });
+  }
+
+  playGuitarRiff() {
+    // Rooftop rock/acoustic guitar strum & melody riff!
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const riff = [
+      { t: 0.0, f: 196.0 }, { t: 0.03, f: 246.94 }, { t: 0.06, f: 293.66 }, { t: 0.09, f: 392.0 },
+      { t: 0.28, f: 329.63 }, { t: 0.44, f: 392.0 }, { t: 0.62, f: 440.0 },
+      { t: 0.80, f: 493.88 }, { t: 0.98, f: 392.0 }, { t: 1.18, f: 587.33 },
+      { t: 1.40, f: 523.25 }, { t: 1.62, f: 493.88 }, { t: 1.85, f: 392.0 },
+    ];
+    riff.forEach((n) => {
+      const o = this.ctx.createOscillator();
+      const lp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(n.f, now + n.t);
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(2200, now + n.t);
+      lp.frequency.exponentialRampToValueAtTime(680, now + n.t + 0.28);
+      g.gain.setValueAtTime(0.001, now + n.t);
+      g.gain.linearRampToValueAtTime(0.11, now + n.t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + n.t + 0.34);
+      o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + n.t); o.stop(now + n.t + 0.36);
+    });
+  }
+
+  playNeighborVoice(kind = "boy") {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const notes = kind === "boy" ? [380, 460, 520] : [260, 310, 280];
+    notes.forEach((f, i) => {
+      const off = i * 0.07;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(f, now + off);
+      o.frequency.exponentialRampToValueAtTime(f * 1.14, now + off + 0.06);
+      g.gain.setValueAtTime(0.11, now + off);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.08);
+      o.connect(g); g.connect(this.master);
+      o.start(now + off); o.stop(now + off + 0.09);
+    });
+  }
 }

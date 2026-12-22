@@ -3777,50 +3777,54 @@ function drawBrightOaksFloor(ctx, room, time) {
     ctx.fillRect(ox + ((i * 41) % (ROOM_W - 8)), oy + ((i * 29) % (ROOM_H - 8)), 6, 3);
   }
 
-  // Circular asphalt cul-de-sac street + concrete sidewalk rim!
-  const cx = ox + ROOM_W / 2;
-  const cy = oy + ROOM_H / 2;
-  ctx.fillStyle = "#c8c4b8"; // concrete sidewalk apron
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, 108, 72, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillRect(ox, cy - 22, ROOM_W, 44);
+  // Bright Oaks Blvd Cul-de-Sac centered cleanly left of Route 399!
+  const bo = room.brightOaks;
+  const cx = ox + (bo ? bo.cx : 132);
+  const cy = oy + (bo ? bo.cy : 112);
 
-  // EMPTY CROSS-HIGHWAY: "HWY 399" running vertically straight across Bright Oaks Blvd!
-  const hwyW = 54;
-  ctx.fillStyle = "#b8b4a8"; // wide highway concrete shoulders
-  ctx.fillRect(cx - hwyW / 2 - 4, oy, hwyW + 8, ROOM_H);
-  ctx.fillStyle = "#262932"; // darker weathered open highway asphalt
-  ctx.fillRect(cx - hwyW / 2, oy, hwyW, ROOM_H);
+  // Concrete sidewalk apron & cul-de-sac street connecting straight into Route 399 on the right!
+  ctx.fillStyle = "#c8c4b8";
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 92, 62, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(ox, cy - 20, ROOM_W - 44, 40);
+
+  // EMPTY HIGHWAY "ROUTE 399" running vertically along the RIGHT SIDE right next to the right wall!
+  const hwyX = ox + ROOM_W - 44;
+  const hwyW = 44;
+  const hwyCx = hwyX + hwyW / 2;
+  ctx.fillStyle = "#b8b4a8"; // highway concrete shoulder curb
+  ctx.fillRect(hwyX - 4, oy, hwyW + 4, ROOM_H);
+  ctx.fillStyle = "#242730"; // dark empty highway asphalt
+  ctx.fillRect(hwyX, oy, hwyW, ROOM_H);
   // Crisp white highway shoulder lines
-  ctx.fillStyle = "rgba(244, 246, 250, 0.72)";
-  ctx.fillRect(cx - hwyW / 2 + 2.5, oy, 1.5, ROOM_H);
-  ctx.fillRect(cx + hwyW / 2 - 4, oy, 1.5, ROOM_H);
-  // Solid double-yellow highway center lines (above & below the cul-de-sac roundabout)
+  ctx.fillStyle = "rgba(244, 246, 250, 0.78)";
+  ctx.fillRect(hwyX + 2.5, oy, 1.5, ROOM_H);
+  ctx.fillRect(ox + ROOM_W - 4, oy, 1.5, ROOM_H);
+  // Solid double-yellow highway divider lines down empty Route 399
   ctx.fillStyle = "#ffd648";
-  ctx.fillRect(cx - 2, oy, 1.4, cy - 60 - oy);
-  ctx.fillRect(cx + 0.8, oy, 1.4, cy - 60 - oy);
-  ctx.fillRect(cx - 2, cy + 60, 1.4, oy + ROOM_H - (cy + 60));
-  ctx.fillRect(cx + 0.8, cy + 60, 1.4, oy + ROOM_H - (cy + 60));
-  // Subtle painted "399" highway lane stencil on the empty asphalt!
+  ctx.fillRect(hwyCx - 2, oy, 1.4, ROOM_H);
+  ctx.fillRect(hwyCx + 0.8, oy, 1.4, ROOM_H);
+  // Subtle painted "399" highway lane stencils on the empty asphalt
   ctx.save();
-  ctx.font = "bold 7.5px monospace";
+  ctx.font = "bold 7px monospace";
   ctx.textAlign = "center";
-  ctx.fillStyle = "rgba(240, 242, 248, 0.36)";
-  ctx.fillText("399", cx - 14, oy + 26);
-  ctx.fillText("399", cx + 14, oy + ROOM_H - 18);
+  ctx.fillStyle = "rgba(240, 244, 252, 0.38)";
+  ctx.fillText("399", hwyCx - 11, oy + 28);
+  ctx.fillText("399", hwyCx + 11, oy + ROOM_H - 18);
   ctx.restore();
 
-  ctx.fillStyle = "#363842"; // dark suburban cul-de-sac asphalt
+  // Cul-de-sac dark suburban asphalt & T-junction feeding into Route 399
+  ctx.fillStyle = "#363842";
   ctx.beginPath();
-  ctx.ellipse(cx, cy, 98, 63, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy, 84, 54, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillRect(ox, cy - 16, ROOM_W, 32);
+  ctx.fillRect(ox, cy - 14, ROOM_W - 42, 28);
 
-  // Inner grassy cul-de-sac island with a small oak tree!
+  // Inner grassy cul-de-sac island
   ctx.fillStyle = "#3b6b3e";
   ctx.beginPath();
-  ctx.ellipse(cx, cy, 34, 21, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy, 29, 18, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = "#d8d4c8";
   ctx.lineWidth = 2;
@@ -3832,7 +3836,7 @@ function drawBrightOaksFloor(ctx, room, time) {
   ctx.lineWidth = 1.2;
   ctx.setLineDash([6, 6]);
   ctx.beginPath();
-  ctx.ellipse(cx, cy, 66, 42, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy, 56, 36, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 }
@@ -3853,7 +3857,7 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
     ctx.lineTo(x + 26, y - 14);
     ctx.closePath();
     ctx.fill();
-    // Empty dark windows & front door
+    // Windows & front door
     ctx.fillStyle = isBurning ? "#ff8828" : "#181d26";
     ctx.fillRect(x - 16, y - 8, 9, 8);
     ctx.fillRect(x + 7, y - 8, 9, 8);
@@ -3861,146 +3865,394 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
     ctx.fillRect(x - 4, y - 4, 8, 14);
   };
 
-  // Empty suburban houses ringing Bright Oaks Boulevard
+  const drawBubble = (bx, by, txt, col = "#fff8c8") => {
+    if (!txt) return;
+    ctx.font = "bold 5.5px monospace";
+    ctx.textAlign = "center";
+    const tw = ctx.measureText(txt).width + 8;
+    ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
+    ctx.fillRect(Math.round(bx - tw / 2), Math.round(by - 8), Math.round(tw), 8.5);
+    ctx.fillStyle = col;
+    ctx.fillText(txt, Math.round(bx), Math.round(by - 1.8));
+  };
+
+  // White lady with long brown hair — JUST top 1/3 of her head peeking right over the top behind the upper-left house!
+  drawList.push({
+    y: ROOM_OY + 46, // sorted BEHIND the upper-left house (y=52)!
+    fn: () => {
+      const lx = ROOM_OX + 42;
+      const ly = ROOM_OY + 13; // roof peak of house at (42,42) is y=14 -> top 1/3 of head pokes right over!
+      const peek = Math.sin(time * 1.9) * 0.6;
+      // Long brown hair framing the top 1/3 of her peeking head
+      ctx.fillStyle = "#5c3820";
+      ctx.fillRect(Math.round(lx - 8), Math.round(ly - 8 + peek), 16, 13);
+      // Fair forehead + top 1/3 peeking face
+      ctx.fillStyle = "#f4cfb4";
+      ctx.fillRect(Math.round(lx - 4.8), Math.round(ly - 5.5 + peek), 9.6, 6.5);
+      // Parted brown bangs
+      ctx.fillStyle = "#4a2c16";
+      ctx.fillRect(Math.round(lx - 5.8), Math.round(ly - 8.5 + peek), 11.6, 3.2);
+      // Peeking eyes just barely clearing the roofline!
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(Math.round(lx - 3.2), Math.round(ly - 3.6 + peek), 2.2, 1.6);
+      ctx.fillRect(Math.round(lx + 1), Math.round(ly - 3.6 + peek), 2.2, 1.6);
+      ctx.fillStyle = "#181a24";
+      ctx.fillRect(Math.round(lx - 2.4), Math.round(ly - 3.3 + peek), 1.1, 1.2);
+      ctx.fillRect(Math.round(lx + 1.8), Math.round(ly - 3.3 + peek), 1.1, 1.2);
+    },
+  });
+
+  // 4 Suburban Houses ringing Bright Oaks Boulevard (cleanly left of Route 399!)
   const houses = [
-    { x: 42, y: 40, roof: "#5a3d36", wall: "#d4cbb8", burn: false },
-    { x: 266, y: 40, roof: "#423230", wall: "#c9bba4", burn: true },  // House with fire in front!
-    { x: 46, y: 174, roof: "#3a495c", wall: "#cfd6dc", burn: false }, // Opposite house where 7 kids run out!
-    { x: 266, y: 174, roof: "#52463a", wall: "#d8cdb8", burn: false },
+    { x: 42, y: 42, roof: "#5a3d36", wall: "#d4cbb8", burn: false },  // Upper-left: Big Black Guy + peeking lady behind roof
+    { x: 218, y: 42, roof: "#423230", wall: "#c9bba4", burn: true },  // Upper-right: Fire House + Hoodie Boy + Mom with Parrot on side!
+    { x: 46, y: 176, roof: "#3a495c", wall: "#cfd6dc", burn: false }, // Lower-left: White-Streak Guy (Cereal / PhD / Rooftop Guitar!)
+    { x: 214, y: 176, roof: "#52463a", wall: "#d8cdb8", burn: false },// Lower-right: Blond Guy + Golden Retriever
   ];
   for (const h of houses) {
     drawList.push({ y: ROOM_OY + h.y + 10, fn: () => drawHouse(h.x, h.y, h.roof, h.wall, h.burn) });
   }
 
-  // BIG, ULTRA-CLEAR INTERSECTION SIGNS (drawn ABOVE houses so nothing ever clips "BRIGHT OAKS BLVD" or "HWY 399"!)
+  // WALL-MOUNTED SIGNS (drawn cleanly on top so NOTHING clips them!)
   drawList.push({
     y: ROOM_OY + 999,
     fn: () => {
-      const sx = ROOM_OX + 116;
-      const sy = ROOM_OY + 36;
-      // Steel street-sign pole
+      // 1. "BRIGHT OAKS BLVD" big, crisp green street sign on the BACK-LEFT WALL!
+      const sx = ROOM_OX + 114;
+      const sy = ROOM_OY + 22;
       ctx.fillStyle = "#adb6c4";
-      ctx.fillRect(sx - 1.5, sy + 2, 3, 22);
-      // Larger, high-contrast green municipal sign ("BRIGHT OAKS BLVD")
-      ctx.fillStyle = "rgba(4, 10, 6, 0.78)";
-      ctx.fillRect(sx - 58, sy - 12, 118, 17);
+      ctx.fillRect(sx - 1.5, sy + 5, 3, 14);
+      ctx.fillStyle = "rgba(4, 10, 6, 0.86)";
+      ctx.fillRect(sx - 60, sy - 9, 122, 17);
       ctx.fillStyle = "#0e7a3b";
-      ctx.fillRect(sx - 59, sy - 13, 118, 16);
+      ctx.fillRect(sx - 61, sy - 10, 122, 16);
       ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 1.3;
-      ctx.strokeRect(sx - 58, sy - 12, 116, 14);
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(sx - 60, sy - 9, 120, 14);
       ctx.font = "bold 8.5px monospace";
       ctx.textAlign = "center";
       ctx.fillStyle = "#ffffff";
-      ctx.fillText("BRIGHT OAKS BLVD", sx, sy - 2);
+      ctx.fillText("BRIGHT OAKS BLVD", sx, sy + 1);
 
-      // Classic white-and-black Florida Highway Shield Sign ("HWY 399") right beside the empty cross-highway!
-      const hx = ROOM_OX + ROOM_W / 2 + 40;
-      const hy = ROOM_OY + 34;
+      // 2. "ROUTE 399" highway shield sign on the RIGHT-MIDDLE right next to the RIGHT WALL!
+      const hx = ROOM_OX + ROOM_W - 21;
+      const hy = ROOM_OY + ROOM_H / 2;
       ctx.fillStyle = "#adb6c4";
-      ctx.fillRect(hx - 1, hy + 4, 2.4, 20);
-      ctx.fillStyle = "rgba(4, 6, 10, 0.72)";
-      ctx.fillRect(hx - 16, hy - 11, 34, 19);
+      ctx.fillRect(hx - 1.2, hy + 8, 2.4, 14);
+      ctx.fillStyle = "rgba(4, 6, 10, 0.78)";
+      ctx.fillRect(hx - 18, hy - 11, 37, 21);
       ctx.fillStyle = "#f8fafc";
-      ctx.fillRect(hx - 17, hy - 12, 34, 18);
+      ctx.fillRect(hx - 19, hy - 12, 37, 20);
       ctx.strokeStyle = "#161a22";
       ctx.lineWidth = 1.4;
-      ctx.strokeRect(hx - 16, hy - 11, 32, 16);
+      ctx.strokeRect(hx - 18, hy - 11, 35, 18);
       ctx.fillStyle = "#161a22";
-      ctx.font = "bold 5.5px monospace";
+      ctx.font = "bold 5.2px monospace";
       ctx.textAlign = "center";
-      ctx.fillText("HWY", hx, hy - 5.2);
-      ctx.font = "bold 9px monospace";
-      ctx.fillText("399", hx, hy + 3.8);
+      ctx.fillText("ROUTE", hx, hy - 4.5);
+      ctx.font = "bold 9.2px monospace";
+      ctx.fillText("399", hx, hy + 5);
     },
   });
 
-  // BRIGHT OAKS NEIGHBORS standing in front of the 3 non-burning houses!
-  // 1. Upper-left house (42, 40): Big wide/flat fat Black guy chilling out front!
+  const nb = bo.neighbors || {};
+
+  // NEIGHBOR 1 (Upper-Left House): Big wide Black guy — "I'll cut you!" / "Hey, hey, hey!" / GREEN LANTERN FLOAT!
+  const fg = nb.fatGuy || { x: 42, y: 58, lanternTimer: 0, bubble: "", bubbleTimer: 0 };
   drawList.push({
-    y: ROOM_OY + 58,
+    y: ROOM_OY + fg.y + (fg.lanternTimer > 0 ? 40 : 4),
     fn: () => {
-      const x = ROOM_OX + 42;
-      const y = ROOM_OY + 55;
-      const bob = Math.sin(time * 2.4) * 0.6;
-      // Wide ground shadow
-      ctx.fillStyle = "rgba(8, 10, 12, 0.42)";
-      ctx.fillRect(x - 12, y + 5, 24, 4);
+      const isGL = fg.lanternTimer > 0;
+      const x = ROOM_OX + fg.x;
+      const floatLift = isGL ? 14 + Math.sin(time * 6) * 2.5 : 0;
+      const y = ROOM_OY + fg.y - floatLift;
+      const bob = isGL ? 0 : Math.sin(time * 2.4) * 0.6;
+      const close = state && Math.hypot(state.player.x - fg.x, state.player.y - fg.y) < 46;
+
+      // Ground shadow stays on ground while floating!
+      ctx.fillStyle = isGL ? "rgba(32, 255, 128, 0.38)" : "rgba(8, 10, 12, 0.42)";
+      ctx.fillRect(x - 12, ROOM_OY + fg.y + 5, 24, 4);
+
+      // Blazing Emerald Green Lantern Aura when floating!
+      if (isGL) {
+        const g = ctx.createRadialGradient(x, y - 6, 4, x, y - 6, 32);
+        g.addColorStop(0, "rgba(72, 255, 138, 0.78)");
+        g.addColorStop(0.55, "rgba(22, 212, 92, 0.34)");
+        g.addColorStop(1, "rgba(0, 200, 80, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(x - 32, y - 38, 64, 64);
+      }
+
       // Legs & sneakers
       ctx.fillStyle = "#2b3648";
       ctx.fillRect(x - 7, y + 1, 5, 5);
       ctx.fillRect(x + 2, y + 1, 5, 5);
-      // Big flat/wide round torso in comfy crimson tee!
-      ctx.fillStyle = "#c83842";
+      // Big wide/flat sturdy torso (glowing green lantern emblem when floating!)
+      ctx.fillStyle = isGL ? "#169c46" : "#c83842";
       ctx.fillRect(Math.round(x - 11), Math.round(y - 10 + bob), 22, 12);
-      ctx.fillStyle = "#e2545e";
+      ctx.fillStyle = isGL ? "#3eff88" : "#e2545e";
       ctx.fillRect(Math.round(x - 9), Math.round(y - 8 + bob), 18, 4);
-      // Wide sturdy arms
+      if (isGL) {
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(x, y - 4, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#0e7a34";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(x, y - 4, 2, 0, Math.PI * 2); ctx.stroke();
+      }
+      // Wide arms — right arm raised with GLOWING GREEN RING in Green Lantern mode!
       ctx.fillStyle = "#4d2b18";
       ctx.fillRect(Math.round(x - 14), Math.round(y - 9 + bob), 3.5, 8);
-      ctx.fillRect(Math.round(x + 10.5), Math.round(y - 9 + bob), 3.5, 8);
-      // Head (rich dark brown skin + short fade + warm smile)
+      if (isGL) {
+        ctx.fillRect(Math.round(x + 10.5), Math.round(y - 15), 3.5, 10);
+        // Blazing Green Power Ring on his raised fist!
+        ctx.fillStyle = "#3eff88";
+        ctx.beginPath(); ctx.arc(x + 12.2, y - 16, 4.2 + Math.sin(time * 24) * 1.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(x + 12.2, y - 16, 1.8, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillRect(Math.round(x + 10.5), Math.round(y - 9 + bob), 3.5, 8);
+      }
+      // Head (rich dark brown skin + short fade)
       ctx.fillStyle = "#4d2b18";
       ctx.fillRect(Math.round(x - 5.5), Math.round(y - 18 + bob), 11, 8.5);
       ctx.fillStyle = "#161214";
       ctx.fillRect(Math.round(x - 5.5), Math.round(y - 19 + bob), 11, 2.5);
-      // Eyes & friendly smile
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(Math.round(x - 3.5), Math.round(y - 15 + bob), 2, 1.8);
-      ctx.fillRect(Math.round(x + 1.5), Math.round(y - 15 + bob), 2, 1.8);
-      ctx.fillStyle = "#121014";
-      ctx.fillRect(Math.round(x - 2.8), Math.round(y - 14.8 + bob), 1, 1.2);
-      ctx.fillRect(Math.round(x + 2.2), Math.round(y - 14.8 + bob), 1, 1.2);
+      // Green Lantern Domino Face Mask when floating!
+      if (isGL) {
+        ctx.fillStyle = "#22d462";
+        ctx.fillRect(Math.round(x - 5.2), Math.round(y - 15.8), 10.4, 3.2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(Math.round(x - 3.6), Math.round(y - 15), 2.2, 1.5);
+        ctx.fillRect(Math.round(x + 1.4), Math.round(y - 15), 2.2, 1.5);
+      } else {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(Math.round(x - 3.5), Math.round(y - 15 + bob), 2, 1.8);
+        ctx.fillRect(Math.round(x + 1.5), Math.round(y - 15 + bob), 2, 1.8);
+        ctx.fillStyle = "#121014";
+        ctx.fillRect(Math.round(x - 2.8), Math.round(y - 14.8 + bob), 1, 1.2);
+        ctx.fillRect(Math.round(x + 2.2), Math.round(y - 14.8 + bob), 1, 1.2);
+      }
       ctx.fillStyle = "#f2d8c8";
       ctx.fillRect(Math.round(x - 2), Math.round(y - 12 + bob), 4, 1.3);
+
+      if (fg.bubbleTimer > 0) drawBubble(x, y - 22, fg.bubble, isGL ? "#68ff9e" : "#ffe866");
+      else if (close) drawBubble(x, y - 22, "[E] TALK", "#7cf6ff");
     },
   });
 
-  // 2. Lower-left house (46, 174): White guy with bright blue eyes & black hair with a bold white streak (front yard facing cul-de-sac!)
+  // WHITE MOM ON THE SIDE OF THE FIRE HOUSE WITH A COLORFUL PARROT ON HER SHOULDER!
   drawList.push({
-    y: ROOM_OY + 156,
+    y: ROOM_OY + 54,
     fn: () => {
-      const x = ROOM_OX + 50;
-      const y = ROOM_OY + 151;
-      const bob = Math.sin(time * 2.8 + 1.2) * 0.6;
-      ctx.fillStyle = "rgba(8, 10, 12, 0.38)";
-      ctx.fillRect(x - 6, y + 5, 12, 3);
-      // Jeans & dark hoodie/jacket
-      ctx.fillStyle = "#283a56";
-      ctx.fillRect(x - 4, y + 1, 3, 5);
-      ctx.fillRect(x + 1, y + 1, 3, 5);
-      ctx.fillStyle = "#242838";
-      ctx.fillRect(Math.round(x - 5.5), Math.round(y - 8 + bob), 11, 10);
-      ctx.fillStyle = "#d8e4f0";
-      ctx.fillRect(Math.round(x - 2), Math.round(y - 7 + bob), 4, 8);
-      // Head (fair skin)
+      const mx = ROOM_OX + 247;
+      const my = ROOM_OY + 46;
+      const bob = Math.sin(time * 2.5 + 0.8) * 0.5;
+      ctx.fillStyle = "rgba(8, 10, 12, 0.36)";
+      ctx.fillRect(mx - 5, my + 5, 10, 3);
+      // Skirt / pants & lavender suburban blouse
+      ctx.fillStyle = "#3a4c6e";
+      ctx.fillRect(mx - 4, my + 1, 8, 5);
+      ctx.fillStyle = "#b874d8";
+      ctx.fillRect(Math.round(mx - 5), Math.round(my - 7 + bob), 10, 9);
+      // Fair skin head + warm brown shoulder-length hair
+      ctx.fillStyle = "#7a4c28";
+      ctx.fillRect(Math.round(mx - 5.2), Math.round(my - 15.5 + bob), 10.4, 9);
       ctx.fillStyle = "#f4cfb4";
-      ctx.fillRect(Math.round(x - 4.5), Math.round(y - 16 + bob), 9, 8);
-      // Black hair with unmistakable WHITE STREAK!
-      ctx.fillStyle = "#14141c";
-      ctx.fillRect(Math.round(x - 5), Math.round(y - 18.5 + bob), 10, 3.8);
-      ctx.fillRect(Math.round(x - 5), Math.round(y - 16 + bob), 1.6, 3);
-      ctx.fillRect(Math.round(x + 3.4), Math.round(y - 16 + bob), 1.6, 3);
-      // Crisp bright WHITE streak swooping across his black hair!
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(Math.round(x - 2), Math.round(y - 18.5 + bob), 3, 3.8);
-      // Bright vivid BLUE eyes!
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(Math.round(x - 3.2), Math.round(y - 13.5 + bob), 2.4, 2);
-      ctx.fillRect(Math.round(x + 0.8), Math.round(y - 13.5 + bob), 2.4, 2);
-      ctx.fillStyle = "#22a8ff";
-      ctx.fillRect(Math.round(x - 2.6), Math.round(y - 13.3 + bob), 1.6, 1.6);
-      ctx.fillRect(Math.round(x + 1.4), Math.round(y - 13.3 + bob), 1.6, 1.6);
+      ctx.fillRect(Math.round(mx - 3.6), Math.round(my - 14 + bob), 7.2, 6.5);
+      ctx.fillStyle = "#1a1820";
+      ctx.fillRect(Math.round(mx - 2.2), Math.round(my - 11.8 + bob), 1.3, 1.3);
+      ctx.fillRect(Math.round(mx + 0.9), Math.round(my - 11.8 + bob), 1.3, 1.3);
+
+      // COLORFUL TROPICAL PARROT PERCHED RIGHT ON HER SHOULDER!
+      const px = mx + 6.5;
+      const py = my - 8.5 + bob + Math.sin(time * 8) * 0.7;
+      ctx.fillStyle = "#22d458"; // bright emerald parrot body
+      ctx.fillRect(Math.round(px - 2.2), Math.round(py - 2.5), 4.4, 5.2);
+      ctx.fillStyle = "#ff3b48"; // crimson head crest
+      ctx.fillRect(Math.round(px - 2), Math.round(py - 5), 4, 2.8);
+      ctx.fillStyle = "#ffe848"; // bright yellow curved beak + wing flash
+      ctx.fillRect(Math.round(px + 1.8), Math.round(py - 4.2), 2.4, 1.8);
+      ctx.fillRect(Math.round(px - 1.5), Math.round(py - 1), 2.2, 2.4);
+      ctx.fillStyle = "#22a8ff"; // blue tail feathers
+      ctx.fillRect(Math.round(px - 1.6), Math.round(py + 2.4), 2.4, 3);
     },
   });
 
-  // 3. Lower-right house (266, 174): White guy with blond hair + his happy wagging Golden Retriever (front yard facing cul-de-sac!)
+  // NEIGHBOR 2 (Fire House Front Yard): Short White Boy in Hoodie with Medium Brown Hair -> YU-GI-OH DUELIST CARD SLAM!
+  const fb = nb.fireBoy || { x: 196, y: 62, duelTimer: 0, slamImpact: 0, bubble: "", bubbleTimer: 0 };
   drawList.push({
-    y: ROOM_OY + 156,
+    y: ROOM_OY + fb.y + 6,
     fn: () => {
-      const x = ROOM_OX + 252;
-      const y = ROOM_OY + 151;
+      const isDuel = fb.duelTimer > 0;
+      const x = ROOM_OX + fb.x;
+      const y = ROOM_OY + fb.y;
+      const bob = isDuel ? 0 : Math.sin(time * 3.1 + 0.5) * 0.5;
+      const close = state && Math.hypot(state.player.x - fb.x, state.player.y - fb.y) < 42;
+
+      // Ground Card-Slam Shockwave & Glowing Duel Card on the ground!
+      if (isDuel) {
+        const imp = Math.max(0, Math.min(1, fb.slamImpact || 0));
+        if (imp > 0.05) {
+          const r = Math.max(2, 8 + (1 - imp) * 30);
+          ctx.strokeStyle = `rgba(255, 232, 72, ${imp})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(x + 9, y + 5, r, r * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = `rgba(92, 238, 255, ${imp * 0.85})`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.ellipse(x + 9, y + 5, r * 0.7, r * 0.38, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        // Slammed glowing Yu-Gi-Oh card flat on the ground!
+        ctx.fillStyle = "#ffe848";
+        ctx.fillRect(Math.round(x + 6), Math.round(y + 2), 7, 5);
+        ctx.fillStyle = "#5ceeff";
+        ctx.fillRect(Math.round(x + 7.2), Math.round(y + 3), 4.6, 3);
+      }
+
+      ctx.fillStyle = "rgba(8, 10, 12, 0.38)";
+      ctx.fillRect(x - 6, y + 4, 12, 3);
+      ctx.save();
+      ctx.translate(Math.round(x), Math.round(y));
+      if (isDuel) ctx.rotate(0.24); // Dramatic anime swinging duelist stance!
+      // Short build legs & sneakers
+      ctx.fillStyle = "#222a38";
+      ctx.fillRect(isDuel ? -5 : -3.5, 0, 2.8, 4.5);
+      ctx.fillRect(isDuel ? 2 : 0.8, 0, 2.8, 4.5);
+      // Cozy slate-blue HOODIE with kangaroo pocket & white drawstrings!
+      ctx.fillStyle = "#3c6cb8";
+      ctx.fillRect(-5, Math.round(-7.5 + bob), 10, 8.5);
+      ctx.fillStyle = "#2b4f8c";
+      ctx.fillRect(-3.5, Math.round(-3.5 + bob), 7, 3.5);
+      ctx.fillStyle = "#eef4ff";
+      ctx.fillRect(-1.8, Math.round(-6.8 + bob), 1, 2.5);
+      ctx.fillRect(0.8, Math.round(-6.8 + bob), 1, 2.5);
+      // Yu-Gi-Oh SILVER-CYAN DUEL DISK strapped to his outstretched arm!!
+      if (isDuel) {
+        ctx.fillStyle = "#3c6cb8";
+        ctx.fillRect(4, -6, 6, 3);
+        ctx.fillStyle = "#d8e4f0";
+        ctx.fillRect(5, -7, 8, 5);
+        ctx.fillStyle = "#3ceeff";
+        ctx.fillRect(6, -6, 6, 1.5);
+        ctx.fillStyle = "#ff4278";
+        ctx.fillRect(8, -4, 3, 1.5);
+      }
+      // Fair skin face + MEDIUM-LENGTH BROWN HAIR!
+      ctx.fillStyle = "#f4cfb4";
+      ctx.fillRect(-4, Math.round(-14.5 + bob), 8, 7);
+      ctx.fillStyle = "#6c4424"; // medium brown hair down to ears/collar
+      ctx.fillRect(-4.8, Math.round(-16.5 + bob), 9.6, 3.8);
+      ctx.fillRect(-5.2, Math.round(-14 + bob), 2, 5.5);
+      ctx.fillRect(3.2, Math.round(-14 + bob), 2, 5.5);
+      // Eyes
+      ctx.fillStyle = "#141820";
+      ctx.fillRect(-2.4, Math.round(-11.8 + bob), 1.4, 1.4);
+      ctx.fillRect(1, Math.round(-11.8 + bob), 1.4, 1.4);
+      ctx.restore();
+
+      if (fb.bubbleTimer > 0) drawBubble(x, y - 20, fb.bubble, isDuel ? "#ffe848" : "#fff8c8");
+      else if (close) drawBubble(x, y - 20, "[E] TALK", "#7cf6ff");
+    },
+  });
+
+  // NEIGHBOR 3 (Lower-Left House): White Guy with Blue Eyes & White Streak in Black Hair
+  // -> Walks inside for 5s -> Comes back with Bowl of Cereal -> "PhD in life" -> LEAPS ON ROOF WITH GUITAR + MUSIC NOTES!
+  const sg = nb.streakGuy || { x: 50, y: 152, insideTimer: 0, hasCereal: false, guitarTimer: 0, notes: [], bubble: "", bubbleTimer: 0 };
+  if (sg.insideTimer > 0) {
+    drawList.push({
+      y: ROOM_OY + 190,
+      fn: () => drawBubble(ROOM_OX + 46, ROOM_OY + 158, `GETTING CEREAL (${Math.ceil(sg.insideTimer)}s)...`, "#ffe87a"),
+    });
+  } else {
+    const onRoof = sg.guitarTimer > 0;
+    const drawX = onRoof ? 46 : sg.x;
+    const drawY = onRoof ? 151 : sg.y;
+    drawList.push({
+      y: ROOM_OY + (onRoof ? 196 : drawY + 6), // sorted ABOVE house roof when shredding on the roof!
+      fn: () => {
+        const x = ROOM_OX + drawX;
+        const y = ROOM_OY + drawY;
+        const bob = onRoof ? Math.abs(Math.sin(time * 14)) * -2.2 : Math.sin(time * 2.8 + 1.2) * 0.6;
+        const close = !onRoof && state && Math.hypot(state.player.x - sg.x, state.player.y - sg.y) < 46;
+
+        ctx.fillStyle = "rgba(8, 10, 12, 0.38)";
+        ctx.fillRect(x - 6, y + 5, 12, 3);
+        // Jeans & dark hoodie/jacket
+        ctx.fillStyle = "#283a56";
+        ctx.fillRect(x - 4, y + 1, 3, 5);
+        ctx.fillRect(x + 1, y + 1, 3, 5);
+        ctx.fillStyle = "#242838";
+        ctx.fillRect(Math.round(x - 5.5), Math.round(y - 8 + bob), 11, 10);
+        ctx.fillStyle = "#d8e4f0";
+        ctx.fillRect(Math.round(x - 2), Math.round(y - 7 + bob), 4, 8);
+        // Head (fair skin)
+        ctx.fillStyle = "#f4cfb4";
+        ctx.fillRect(Math.round(x - 4.5), Math.round(y - 16 + bob), 9, 8);
+        // Black hair with unmistakable WHITE STREAK!
+        ctx.fillStyle = "#14141c";
+        ctx.fillRect(Math.round(x - 5), Math.round(y - 18.5 + bob), 10, 3.8);
+        ctx.fillRect(Math.round(x - 5), Math.round(y - 16 + bob), 1.6, 3);
+        ctx.fillRect(Math.round(x + 3.4), Math.round(y - 16 + bob), 1.6, 3);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(Math.round(x - 2), Math.round(y - 18.5 + bob), 3, 3.8);
+        // Bright vivid BLUE eyes!
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(Math.round(x - 3.2), Math.round(y - 13.5 + bob), 2.4, 2);
+        ctx.fillRect(Math.round(x + 0.8), Math.round(y - 13.5 + bob), 2.4, 2);
+        ctx.fillStyle = "#22a8ff";
+        ctx.fillRect(Math.round(x - 2.6), Math.round(y - 13.3 + bob), 1.6, 1.6);
+        ctx.fillRect(Math.round(x + 1.4), Math.round(y - 13.3 + bob), 1.6, 1.6);
+
+        // Holding a GUITAR while jamming on the roof!
+        if (onRoof) {
+          ctx.save();
+          ctx.translate(Math.round(x), Math.round(y - 3 + bob));
+          ctx.rotate(-0.35 + Math.sin(time * 18) * 0.08);
+          ctx.fillStyle = "#d86428"; // guitar body
+          ctx.beginPath(); ctx.ellipse(-3, 1, 5, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#3a2214";
+          ctx.beginPath(); ctx.arc(-3, 1, 1.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#e8c488"; // guitar neck
+          ctx.fillRect(1, -0.8, 10, 2.2);
+          ctx.restore();
+        } else if (sg.hasCereal) {
+          // Holding a fresh BOWL OF CEREAL & spoon!
+          ctx.fillStyle = "#f8fafc";
+          ctx.beginPath(); ctx.arc(x + 7, y - 2 + bob, 4, 0, Math.PI); ctx.fill();
+          ctx.fillStyle = "#ffe28a";
+          ctx.fillRect(Math.round(x + 4), Math.round(y - 3 + bob), 6, 1.8);
+          ctx.strokeStyle = "#c8d4e0";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.moveTo(x + 8, y - 3 + bob); ctx.lineTo(x + 11, y - 7 + bob); ctx.stroke();
+        }
+
+        // Animated floating musical notes (♪ ♫) rising off the roof!
+        if (sg.notes && sg.notes.length > 0) {
+          ctx.font = "bold 9px monospace";
+          ctx.textAlign = "center";
+          for (const n of sg.notes) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, 1 - n.age / n.life);
+            ctx.fillStyle = n.col;
+            ctx.fillText(n.sym, Math.round(ROOM_OX + n.x), Math.round(ROOM_OY + n.y));
+            ctx.restore();
+          }
+        }
+
+        if (sg.bubbleTimer > 0) drawBubble(x, y - 22, sg.bubble, onRoof ? "#ffe848" : "#fff8c8");
+        else if (close) drawBubble(x, y - 22, "[E] TALK", "#7cf6ff");
+      },
+    });
+  }
+
+  // NEIGHBOR 4 (Lower-Right House): Blond White Guy + Happy Wagging Golden Retriever!
+  const bg = nb.blondGuy || { x: 204, y: 152, dogX: 224, dogY: 155, bubble: "", bubbleTimer: 0 };
+  drawList.push({
+    y: ROOM_OY + bg.y + 6,
+    fn: () => {
+      const x = ROOM_OX + bg.x;
+      const y = ROOM_OY + bg.y;
       const bob = Math.sin(time * 2.6 + 2.4) * 0.6;
+      const close = state && Math.hypot(state.player.x - bg.x, state.player.y - bg.y) < 46;
       ctx.fillStyle = "rgba(8, 10, 12, 0.38)";
       ctx.fillRect(x - 6, y + 5, 12, 3);
       // Khakis & forest-green polo
@@ -4020,9 +4272,12 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
       ctx.fillRect(Math.round(x - 2.6), Math.round(y - 13 + bob), 1.4, 1.4);
       ctx.fillRect(Math.round(x + 1.2), Math.round(y - 13 + bob), 1.4, 1.4);
 
+      if (bg.bubbleTimer > 0) drawBubble(x + 8, y - 22, bg.bubble, "#ff9ce8");
+      else if (close) drawBubble(x + 8, y - 22, "[E] PET DOG", "#7cf6ff");
+
       // His adorable wagging GOLDEN RETRIEVER right next to him!
-      const dx = ROOM_OX + 272;
-      const dy = ROOM_OY + 154;
+      const dx = ROOM_OX + bg.dogX;
+      const dy = ROOM_OY + bg.dogY;
       const wag = Math.sin(time * 16) * 2.5;
       ctx.fillStyle = "rgba(8, 10, 12, 0.34)";
       ctx.fillRect(dx - 7, dy + 3, 14, 3);

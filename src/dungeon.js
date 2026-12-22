@@ -1680,6 +1680,11 @@ function buildBrightOaksRoom(room, rng) {
         y: 152,
         dogX: 224,
         dogY: 155,
+        talkCount: 0,
+        phase: "idle", // "idle" | "peeing" | "reveal" | "crying" | "inside"
+        timer: 0,
+        streamCd: 0,
+        wetPants: false,
         bubble: "",
         bubbleTimer: 0,
       },

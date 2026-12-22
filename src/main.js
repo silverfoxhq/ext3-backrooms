@@ -1490,7 +1490,7 @@ function triggerInteract() {
       if (nb.streakGuy && nb.streakGuy.insideTimer <= 0) {
         targets.push({ kind: "streakGuy", d: Math.hypot(pl.x - nb.streakGuy.x, pl.y - nb.streakGuy.y) });
       }
-      if (nb.blondGuy) {
+      if (nb.blondGuy && nb.blondGuy.phase === "idle") {
         const bd = Math.min(
           Math.hypot(pl.x - nb.blondGuy.x, pl.y - nb.blondGuy.y),
           Math.hypot(pl.x - nb.blondGuy.dogX, pl.y - nb.blondGuy.dogY)
@@ -1597,13 +1597,39 @@ function triggerInteract() {
 
       if (closest.kind === "blondGuy") {
         const bg = nb.blondGuy;
-        bg.bubble = "GOOD BOY! ♥";
-        bg.bubbleTimer = 3.0;
-        audio.playDogHappy();
-        triggerHaptic("pickup");
-        spawnParticles(bg.dogX, bg.dogY - 6, ["#ff74b8", "#ffe866", "#ffffff"], 12, 48);
-        spawnPopup(bg.dogX, bg.dogY - 12, "♥ WOOF!", "#ff88c8");
-        showSubtitle("* Blond Neighbor: \"Hey there! Watch out for the bikes.\" His golden retriever wags its tail like crazy!", 4.6, false);
+        const step = (bg.talkCount || 0) % 3;
+        bg.talkCount = (bg.talkCount || 0) + 1;
+        if (step === 0) {
+          bg.bubble = "WANNA PLAY GAMES?";
+          bg.bubbleTimer = 3.2;
+          audio.playNeighborVoice("boy");
+          showSubtitle("* Blond Guy: \"Wanna come hang out and play video games?\"", 4.2, false);
+        } else if (step === 1) {
+          bg.bubble = "I'M FIRST PLAYER!";
+          bg.bubbleTimer = 3.2;
+          audio.playNeighborVoice("boy");
+          showSubtitle("* Blond Guy: \"I'm first player!\"", 4.2, false);
+        } else {
+          // 3rd talk: "I gotta pee!" -> shoves you back -> pees on grass (4s) -> turns & says "I'm Bubba." (!) -> cries, wets pants, runs inside for 10s!
+          bg.bubble = "I GOTTA PEE!";
+          bg.bubbleTimer = 3.8;
+          bg.phase = "peeing";
+          bg.timer = 4.0;
+          bg.streamCd = 0.08;
+          bg.wetPants = false;
+          // Shove the player back a few spaces!
+          const sdx = pl.x - bg.x;
+          const sdy = pl.y - bg.y;
+          const sd = Math.hypot(sdx, sdy) || 1;
+          pl.x = Math.max(18, Math.min(ROOM_W - 18, pl.x + (sdx / sd) * 34));
+          pl.y = Math.max(18, Math.min(ROOM_H - 18, pl.y + (sdy / sd) * 34));
+          state.shake = Math.max(state.shake, 3.0);
+          audio.playFurnitureScrape();
+          audio.playPeeStream();
+          triggerHaptic("pulse");
+          spawnParticles(pl.x, pl.y, ["#ffffff", "#ffe866"], 8, 46);
+          showSubtitle("* Blond Guy: \"I gotta pee!\"\n  He shoves you back a few steps and starts peeing on the grass...", 4.5, false);
+        }
         return;
       }
 
@@ -2711,7 +2737,57 @@ function update(dt) {
           }
         }
       }
-      if (bg) bg.bubbleTimer = Math.max(0, (bg.bubbleTimer || 0) - dt);
+      if (bg) {
+        bg.bubbleTimer = Math.max(0, (bg.bubbleTimer || 0) - dt);
+        if (bg.phase === "peeing") {
+          bg.timer -= dt;
+          bg.streamCd = Math.max(0, (bg.streamCd || 0) - dt);
+          if (bg.streamCd <= 0) {
+            bg.streamCd = 0.45;
+            audio.playPeeStream();
+            spawnParticles(bg.x - 10, bg.y + 4, ["#ffe858", "#c8b838"], 2, 16);
+          }
+          if (bg.timer <= 0) {
+            bg.phase = "reveal";
+            bg.timer = 2.0;
+            bg.bubble = "I'M BUBBA.";
+            bg.bubbleTimer = 2.1;
+            audio.playExclamation();
+            triggerHaptic("pulse");
+            showSubtitle("* He stops, looks straight at you with a \"!\", and says: \"I'm Bubba.\"", 4.2, false);
+          }
+        } else if (bg.phase === "reveal") {
+          bg.timer -= dt;
+          if (bg.timer <= 0) {
+            bg.phase = "crying";
+            bg.timer = 2.0;
+            bg.wetPants = true;
+            bg.bubble = "WAAAH!!";
+            bg.bubbleTimer = 2.0;
+            audio.playKidCry();
+            spawnParticles(bg.x, bg.y + 3, ["#5ceeff", "#ffe858"], 8, 32);
+            showSubtitle("* Bubba bursts into tears, wets his pants, and bolts inside his house!", 4.4, false);
+          }
+        } else if (bg.phase === "crying") {
+          bg.timer -= dt;
+          if (bg.timer <= 0) {
+            bg.phase = "inside";
+            bg.timer = 10.0;
+            bg.bubble = "";
+            bg.bubbleTimer = 0;
+            audio.playDoorStep();
+          }
+        } else if (bg.phase === "inside") {
+          bg.timer -= dt;
+          if (bg.timer <= 0) {
+            bg.phase = "idle";
+            bg.wetPants = false;
+            bg.bubble = "";
+            bg.bubbleTimer = 0;
+            audio.playDoorStep();
+          }
+        }
+      }
     }
     for (const b of bo.bikes) {
       b.angle += b.speed * dt;
@@ -3963,12 +4039,11 @@ function syncTouchUI() {
       const dFat = nb?.fatGuy ? Math.hypot(pl.x - nb.fatGuy.x, pl.y - nb.fatGuy.y) : 999;
       const dBoy = nb?.fireBoy ? Math.hypot(pl.x - nb.fireBoy.x, pl.y - nb.fireBoy.y) : 999;
       const dStr = nb?.streakGuy && nb.streakGuy.insideTimer <= 0 ? Math.hypot(pl.x - nb.streakGuy.x, pl.y - nb.streakGuy.y) : 999;
-      const dBl = nb?.blondGuy ? Math.min(Math.hypot(pl.x - nb.blondGuy.x, pl.y - nb.blondGuy.y), Math.hypot(pl.x - nb.blondGuy.dogX, pl.y - nb.blondGuy.dogY)) : 999;
+      const dBl = nb?.blondGuy && nb.blondGuy.phase === "idle" ? Math.min(Math.hypot(pl.x - nb.blondGuy.x, pl.y - nb.blondGuy.y), Math.hypot(pl.x - nb.blondGuy.dogX, pl.y - nb.blondGuy.dogY)) : 999;
       const best = Math.min(dFire, dFat, dBoy, dStr, dBl);
       if (best < 48) {
         ready = true;
         if (best === dFire) { main = "FIRE!"; sub = "INSPECT"; }
-        else if (best === dBl) { main = "TALK/PET"; sub = "RETRIEVER"; }
         else { main = "TALK!"; sub = "NEIGHBOR"; }
         return true;
       }

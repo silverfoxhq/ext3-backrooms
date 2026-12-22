@@ -2131,4 +2131,40 @@ export class LiminalAudio {
       o.start(now + off); o.stop(now + off + 0.09);
     });
   }
+
+  playPeeStream() {
+    // Gentle filtered water-trickle sound for the grass gag!
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running" || !this.pinkBuf) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.pinkBuf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(2200, now);
+    bp.frequency.linearRampToValueAtTime(2600, now + 0.35);
+    bp.Q.value = 3.2;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.065, now + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    src.connect(bp); bp.connect(g); g.connect(this.master);
+    src.start(now, Math.random() * 1.5, 0.44);
+  }
+
+  playExclamation() {
+    // Sharp iconic "!" reveal alert sting!
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [987.77, 1479.98].forEach((f, i) => {
+      const off = i * 0.04;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "square";
+      o.frequency.setValueAtTime(f, now + off);
+      g.gain.setValueAtTime(0.11, now + off);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.22);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.24);
+    });
+  }
 }

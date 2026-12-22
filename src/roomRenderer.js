@@ -4244,38 +4244,82 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
     });
   }
 
-  // NEIGHBOR 4 (Lower-Right House): Blond White Guy + Happy Wagging Golden Retriever!
-  const bg = nb.blondGuy || { x: 204, y: 152, dogX: 224, dogY: 155, bubble: "", bubbleTimer: 0 };
+  // NEIGHBOR 4 (Lower-Right House): Blond Guy ("Bubba") + Happy Wagging Golden Retriever!
+  const bg = nb.blondGuy || { x: 204, y: 152, dogX: 224, dogY: 155, phase: "idle", timer: 0, wetPants: false, bubble: "", bubbleTimer: 0 };
   drawList.push({
     y: ROOM_OY + bg.y + 6,
     fn: () => {
       const x = ROOM_OX + bg.x;
       const y = ROOM_OY + bg.y;
-      const bob = Math.sin(time * 2.6 + 2.4) * 0.6;
-      const close = state && Math.hypot(state.player.x - bg.x, state.player.y - bg.y) < 46;
-      ctx.fillStyle = "rgba(8, 10, 12, 0.38)";
-      ctx.fillRect(x - 6, y + 5, 12, 3);
-      // Khakis & forest-green polo
-      ctx.fillStyle = "#b8a27a";
-      ctx.fillRect(x - 4, y + 1, 3, 5);
-      ctx.fillRect(x + 1, y + 1, 3, 5);
-      ctx.fillStyle = "#3a8c58";
-      ctx.fillRect(Math.round(x - 5.5), Math.round(y - 8 + bob), 11, 10);
-      // Head (fair skin + bright BLOND hair!)
-      ctx.fillStyle = "#f4cfb4";
-      ctx.fillRect(Math.round(x - 4.5), Math.round(y - 16 + bob), 9, 8);
-      ctx.fillStyle = "#f5d448";
-      ctx.fillRect(Math.round(x - 5), Math.round(y - 18.8 + bob), 10, 4);
-      ctx.fillStyle = "#ffe87a";
-      ctx.fillRect(Math.round(x - 3), Math.round(y - 18.5 + bob), 5, 2);
-      ctx.fillStyle = "#182028";
-      ctx.fillRect(Math.round(x - 2.6), Math.round(y - 13 + bob), 1.4, 1.4);
-      ctx.fillRect(Math.round(x + 1.2), Math.round(y - 13 + bob), 1.4, 1.4);
+      const bob = bg.phase === "crying" ? Math.abs(Math.sin(time * 22)) * -1.8 : Math.sin(time * 2.6 + 2.4) * 0.6;
+      const close = bg.phase === "idle" && state && Math.hypot(state.player.x - bg.x, state.player.y - bg.y) < 46;
 
-      if (bg.bubbleTimer > 0) drawBubble(x + 8, y - 22, bg.bubble, "#ff9ce8");
-      else if (close) drawBubble(x + 8, y - 22, "[E] PET DOG", "#7cf6ff");
+      if (bg.phase === "inside") {
+        drawBubble(ROOM_OX + 214, ROOM_OY + 158, `INSIDE (${Math.ceil(bg.timer)}s)...`, "#ffe87a");
+      } else {
+        ctx.fillStyle = "rgba(8, 10, 12, 0.38)";
+        ctx.fillRect(x - 6, y + 5, 12, 3);
 
-      // His adorable wagging GOLDEN RETRIEVER right next to him!
+        // Pee puddle & arc stream onto the grass during "peeing" or wet puddle during "crying"!
+        if (bg.phase === "peeing") {
+          ctx.fillStyle = "rgba(232, 214, 52, 0.72)";
+          ctx.beginPath(); ctx.ellipse(x - 10, y + 5, 5 + Math.sin(time * 8) * 0.8, 2.4, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#ffe858";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(x - 3, y + 1);
+          ctx.quadraticCurveTo(x - 8, y + 0.5, x - 10, y + 5);
+          ctx.stroke();
+        } else if (bg.wetPants) {
+          ctx.fillStyle = "rgba(228, 210, 48, 0.75)";
+          ctx.beginPath(); ctx.ellipse(x, y + 5.5, 6.5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Khakis (darkened wet patch if bg.wetPants!) & forest-green polo
+        ctx.fillStyle = bg.wetPants ? "#6b5c34" : "#b8a27a";
+        ctx.fillRect(x - 4, y + 1, 3, 5);
+        ctx.fillRect(x + 1, y + 1, 3, 5);
+        ctx.fillStyle = "#3a8c58";
+        ctx.fillRect(Math.round(x - 5.5), Math.round(y - 8 + bob), 11, 10);
+        // Head (fair skin + bright BLOND hair!)
+        ctx.fillStyle = "#f4cfb4";
+        ctx.fillRect(Math.round(x - 4.5), Math.round(y - 16 + bob), 9, 8);
+        ctx.fillStyle = "#f5d448";
+        ctx.fillRect(Math.round(x - 5), Math.round(y - 18.8 + bob), 10, 4);
+        ctx.fillStyle = "#ffe87a";
+        ctx.fillRect(Math.round(x - 3), Math.round(y - 18.5 + bob), 5, 2);
+        ctx.fillStyle = "#182028";
+        ctx.fillRect(Math.round(x - 2.6), Math.round(y - 13 + bob), 1.4, 1.4);
+        ctx.fillRect(Math.round(x + 1.2), Math.round(y - 13 + bob), 1.4, 1.4);
+
+        // Animated streaming blue tears when crying!
+        if (bg.phase === "crying") {
+          const tf = (time * 18) % 5;
+          ctx.fillStyle = "#5ceeff";
+          ctx.fillRect(Math.round(x - 3.2), Math.round(y - 12 + bob), 1.5, 3 + tf * 0.5);
+          ctx.fillRect(Math.round(x + 1.8), Math.round(y - 12 + bob), 1.5, 3 + tf * 0.5);
+          ctx.fillStyle = "#a82438";
+          ctx.fillRect(Math.round(x - 1.4), Math.round(y - 10 + bob), 2.8, 1.8);
+        }
+
+        // Iconic bold "!" exclamation mark right above his head when he reveals "I'm Bubba."!
+        if (bg.phase === "reveal") {
+          ctx.fillStyle = "#120a18";
+          ctx.fillRect(Math.round(x - 4), Math.round(y - 34), 8, 11);
+          ctx.font = "bold 9px monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#ff4258";
+          ctx.fillText("!", Math.round(x), Math.round(y - 25.5));
+        }
+
+        if (bg.bubbleTimer > 0) {
+          drawBubble(x, y - (bg.phase === "reveal" ? 37 : 22), bg.bubble, bg.phase === "reveal" ? "#ffe848" : bg.phase === "crying" ? "#7cf6ff" : "#fff8c8");
+        } else if (close) {
+          drawBubble(x, y - 22, "[E] TALK", "#7cf6ff");
+        }
+      }
+
+      // His adorable wagging GOLDEN RETRIEVER always waiting faithfully right next to the house!
       const dx = ROOM_OX + bg.dogX;
       const dy = ROOM_OY + bg.dogY;
       const wag = Math.sin(time * 16) * 2.5;

@@ -1267,3 +1267,19 @@ body.touch-mode #touch-deck {
     grid-template-columns: 1fr;
   }
 }
+
+.pause-card button.checkpoint-btn {
+  background: rgba(66, 238, 196, 0.16);
+  border-color: rgba(92, 246, 206, 0.62);
+  color: #9cffdc;
+}
+
+.pause-card button.danger-btn {
+  background: rgba(255, 72, 92, 0.16);
+  border-color: rgba(255, 98, 118, 0.62);
+  color: #ffadb8;
+}
+
+.pause-card button.hidden {
+  display: none;
+}

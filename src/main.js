@@ -3711,6 +3711,7 @@ function setPaused(val) {
     rightMouseHeld = false;
     resetTouchState();
     toggleTuner(false);
+    syncPauseCheckpointBtn();
   }
 }
 
@@ -3756,11 +3757,43 @@ btnPauseNew.addEventListener("click", () => {
 });
 
 const btnPauseShop = document.getElementById("btn-pause-shop");
+const btnPauseCheckpoint = document.getElementById("btn-pause-checkpoint");
+const btnPauseRestart = document.getElementById("btn-pause-restart");
 const btnShopClose = document.getElementById("btn-shop-close");
 const btnSummaryRetry = document.getElementById("btn-summary-retry");
 const btnSummaryShop = document.getElementById("btn-summary-shop");
 const btnSummaryFresh = document.getElementById("btn-summary-fresh");
 const btnBezelShop = document.getElementById("btn-bezel-shop");
+
+function syncPauseCheckpointBtn() {
+  if (!btnPauseCheckpoint) return;
+  const cp = state.checkpoint || loadCheckpoint();
+  if (cp && typeof cp.level === "number") {
+    btnPauseCheckpoint.classList.remove("hidden");
+    btnPauseCheckpoint.textContent = `LAST CHECKPOINT (LV${String(cp.level).padStart(2, "0")})`;
+  } else {
+    btnPauseCheckpoint.classList.add("hidden");
+  }
+}
+
+if (btnPauseCheckpoint) {
+  btnPauseCheckpoint.addEventListener("click", () => {
+    audio.unlock();
+    state.mode = "playing";
+    setPaused(false);
+    restoreFromCheckpoint();
+  });
+}
+if (btnPauseRestart) {
+  btnPauseRestart.addEventListener("click", () => {
+    audio.unlock();
+    state.mode = "playing";
+    setPaused(false);
+    startNewRun(0, Math.floor(Math.random() * 1e9), true);
+    if (state.meta.ranks && state.meta.ranks.starter_tape) openVhsDraft(null, "vending");
+    showSubtitle("* Fresh run started on Floor 00! (Your permanent Arcade Tickets & Shop unlocks are kept.)", 4.8, false);
+  });
+}
 
 if (btnPauseShop) {
   btnPauseShop.addEventListener("click", () => {

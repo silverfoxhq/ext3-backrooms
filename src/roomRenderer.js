@@ -53,9 +53,11 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
   drawWalls(ctx, room, pal, theme, time, floorStyle);
   if (!room.specialRoom) drawWallProps(ctx, room, pal, theme, time);
 
-  // 2. Floor Tiles (or Custom Bright Oaks Blvd / Navarre Beach Set-Piece Backdrops!)
+  // 2. Floor Tiles (or Custom Bright Oaks Blvd / Anime Shrine / Navarre Beach Set-Piece Backdrops!)
   if (room.specialRoom === "bright_oaks") {
     drawBrightOaksFloor(ctx, room, time);
+  } else if (room.specialRoom === "anime_shrine") {
+    drawAnimeShrineFloor(ctx, room, time);
   } else if (room.specialRoom === "navarre_beach") {
     drawNavarreBeachFloor(ctx, room, time);
   } else {
@@ -223,6 +225,11 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
   // Bright Oaks Boulevard Dynamic Entities (Houses, House Fire, Riderless Bikes, 7 Bible Kids, 5 Goats!)
   if (room.brightOaks) {
     pushBrightOaksDrawables(drawList, ctx, room.brightOaks, state, time);
+  }
+
+  // Secret Obnoxious Anime / Waifu / Evangelion Shrine Room Entities!
+  if (room.animeShrine) {
+    pushAnimeShrineDrawables(drawList, ctx, room.animeShrine, state, time);
   }
 
   // Hidden Whimsical Easter Egg (Rubber Duck, Plush Dino, Sticky Note =), Gramophone, etc.!)
@@ -770,7 +777,11 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     let wy = ROOM_OY + ROOM_H / 2;
     let arrow = "▲ EXIT TV";
     if (wd === "N") { wy = ROOM_OY + 12 + bob; arrow = "▲ EXIT TV"; }
-    else if (wd === "S") { wy = ROOM_OY + ROOM_H - 10 - bob; arrow = "▼ EXIT TV"; }
+    else if (wd === "S") {
+      if (room.specialRoom === "bright_oaks") wx = ROOM_OX + ROOM_W - 22;
+      wy = ROOM_OY + ROOM_H - 10 - bob;
+      arrow = "▼ EXIT TV";
+    }
     else if (wd === "W") { wx = ROOM_OX + 28 + bob; arrow = "◄ EXIT TV"; }
     else if (wd === "E") { wx = ROOM_OX + ROOM_W - 28 - bob; arrow = "EXIT TV ►"; }
     ctx.save();
@@ -2254,7 +2265,14 @@ function drawDoors(ctx, room, pal, theme, time) {
   };
 
   if (room.doors.N) drawArch(midX - 18, 16, 36, 24, midX, ROOM_OY + 8, 44, "N");
-  if (room.doors.S) drawArch(midX - 18, ROOM_OY + ROOM_H, 36, 20, midX, ROOM_OY + ROOM_H - 8, 42, "S");
+  if (room.doors.S) {
+    if (room.specialRoom === "bright_oaks") {
+      const hwyCx = ROOM_OX + ROOM_W - 22;
+      drawArch(hwyCx - 18, ROOM_OY + ROOM_H, 36, 20, hwyCx, ROOM_OY + ROOM_H - 8, 42, "S");
+    } else {
+      drawArch(midX - 18, ROOM_OY + ROOM_H, 36, 20, midX, ROOM_OY + ROOM_H - 8, 42, "S");
+    }
+  }
   if (room.doors.W) drawArch(12, midY - 18, 24, 36, ROOM_OX + 8, midY, 42, "W");
   if (room.doors.E) drawArch(ROOM_OX + ROOM_W, midY - 18, 24, 36, ROOM_OX + ROOM_W - 8, midY, 42, "E");
 }
@@ -2601,8 +2619,8 @@ export function renderCRTOSD(ctx, state, time) {
       bx += bw + 3;
     }
   }
-  // Compact Floor Bonus Dare Pill (top-center under header — hidden inside Bright Oaks Blvd so the back wall sign is 100% unobstructed!)
-  if (state.floorDare && !state.floorDare.done && state.mode === "playing" && state.feverTimer <= 0 && room.specialRoom !== "bright_oaks") {
+  // Compact Floor Bonus Dare Pill (top-center under header — hidden inside Bright Oaks & Anime Shrine so signs/scrolls are 100% unobstructed!)
+  if (state.floorDare && !state.floorDare.done && state.mode === "playing" && state.feverTimer <= 0 && room.specialRoom !== "bright_oaks" && room.specialRoom !== "anime_shrine") {
     const fd = state.floorDare;
     const dareTxt = `★ DARE: ${fd.desc} (${fd.progress}/${fd.goal})`;
     ctx.font = "bold 5.8px monospace";
@@ -2717,6 +2735,8 @@ function drawMinimap(ctx, state, time) {
       ctx.fillStyle = "#ffaa33";
     } else if (r.upgradePedestal && !r.upgradePedestal.collected) {
       ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#ff68e8" : "#ffe866";
+    } else if (r.specialRoom === "anime_shrine") {
+      ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#ff68e8" : "#48ff68";
     } else if (r.specialRoom) {
       ctx.fillStyle = "#48f29e";
     } else if (r.pickups && r.pickups.some((p) => p.type === "tape" && !p.collected)) {
@@ -3873,18 +3893,40 @@ function drawBrightOaksFloor(ctx, room, time) {
   ctx.fillStyle = "rgba(244, 246, 250, 0.78)";
   ctx.fillRect(hwyX + 2.5, oy, 1.5, ROOM_H);
   ctx.fillRect(ox + ROOM_W - 4, oy, 1.5, ROOM_H);
-  // Solid double-yellow highway divider lines down empty Route 399
+  // Solid double-yellow highway divider lines down empty Route 399 (no duplicate "399" stencils — only the single ROUTE 399 sign!)
   ctx.fillStyle = "#ffd648";
   ctx.fillRect(hwyCx - 2, oy, 1.4, ROOM_H);
   ctx.fillRect(hwyCx + 0.8, oy, 1.4, ROOM_H);
-  // Subtle painted "399" highway lane stencils on the empty asphalt
-  ctx.save();
-  ctx.font = "bold 7px monospace";
-  ctx.textAlign = "center";
-  ctx.fillStyle = "rgba(240, 244, 252, 0.38)";
-  ctx.fillText("399", hwyCx - 11, oy + 28);
-  ctx.fillText("399", hwyCx + 11, oy + ROOM_H - 18);
-  ctx.restore();
+
+  // Clean south-bound highway road cue leading straight DOWN Route 399 into the Exit CRT TV Room!
+  if (room.doors && room.doors.S) {
+    const pulse = 0.78 + 0.22 * Math.sin(time * 5);
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = "rgba(8, 10, 18, 0.90)";
+    ctx.fillRect(Math.round(hwyCx - 19), oy + ROOM_H - 36, 38, 11);
+    ctx.strokeStyle = "#ffe848";
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(Math.round(hwyCx - 18.6), oy + ROOM_H - 35.6, 37.2, 10.2);
+    ctx.font = "bold 5.4px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffe848";
+    ctx.fillText("▼ EXIT TV", Math.round(hwyCx), oy + ROOM_H - 28.5);
+    ctx.restore();
+  }
+
+  // Subtle neon pink-purple shimmer hint on whichever doorway hides the Secret Anime / Eva-01 Room!
+  if (room.animeDoorDir) {
+    const ad = room.animeDoorDir;
+    const ax = ad === "W" ? ox + 10 : ad === "E" ? ox + ROOM_W - 10 : ox + ROOM_W / 2;
+    const ay = ad === "N" ? oy + 10 : ad === "S" ? oy + ROOM_H - 10 : oy + ROOM_H / 2;
+    const g = ctx.createRadialGradient(ax, ay, 2, ax, ay, 22);
+    g.addColorStop(0, "rgba(255, 88, 224, 0.42)");
+    g.addColorStop(0.6, "rgba(72, 255, 104, 0.16)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(ax - 22, ay - 22, 44, 44);
+  }
 
   // Cul-de-sac dark suburban asphalt & T-junction feeding into Route 399
   ctx.fillStyle = "#363842";
@@ -3937,23 +3979,58 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
     ctx.fillRect(x - 4, y - 4, 8, 14);
   };
 
+  // 2D Anti-Overlap Speech Bubble Placer: guarantees bubbles NEVER overlap each other or cover characters!
+  const placedBubbles = [];
   const drawBubble = (bx, by, txt, col = "#fff8c8") => {
     if (!txt) return;
     ctx.save();
-    ctx.font = "bold 6.4px monospace";
+    ctx.font = "bold 6.2px monospace";
     ctx.textAlign = "center";
-    const tw = Math.ceil(ctx.measureText(txt).width) + 12;
+    const tw = Math.ceil(ctx.measureText(txt).width) + 10;
+    const bh = 11;
     const clampedX = Math.max(ROOM_OX + tw / 2 + 4, Math.min(ROOM_OX + ROOM_W - tw / 2 - 4, bx));
-    const clampedY = Math.max(ROOM_OY + 16, by);
+    let clampedY = Math.max(ROOM_OY + 16, by);
+    for (let tries = 0; tries < 6; tries++) {
+      const left = clampedX - tw / 2 - 2;
+      const right = clampedX + tw / 2 + 2;
+      const top = clampedY - bh - 1;
+      const bottom = clampedY + 1;
+      const hit = placedBubbles.find((r) => !(right < r.left || left > r.right || bottom < r.top || top > r.bottom));
+      if (!hit) break;
+      clampedY = Math.max(ROOM_OY + 14, hit.top - 2);
+    }
+    placedBubbles.push({ left: clampedX - tw / 2 - 2, right: clampedX + tw / 2 + 2, top: clampedY - bh - 1, bottom: clampedY + 1 });
     ctx.fillStyle = "rgba(6, 5, 16, 0.94)";
-    ctx.fillRect(Math.round(clampedX - tw / 2), Math.round(clampedY - 10), tw, 11.5);
+    ctx.fillRect(Math.round(clampedX - tw / 2), Math.round(clampedY - 10), tw, bh);
     ctx.strokeStyle = col;
     ctx.lineWidth = 0.8;
-    ctx.strokeRect(Math.round(clampedX - tw / 2) + 0.4, Math.round(clampedY - 9.6), tw - 0.8, 10.7);
+    ctx.strokeRect(Math.round(clampedX - tw / 2) + 0.4, Math.round(clampedY - 9.6), tw - 0.8, bh - 0.8);
     ctx.fillStyle = col;
     ctx.fillText(txt, Math.round(clampedX), Math.round(clampedY - 2.2));
     ctx.restore();
   };
+
+  // Pre-compute the SINGLE closest interactive Bright Oaks target so ONLY ONE [E] hover prompt appears at a time!
+  let closestInteract = null;
+  if (state && state.player) {
+    const px = state.player.x;
+    const py = state.player.y;
+    const nbTmp = bo.neighbors || {};
+    const cands = [{ k: "fire", d: Math.hypot(px - bo.fire.x, py - bo.fire.y) }];
+    if (nbTmp.fatGuy) cands.push({ k: "fatGuy", d: Math.hypot(px - nbTmp.fatGuy.x, py - nbTmp.fatGuy.y) });
+    if (nbTmp.fireBoy) cands.push({ k: "fireBoy", d: Math.hypot(px - nbTmp.fireBoy.x, py - nbTmp.fireBoy.y) });
+    if (nbTmp.streakGuy && nbTmp.streakGuy.insideTimer <= 0 && nbTmp.streakGuy.guitarTimer <= 0) {
+      cands.push({ k: "streakGuy", d: Math.hypot(px - nbTmp.streakGuy.x, py - nbTmp.streakGuy.y) });
+    }
+    if (nbTmp.streakGuy && typeof nbTmp.streakGuy.dogX === "number") {
+      cands.push({ k: "streakDog", d: Math.hypot(px - nbTmp.streakGuy.dogX, py - nbTmp.streakGuy.dogY) });
+    }
+    if (nbTmp.blondGuy && nbTmp.blondGuy.phase === "idle") {
+      cands.push({ k: "blondGuy", d: Math.min(Math.hypot(px - nbTmp.blondGuy.x, py - nbTmp.blondGuy.y), Math.hypot(px - nbTmp.blondGuy.dogX, py - nbTmp.blondGuy.dogY)) });
+    }
+    cands.sort((a, b) => a.d - b.d);
+    if (cands[0] && cands[0].d < 46) closestInteract = cands[0].k;
+  }
 
   // White mom with long BLACK hair — clearly recognizable as a person peeking from behind the left side of the upper-left house!
   drawList.push({
@@ -4056,7 +4133,7 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
       const floatLift = isGL ? 14 + Math.sin(time * 6) * 2.5 : 0;
       const y = ROOM_OY + fg.y - floatLift;
       const bob = isGL ? 0 : Math.sin(time * 2.4) * 0.6;
-      const close = state && Math.hypot(state.player.x - fg.x, state.player.y - fg.y) < 46;
+      const close = closestInteract === "fatGuy";
 
       // Ground shadow stays on ground while floating!
       ctx.fillStyle = isGL ? "rgba(32, 255, 128, 0.38)" : "rgba(8, 10, 12, 0.42)";
@@ -4124,8 +4201,8 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
       ctx.fillStyle = "#f2d8c8";
       ctx.fillRect(Math.round(x - 2), Math.round(y - 12 + bob), 4, 1.3);
 
-      if (fg.bubbleTimer > 0) drawBubble(x, y - 22, fg.bubble, isGL ? "#68ff9e" : "#ffe866");
-      else if (close) drawBubble(x, y - 22, "[E] TALK", "#7cf6ff");
+      if (fg.bubbleTimer > 0) drawBubble(x, y - 24, fg.bubble, isGL ? "#68ff9e" : "#ffe866");
+      else if (close) drawBubble(x, y - 24, "[E] TALK", "#7cf6ff");
     },
   });
 
@@ -4176,7 +4253,7 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
       const x = ROOM_OX + fb.x;
       const y = ROOM_OY + fb.y;
       const bob = isDuel ? 0 : Math.sin(time * 3.1 + 0.5) * 0.5;
-      const close = state && Math.hypot(state.player.x - fb.x, state.player.y - fb.y) < 42;
+      const close = closestInteract === "fireBoy";
 
       // Ground Card-Slam Shockwave & Glowing Duel Card on the ground!
       if (isDuel) {
@@ -4238,8 +4315,8 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
       ctx.fillRect(1, Math.round(-11.8 + bob), 1.4, 1.4);
       ctx.restore();
 
-      if (fb.bubbleTimer > 0) drawBubble(x, y - 20, fb.bubble, isDuel ? "#ffe848" : "#fff8c8");
-      else if (close) drawBubble(x, y - 20, "[E] TALK", "#7cf6ff");
+      if (fb.bubbleTimer > 0) drawBubble(x, y - 23, fb.bubble, isDuel ? "#ffe848" : "#fff8c8");
+      else if (close) drawBubble(x, y - 23, "[E] TALK", "#7cf6ff");
     },
   });
 
@@ -4261,7 +4338,7 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
         const x = ROOM_OX + drawX;
         const y = ROOM_OY + drawY;
         const bob = onRoof ? Math.abs(Math.sin(time * 14)) * -2.2 : Math.sin(time * 2.8 + 1.2) * 0.6;
-        const close = !onRoof && state && Math.hypot(state.player.x - sg.x, state.player.y - sg.y) < 46;
+        const close = !onRoof && closestInteract === "streakGuy";
 
         ctx.fillStyle = "rgba(8, 10, 12, 0.38)";
         ctx.fillRect(x - 6, y + 5, 12, 3);
@@ -4327,22 +4404,22 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
           }
         }
 
-        if (sg.bubbleTimer > 0) drawBubble(x, y - 22, sg.bubble, onRoof ? "#ffe848" : "#fff8c8");
-        else if (close) drawBubble(x, y - 22, "[E] TALK", "#7cf6ff");
+        if (sg.bubbleTimer > 0) drawBubble(x - 4, y - 26, sg.bubble, onRoof ? "#ffe848" : "#fff8c8");
+        else if (close) drawBubble(x - 4, y - 26, "[E] TALK", "#7cf6ff");
       },
     });
   }
 
   // White-Streak Guy's adorable pettable GOLDEN RETRIEVER always waiting happily in his front yard!
   drawList.push({
-    y: ROOM_OY + (sg.dogY || 155) + 6,
+    y: ROOM_OY + (sg.dogY || 156) + 6,
     fn: () => {
-      const dx = ROOM_OX + (sg.dogX || 70);
-      const dy = ROOM_OY + (sg.dogY || 155);
+      const dx = ROOM_OX + (sg.dogX || 78);
+      const dy = ROOM_OY + (sg.dogY || 156);
       const petExcited = sg.dogBubbleTimer > 0;
       const wag = Math.sin(time * (petExcited ? 28 : 16)) * (petExcited ? 3.5 : 2.5);
       const hop = petExcited ? Math.abs(Math.sin(time * 14)) * -2 : 0;
-      const closeDog = state && Math.hypot(state.player.x - (sg.dogX || 70), state.player.y - (sg.dogY || 155)) < 40;
+      const closeDog = closestInteract === "streakDog";
       ctx.fillStyle = "rgba(8, 10, 12, 0.34)";
       ctx.fillRect(dx - 7, dy + 3, 14, 3);
       // Wagging golden tail
@@ -4369,48 +4446,89 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
       ctx.fillStyle = "#ff789c";
       ctx.fillRect(dx - 9.2, Math.round(dy - 2.8 + hop), 1.5, 1.8);
 
-      if (sg.dogBubbleTimer > 0) drawBubble(dx, dy - 14, sg.dogBubble, "#ff9ce8");
-      else if (closeDog) drawBubble(dx, dy - 14, "[E] PET DOG", "#7cf6ff");
+      // Place dog's bubble cleanly to the right & well clear of White-Streak Guy!
+      if (sg.dogBubbleTimer > 0) drawBubble(dx + 14, dy - 16, sg.dogBubble, "#ff9ce8");
+      else if (closeDog) drawBubble(dx + 14, dy - 16, "[E] PET DOG", "#7cf6ff");
     },
   });
 
   // NEIGHBOR 4 (Lower-Right House): Blond Guy ("Bubba") + Happy Wagging Golden Retriever!
-  const bg = nb.blondGuy || { x: 204, y: 152, dogX: 224, dogY: 155, phase: "idle", timer: 0, wetPants: false, bubble: "", bubbleTimer: 0 };
+  const bg = nb.blondGuy || { x: 204, y: 152, dogX: 228, dogY: 156, phase: "idle", timer: 0, wetPants: false, bubble: "", bubbleTimer: 0 };
   drawList.push({
     y: ROOM_OY + bg.y + 6,
     fn: () => {
       const x = ROOM_OX + bg.x;
       const y = ROOM_OY + bg.y;
-      const bob = bg.phase === "crying" ? Math.abs(Math.sin(time * 22)) * -1.8 : Math.sin(time * 2.6 + 2.4) * 0.6;
-      const close = bg.phase === "idle" && state && Math.hypot(state.player.x - bg.x, state.player.y - bg.y) < 46;
+      const isRun = bg.phase === "running_in";
+      const isCry = bg.phase === "crying" || isRun;
+      const isStartled = bg.phase === "reveal" || bg.startled;
+      const bob = isRun
+        ? Math.abs(Math.sin(time * 28)) * -2.8
+        : isCry
+          ? Math.abs(Math.sin(time * 22)) * -1.8
+          : isStartled
+            ? -2.2
+            : Math.sin(time * 2.6 + 2.4) * 0.6;
+      const close = bg.phase === "idle" && closestInteract === "blondGuy";
 
       if (bg.phase === "inside") {
-        drawBubble(ROOM_OX + 214, ROOM_OY + 158, `INSIDE (${Math.ceil(bg.timer)}s)...`, "#ffe87a");
+        drawBubble(ROOM_OX + 214, ROOM_OY + 150, `INSIDE (${Math.ceil(bg.timer)}s)...`, "#ffe87a");
       } else {
         ctx.fillStyle = "rgba(8, 10, 12, 0.38)";
         ctx.fillRect(x - 6, y + 5, 12, 3);
 
-        // Pee puddle & arc stream onto the grass during "peeing" or wet puddle during "crying"!
+        // Clearly visible golden pee stream aimed RIGHT TOWARD THE PLAYER'S DIRECTION during "peeing", or bright growing puddle when wet!
         if (bg.phase === "peeing") {
-          ctx.fillStyle = "rgba(232, 214, 52, 0.72)";
-          ctx.beginPath(); ctx.ellipse(x - 10, y + 5, 5 + Math.sin(time * 8) * 0.8, 2.4, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = "#ffe858";
-          ctx.lineWidth = 1.4;
+          const tx = ROOM_OX + (bg.peeTargetX ?? (bg.x - 24));
+          const ty = ROOM_OY + (bg.peeTargetY ?? bg.y);
+          const pdx = tx - x;
+          const pdy = ty - y;
+          const pd = Math.hypot(pdx, pdy) || 1;
+          const reach = Math.min(24, Math.max(15, pd * 0.48));
+          const endX = x + (pdx / pd) * reach;
+          const endY = y + 5 + (pdy / pd) * reach * 0.5;
+          const midArcX = (x + endX) * 0.5;
+          const midArcY = Math.min(y, endY) - 2.5 + Math.sin(time * 18) * 0.8;
+          // Bright shimmering golden puddle on the open grass!
+          ctx.fillStyle = "rgba(246, 224, 48, 0.86)";
           ctx.beginPath();
-          ctx.moveTo(x - 3, y + 1);
-          ctx.quadraticCurveTo(x - 8, y + 0.5, x - 10, y + 5);
+          ctx.ellipse(endX, endY, Math.max(2, 6.2 + Math.sin(time * 10) * 1.1), 3.0, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255, 250, 160, 0.9)";
+          ctx.lineWidth = 0.9;
           ctx.stroke();
-        } else if (bg.wetPants) {
-          ctx.fillStyle = "rgba(228, 210, 48, 0.75)";
-          ctx.beginPath(); ctx.ellipse(x, y + 5.5, 6.5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+          // High-contrast golden arc stream!
+          ctx.strokeStyle = "#fff468";
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(x + (pdx >= 0 ? 3 : -3), y + 0.5);
+          ctx.quadraticCurveTo(midArcX, midArcY, endX, endY);
+          ctx.stroke();
+        } else if (bg.wetPants && !isRun) {
+          // Big unmistakable golden puddle around his feet while he stands crying in the open grass!
+          ctx.fillStyle = "rgba(246, 224, 44, 0.88)";
+          ctx.beginPath(); ctx.ellipse(x, y + 6, 9.5, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "rgba(255, 250, 168, 0.85)";
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
         }
 
-        // Khakis (darkened wet patch if bg.wetPants!) & forest-green polo
-        ctx.fillStyle = bg.wetPants ? "#6b5c34" : "#b8a27a";
-        ctx.fillRect(x - 4, y + 1, 3, 5);
-        ctx.fillRect(x + 1, y + 1, 3, 5);
+        // Khakis: unmistakably DARK SOAKED brown-olive wet pants with glistening drips when bg.wetPants is true!
+        const stride = isRun ? Math.sin(time * 28) * 2.2 : 0;
+        ctx.fillStyle = bg.wetPants ? "#2e240e" : "#c8b288";
+        ctx.fillRect(Math.round(x - 4.2), Math.round(y + 0.5 + stride), 3.4, 5.8);
+        ctx.fillRect(Math.round(x + 0.8), Math.round(y + 0.5 - stride), 3.4, 5.8);
+        if (bg.wetPants) {
+          // Dark soaked crotch/thigh patch + bright yellow-cyan wet drip shine so it reads INSTANTLY!
+          ctx.fillStyle = "#1c1506";
+          ctx.fillRect(Math.round(x - 4.6), Math.round(y - 0.5), 9.2, 4.2);
+          ctx.fillStyle = "#ffe858";
+          ctx.fillRect(Math.round(x - 1.5), Math.round(y + 2 + ((time * 12) % 3)), 1.4, 2);
+          ctx.fillRect(Math.round(x + 1.2), Math.round(y + 1 + ((time * 10 + 1.5) % 3)), 1.4, 2);
+        }
+        // Forest-green polo
         ctx.fillStyle = "#3a8c58";
-        ctx.fillRect(Math.round(x - 5.5), Math.round(y - 8 + bob), 11, 10);
+        ctx.fillRect(Math.round(x - 5.5), Math.round(y - 8 + bob), 11, 9.5);
         // Head (fair skin + bright BLOND hair!)
         ctx.fillStyle = "#f4cfb4";
         ctx.fillRect(Math.round(x - 4.5), Math.round(y - 16 + bob), 9, 8);
@@ -4418,34 +4536,47 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
         ctx.fillRect(Math.round(x - 5), Math.round(y - 18.8 + bob), 10, 4);
         ctx.fillStyle = "#ffe87a";
         ctx.fillRect(Math.round(x - 3), Math.round(y - 18.5 + bob), 5, 2);
-        ctx.fillStyle = "#182028";
-        ctx.fillRect(Math.round(x - 2.6), Math.round(y - 13 + bob), 1.4, 1.4);
-        ctx.fillRect(Math.round(x + 1.2), Math.round(y - 13 + bob), 1.4, 1.4);
 
-        // Animated streaming blue tears when crying!
-        if (bg.phase === "crying") {
-          const tf = (time * 18) % 5;
-          ctx.fillStyle = "#5ceeff";
-          ctx.fillRect(Math.round(x - 3.2), Math.round(y - 12 + bob), 1.5, 3 + tf * 0.5);
-          ctx.fillRect(Math.round(x + 1.8), Math.round(y - 12 + bob), 1.5, 3 + tf * 0.5);
-          ctx.fillStyle = "#a82438";
-          ctx.fillRect(Math.round(x - 1.4), Math.round(y - 10 + bob), 2.8, 1.8);
+        if (isStartled) {
+          // Wide startled eyes + surprised "O" mouth!
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(Math.round(x - 3.6), Math.round(y - 14 + bob), 2.8, 2.5);
+          ctx.fillRect(Math.round(x + 0.8), Math.round(y - 14 + bob), 2.8, 2.5);
+          ctx.fillStyle = "#141820";
+          ctx.fillRect(Math.round(x - 2.6), Math.round(y - 13.3 + bob), 1.1, 1.2);
+          ctx.fillRect(Math.round(x + 1.6), Math.round(y - 13.3 + bob), 1.1, 1.2);
+          ctx.fillStyle = "#7a1c28";
+          ctx.fillRect(Math.round(x - 1.1), Math.round(y - 10.2 + bob), 2.2, 2.2);
+        } else {
+          ctx.fillStyle = "#182028";
+          ctx.fillRect(Math.round(x - 2.6), Math.round(y - 13 + bob), 1.4, 1.4);
+          ctx.fillRect(Math.round(x + 1.2), Math.round(y - 13 + bob), 1.4, 1.4);
         }
 
-        // Iconic bold "!" exclamation mark right above his head when he reveals "I'm Bubba."!
+        // Animated streaming blue tears when crying OR sprinting back inside!
+        if (isCry) {
+          const tf = (time * 18) % 5;
+          ctx.fillStyle = "#5ceeff";
+          ctx.fillRect(Math.round(x - 3.4), Math.round(y - 12 + bob), 1.6, 3.2 + tf * 0.5);
+          ctx.fillRect(Math.round(x + 1.8), Math.round(y - 12 + bob), 1.6, 3.2 + tf * 0.5);
+          ctx.fillStyle = "#a82438";
+          ctx.fillRect(Math.round(x - 1.5), Math.round(y - 10 + bob), 3, 2);
+        }
+
+        // Iconic bold "!" exclamation mark right above his head when startled & revealing "I'm Bubba."!
         if (bg.phase === "reveal") {
           ctx.fillStyle = "#120a18";
-          ctx.fillRect(Math.round(x - 4), Math.round(y - 34), 8, 11);
+          ctx.fillRect(Math.round(x - 4), Math.round(y - 36), 8, 11);
           ctx.font = "bold 9px monospace";
           ctx.textAlign = "center";
           ctx.fillStyle = "#ff4258";
-          ctx.fillText("!", Math.round(x), Math.round(y - 25.5));
+          ctx.fillText("!", Math.round(x), Math.round(y - 27.5));
         }
 
         if (bg.bubbleTimer > 0) {
-          drawBubble(x, y - (bg.phase === "reveal" ? 37 : 22), bg.bubble, bg.phase === "reveal" ? "#ffe848" : bg.phase === "crying" ? "#7cf6ff" : "#fff8c8");
+          drawBubble(x, y - (bg.phase === "reveal" ? 39 : 25), bg.bubble, bg.phase === "reveal" ? "#ffe848" : isCry ? "#7cf6ff" : "#fff8c8");
         } else if (close) {
-          drawBubble(x, y - 22, "[E] TALK", "#7cf6ff");
+          drawBubble(x, y - 25, "[E] TALK", "#7cf6ff");
         }
       }
 
@@ -4504,18 +4635,10 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
       ctx.beginPath();
       ctx.moveTo(fx - 5, fy + 4); ctx.lineTo(fx, fy - 9 - fl * 0.6); ctx.lineTo(fx + 5, fy + 4);
       ctx.closePath(); ctx.fill();
-      // No static "YARD FIRE" label cluttering the fire! Only show [E] when close or countdown when kids are running!
-      const close = state && Math.hypot(state.player.x - bo.fire.x, state.player.y - bo.fire.y) < 38;
+      // No static "YARD FIRE" label cluttering the fire! Only show [E] when closest target or countdown when kids are running!
+      const close = closestInteract === "fire";
       const label = bo.phase === "kids" ? `GOATS IN ${Math.ceil(bo.timer)}s!` : (bo.phase === "idle" && close ? "[E] POKE FIRE" : "");
-      if (label) {
-        ctx.font = "bold 6.2px monospace";
-        ctx.textAlign = "center";
-        const tw = ctx.measureText(label).width + 8;
-        ctx.fillStyle = "rgba(12, 6, 8, 0.88)";
-        ctx.fillRect(Math.round(fx - tw / 2), Math.round(fy - 27), Math.round(tw), 9);
-        ctx.fillStyle = "#ffe866";
-        ctx.fillText(label, Math.round(fx), Math.round(fy - 20.5));
-      }
+      if (label) drawBubble(fx, fy - 20, label, "#ffe866");
     },
   });
 
@@ -4626,6 +4749,268 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
       },
     });
   }
+}
+
+// ============================================================================
+// SECRET ANIME / WAIFU / EVANGELION SHRINE ROOM (Connected to Bright Oaks Blvd!)
+// Obnoxious neon waifu wall scrolls, giant purple-and-lime Eva-01 cutout,
+// NERV warning ring, katana rack, orange LCL Fanta cooler, & falling sakura!
+// ============================================================================
+function drawAnimeShrineFloor(ctx, room, time) {
+  const ox = ROOM_OX;
+  const oy = ROOM_OY;
+  // Eva-01 deep neon violet floor tiles + lime/orange hazard stripes!
+  for (let r = 0; r < ROOM_ROWS; r++) {
+    for (let c = 0; c < ROOM_COLS; c++) {
+      ctx.fillStyle = (r + c) % 2 === 0 ? "#201036" : "#291445";
+      ctx.fillRect(ox + c * TILE_SIZE, oy + r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+    }
+  }
+  // Neon Eva-01 lime & hazard orange border accent tracks
+  ctx.strokeStyle = "#48ff68";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(ox + 6, oy + 6, ROOM_W - 12, ROOM_H - 12);
+  ctx.strokeStyle = "#ff8828";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(ox + 10, oy + 10, ROOM_W - 20, ROOM_H - 20);
+
+  // Obnoxious manga corner speedlines radiating inward!
+  ctx.save();
+  ctx.strokeStyle = "rgba(255, 160, 240, 0.14)";
+  ctx.lineWidth = 1;
+  const rcx = ox + ROOM_W / 2;
+  const rcy = oy + ROOM_H / 2;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + time * 0.08;
+    ctx.beginPath();
+    ctx.moveTo(rcx + Math.cos(a) * 105, rcy + Math.sin(a) * 74);
+    ctx.lineTo(rcx + Math.cos(a) * 165, rcy + Math.sin(a) * 120);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Giant Red NERV-Style Warning Ring + "EVA-01 // SYNC 400%" Floor Decal!
+  ctx.save();
+  ctx.strokeStyle = "rgba(255, 48, 72, 0.55)";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.ellipse(rcx, oy + 114, 62, 42, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(72, 255, 104, 0.45)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.ellipse(rcx, oy + 114, 54, 35, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.font = "bold 7.5px monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(255, 72, 92, 0.65)";
+  ctx.fillText("NERV // UNIT-01", rcx, oy + 148);
+  ctx.restore();
+
+  // 3 OBNOXIOUS GLOWING WAIFU WALL SCROLLS hung along the top wall!
+  const scrolls = [
+    { x: ox + 58, bg: "#ff72c8", hair: "#ff48b0", eyes: "#5ceeff", tag: "SENPAI ♥", suit: "#ffffff" },
+    { x: ox + 156, bg: "#52b8ff", hair: "#9ce8ff", eyes: "#ff3858", tag: "EVA-00", suit: "#eef6ff" },
+    { x: ox + 254, bg: "#ff5a38", hair: "#ff7828", eyes: "#48d8ff", tag: "BAKA!!", suit: "#e02432" },
+  ];
+  for (const sc of scrolls) {
+    const sy = oy + 10;
+    // Wooden scroll rods
+    ctx.fillStyle = "#e8c468";
+    ctx.fillRect(sc.x - 24, sy - 2, 48, 2.5);
+    ctx.fillRect(sc.x - 24, sy + 27, 48, 2.5);
+    // Poster fabric
+    ctx.fillStyle = sc.bg;
+    ctx.fillRect(sc.x - 21, sy, 42, 27);
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    ctx.fillRect(sc.x - 19, sy + 2, 38, 12);
+    // Anime girl portrait: big hair + cute face + huge sparkly anime eyes + plugsuit/school uniform!
+    ctx.fillStyle = sc.hair;
+    ctx.fillRect(sc.x - 10, sy + 3, 20, 15);
+    ctx.fillStyle = "#ffe2cc";
+    ctx.fillRect(sc.x - 6, sy + 7, 12, 9);
+    // Giant sparkly anime eyes!
+    ctx.fillStyle = sc.eyes;
+    ctx.fillRect(sc.x - 5, sy + 9.5, 3.6, 3.6);
+    ctx.fillRect(sc.x + 1.4, sy + 9.5, 3.6, 3.6);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(sc.x - 4.4, sy + 10, 1.5, 1.5);
+    ctx.fillRect(sc.x + 2, sy + 10, 1.5, 1.5);
+    // Blush + outfit collar
+    ctx.fillStyle = "#ff88a8";
+    ctx.fillRect(sc.x - 5.5, sy + 13.5, 2, 1.2);
+    ctx.fillRect(sc.x + 3.5, sy + 13.5, 2, 1.2);
+    ctx.fillStyle = sc.suit;
+    ctx.fillRect(sc.x - 7, sy + 16, 14, 5);
+    // Loud neon banner text on scroll!
+    ctx.fillStyle = "rgba(10, 6, 20, 0.86)";
+    ctx.fillRect(sc.x - 20, sy + 20, 40, 6.8);
+    ctx.font = "bold 5.2px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffe866";
+    ctx.fillText(sc.tag, sc.x, sy + 25.2);
+  }
+
+  // Shiny Decorative Mall-Ninja Katana Rack on the left floor/wall!
+  const kx = ox + 26;
+  const ky = oy + 82;
+  ctx.fillStyle = "#2b1628";
+  ctx.fillRect(kx - 4, ky - 2, 8, 28);
+  for (let i = 0; i < 3; i++) {
+    const by = ky + 2 + i * 8;
+    ctx.fillStyle = "#e8f2ff";
+    ctx.fillRect(kx - 2, by, 24, 2);
+    ctx.fillStyle = i === 0 ? "#ff48b0" : i === 1 ? "#48ff68" : "#ffe848";
+    ctx.fillRect(kx - 10, by - 0.5, 8, 3);
+  }
+  ctx.font = "bold 4.8px monospace";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#ff9ce8";
+  ctx.fillText("KATANAS", kx - 10, ky + 32);
+}
+
+function pushAnimeShrineDrawables(drawList, ctx, sh, state, time) {
+  // 1. GIANT EVANGELION UNIT-01 CARDBOARD CUTOUT SHRINE (Centerpiece!)
+  drawList.push({
+    y: ROOM_OY + sh.shrineY + 12,
+    fn: () => {
+      const x = ROOM_OX + sh.shrineX;
+      const y = ROOM_OY + sh.shrineY;
+      const pulse = 0.72 + 0.28 * Math.sin(time * 5.2);
+      const close = state && Math.hypot(state.player.x - sh.shrineX, state.player.y - sh.shrineY) < 56;
+
+      // Glowing Eva-01 purple & neon-lime shrine aura!
+      const g = ctx.createRadialGradient(x, y - 6, 4, x, y - 6, 44);
+      g.addColorStop(0, `rgba(72, 255, 104, ${0.44 * pulse})`);
+      g.addColorStop(0.55, `rgba(186, 68, 255, ${0.32 * pulse})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - 44, y - 50, 88, 88);
+
+      // Pedestal shadow + cardboard standee base
+      ctx.fillStyle = "rgba(8, 4, 18, 0.52)";
+      ctx.fillRect(x - 20, y + 6, 40, 6);
+      ctx.fillStyle = "#2d1448";
+      ctx.fillRect(x - 18, y + 2, 36, 7);
+      ctx.strokeStyle = "#48ff68";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x - 17.5, y + 2.5, 35, 6);
+
+      // Tall Purple-and-Lime Eva-01 Shoulder Pylons!
+      ctx.fillStyle = "#6c2cd8";
+      ctx.fillRect(x - 20, y - 28, 7, 26);
+      ctx.fillRect(x + 13, y - 28, 7, 26);
+      ctx.fillStyle = "#48ff68";
+      ctx.fillRect(x - 19, y - 25, 5, 4);
+      ctx.fillRect(x + 14, y - 25, 5, 4);
+      ctx.fillStyle = "#ff8828";
+      ctx.fillRect(x - 19, y - 16, 5, 3);
+      ctx.fillRect(x + 14, y - 16, 5, 3);
+
+      // Eva-01 Purple Torso + Lime Chest Core Stripes!
+      ctx.fillStyle = "#7c36ee";
+      ctx.fillRect(x - 13, y - 16, 26, 20);
+      ctx.fillStyle = "#48ff68";
+      ctx.fillRect(x - 9, y - 13, 18, 3);
+      ctx.fillRect(x - 6, y - 7, 12, 3);
+      ctx.fillStyle = "#ff2e4c"; // glowing red S2 core gem
+      ctx.beginPath(); ctx.arc(x, y - 10, 2.8, 0, Math.PI * 2); ctx.fill();
+
+      // Iconic Eva-01 Horned Mecha Head + Glowing Yellow/Green Eyes!
+      ctx.fillStyle = "#6c2cd8";
+      ctx.fillRect(x - 7, y - 29, 14, 13);
+      // Signature towering central forehead horn!
+      ctx.fillStyle = "#7c36ee";
+      ctx.beginPath();
+      ctx.moveTo(x - 2.5, y - 28); ctx.lineTo(x, y - 40); ctx.lineTo(x + 2.5, y - 28);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#48ff68";
+      ctx.fillRect(x - 1, y - 34, 2, 6);
+      // Glowing slit mecha eyes + neon green jaw trim!
+      ctx.fillStyle = "#fff468";
+      ctx.fillRect(x - 5.2, y - 24, 3.6, 2.2);
+      ctx.fillRect(x + 1.6, y - 24, 3.6, 2.2);
+      ctx.fillStyle = "#48ff68";
+      ctx.fillRect(x - 5, y - 18.5, 10, 2.2);
+
+      // Sparkle stars around the obnoxious shrine!
+      for (let i = 0; i < 4; i++) {
+        const ang = time * 2.2 + i * 1.57;
+        const sx = x + Math.cos(ang) * 26;
+        const sy = y - 16 + Math.sin(ang) * 14;
+        ctx.fillStyle = i % 2 === 0 ? "#ffe848" : "#ff68e8";
+        ctx.fillRect(Math.round(sx - 1), Math.round(sy - 3), 2, 6);
+        ctx.fillRect(Math.round(sx - 3), Math.round(sy - 1), 6, 2);
+      }
+
+      const tag = close ? "[E] INSPECT EVA-01 SHRINE" : "★ EVA-01 ANIME SHRINE ★";
+      ctx.font = "bold 5.8px monospace";
+      ctx.textAlign = "center";
+      const tw = Math.ceil(ctx.measureText(tag).width) + 8;
+      ctx.fillStyle = "rgba(8, 4, 20, 0.90)";
+      ctx.fillRect(Math.round(x - tw / 2), Math.round(y - 51), tw, 9.5);
+      ctx.strokeStyle = close ? "#ffe848" : "#ff68e8";
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(Math.round(x - tw / 2) + 0.4, Math.round(y - 50.6), tw - 0.8, 8.7);
+      ctx.fillStyle = close ? "#ffe848" : "#ff9ce8";
+      ctx.fillText(tag, Math.round(x), Math.round(y - 44.2));
+    },
+  });
+
+  // 2. ORANGE LCL / FANTA WATER COOLER!
+  if (sh.coolers) {
+    const cl = sh.coolers;
+    drawList.push({
+      y: ROOM_OY + cl.y + 8,
+      fn: () => {
+        const x = ROOM_OX + cl.x;
+        const y = ROOM_OY + cl.y;
+        const close = state && Math.hypot(state.player.x - cl.x, state.player.y - cl.y) < 44;
+        ctx.fillStyle = "rgba(8, 4, 18, 0.42)";
+        ctx.fillRect(x - 8, y + 4, 16, 4);
+        // White dispenser base
+        ctx.fillStyle = "#e8eef6";
+        ctx.fillRect(x - 6, y - 6, 12, 12);
+        ctx.fillStyle = "#ff4258";
+        ctx.fillRect(x - 3, y - 2, 2, 3);
+        ctx.fillStyle = "#3ceeff";
+        ctx.fillRect(x + 1, y - 2, 2, 3);
+        // Translucent bubbling ORANGE LCL / FANTA jug on top!
+        ctx.fillStyle = cl.drank ? "rgba(255, 164, 56, 0.42)" : "rgba(255, 138, 24, 0.92)";
+        ctx.fillRect(x - 5.5, y - 16, 11, 10);
+        ctx.strokeStyle = "#fff4d8";
+        ctx.lineWidth = 0.9;
+        ctx.strokeRect(x - 5.5, y - 16, 11, 10);
+        if (!cl.drank) {
+          ctx.fillStyle = "#ffe896";
+          const by = y - 8 - ((time * 12) % 6);
+          ctx.fillRect(x - 2, by, 1.8, 1.8);
+          ctx.fillRect(x + 1.5, y - 11 - ((time * 9) % 4), 1.5, 1.5);
+        }
+        const tag = close ? (cl.drank ? "[E] EMPTY LCL" : "[E] DRINK LCL") : "LCL COOLER";
+        ctx.font = "bold 5.4px monospace";
+        ctx.textAlign = "center";
+        const tw = Math.ceil(ctx.measureText(tag).width) + 6;
+        ctx.fillStyle = "rgba(8, 4, 20, 0.88)";
+        ctx.fillRect(Math.round(x - tw / 2), Math.round(y - 26), tw, 8.5);
+        ctx.fillStyle = close ? "#ffe848" : "#ffa848";
+        ctx.fillText(tag, Math.round(x), Math.round(y - 19.8));
+      },
+    });
+  }
+
+  // 3. Drifting Pink Cherry Blossom (Sakura) Petals floating across the entire Anime Den!
+  drawList.push({
+    y: ROOM_OY + 998,
+    fn: () => {
+      for (const p of sh.petals || []) {
+        const px = ROOM_OX + ((p.x + time * p.sp * 0.7 + Math.sin(time * 2 + p.phase) * 14 + ROOM_W * 4) % ROOM_W);
+        const py = ROOM_OY + ((p.y + time * p.sp + ROOM_H * 4) % ROOM_H);
+        ctx.fillStyle = p.phase % 2 < 1 ? "#ff9ce0" : "#ffd2f2";
+        ctx.fillRect(Math.round(px), Math.round(py), 3, 2);
+      }
+    },
+  });
 }
 
 // ============================================================================

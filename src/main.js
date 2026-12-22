@@ -987,7 +987,7 @@ function selectVhsMod(modId) {
 }
 
 function damagePlayer(amount = 1, msg = null) {
-  if (state.currentRoom?.specialRoom === "bright_oaks") return; // Bright Oaks Blvd is a 100% safe room!
+  if (state.currentRoom?.specialRoom === "bright_oaks" || state.currentRoom?.specialRoom === "anime_shrine") return; // Safe sanctuary rooms!
   const pl = state.player;
   if (pl.invuln > 0) return;
 
@@ -1606,6 +1606,54 @@ function triggerInteract() {
     return;
   }
 
+  // 00c. SECRET ANIME / WAIFU / EVANGELION SHRINE ROOM (connected off Bright Oaks Blvd!)
+  if (room.animeShrine) {
+    const sh = room.animeShrine;
+    const dCooler = sh.coolers ? Math.hypot(pl.x - sh.coolers.x, pl.y - sh.coolers.y) : 999;
+    const dShrine = Math.hypot(pl.x - sh.shrineX, pl.y - sh.shrineY);
+    if (dCooler < 44 && dCooler <= dShrine) {
+      if (!sh.coolers.drank) {
+        sh.coolers.drank = true;
+        pl.hp = Math.min(pl.maxHp, pl.hp + 1);
+        pl.sanity = Math.min(100, pl.sanity + 25);
+        audio.playPickup(true);
+        audio.playAnimeSparkle();
+        triggerHaptic("pickup");
+        spawnParticles(sh.coolers.x, sh.coolers.y - 6, ["#ff9228", "#ffe866", "#5ceeff", "#ffffff"], 20, 74);
+        spawnPopup(sh.coolers.x, sh.coolers.y - 16, "+1 HEART // LCL!", "#ff9838");
+        showSubtitle("* You crack open an ice-cold orange LCL tank from the NERV cooler...\n  Wait, it's just orange Fanta! (+1 Heart & +25 Sanity)", 5.6, true);
+      } else {
+        audio.playAnimeSparkle();
+        showSubtitle("* Empty orange Fanta cans and a taped note: \"GET IN THE ROBOT, WANDERER.\"", 4.4, false);
+      }
+      return;
+    }
+    if (dShrine < 56) {
+      audio.playAnimeSparkle();
+      triggerHaptic("rescue");
+      state.visorEmote = { mood: "overdrive", timer: 2.2 };
+      spawnParticles(sh.shrineX, sh.shrineY - 8, ["#ff68d8", "#48ff68", "#ffe848", "#5ceeff", "#ffffff"], 28, 92);
+      spawnPopup(sh.shrineX, sh.shrineY - 22, "SUGOI!! ★ EVA-01", "#ff78e8");
+      if (!sh.inspected) {
+        sh.inspected = true;
+        pl.sanity = Math.min(100, pl.sanity + 15);
+        awardTokens(3, sh.shrineX - 10, sh.shrineY);
+        awardTickets(10, sh.shrineX + 10, sh.shrineY);
+        showSubtitle("* OBNOXIOUS ANIME DEN // EVA-01!\n  Wall-to-wall neon waifu scrolls, a 6-ft purple-and-lime Evangelion cutout, and 'Cruel Angel's Thesis' echoing from nowhere. (+15 Sanity, +3¢, +10 ★!)", 6.8, true);
+      } else {
+        const quips = [
+          "* A glowing waifu scroll sparkles intensely. \"Notice me, Hazmat-senpai!! ♥\"",
+          "* The Evangelion Unit-01 cardboard cutout stares into your soul. Synchronization Rate: 400%.",
+          "* A tiny plastic katana rack says 'WHILE YOU WERE IN THE BACKROOMS, I STUDIED THE BLADE.'",
+          "* Someone left a stack of bootleg 1997 Anime VHS tapes labeled 'NOT EVEN SUBBED — GOOD LUCK.'",
+        ];
+        sh.quipIdx = ((sh.quipIdx || 0) + 1) % quips.length;
+        showSubtitle(quips[sh.quipIdx], 4.8, false);
+      }
+      return;
+    }
+  }
+
   // 0a. BRIGHT OAKS BOULEVARD NEIGHBORS & HOUSE FIRE (closest target wins cleanly!)
   if (room.brightOaks) {
     const bo = room.brightOaks;
@@ -1762,25 +1810,33 @@ function triggerInteract() {
           audio.playNeighborVoice("twangy", "I'm first player!");
           showSubtitle("* Blond Guy: \"I'm first player!\"", 4.2, false);
         } else {
-          // 3rd talk: "I gotta pee!" -> shoves you back -> pees on grass (4s) -> turns & says "I'm Bubba." (!) -> cries, wets pants, runs inside for 10s!
+          // 3rd talk: "I gotta pee!" -> steps UP into open grass -> pees TOWARD player's direction -> looks startled & hops backward -> "I'm Bubba." (!) -> visibly wets pants & cries -> sprints inside for 10s!
           bg.bubble = "I GOTTA PEE!";
-          bg.bubbleTimer = 3.8;
+          bg.bubbleTimer = 3.5;
           bg.phase = "peeing";
-          bg.timer = 4.0;
+          bg.timer = 3.6;
           bg.streamCd = 0.08;
           bg.wetPants = false;
-          // Shove the player back a few spaces!
+          bg.startled = false;
+          // Move Bubba UP into the open cul-de-sac lawn so his whole body, stream, startled hop & wet pants are 100% visible!
+          bg.x = 186;
+          bg.y = 122;
+          // Nudge player cleanly to the left/open cul-de-sac if right on top of him so both are clearly visible!
           const sdx = pl.x - bg.x;
           const sdy = pl.y - bg.y;
           const sd = Math.hypot(sdx, sdy) || 1;
-          pl.x = Math.max(18, Math.min(ROOM_W - 18, pl.x + (sdx / sd) * 34));
-          pl.y = Math.max(18, Math.min(ROOM_H - 18, pl.y + (sdy / sd) * 34));
+          if (sd < 44) {
+            pl.x = Math.max(46, Math.min(152, bg.x - 42));
+            pl.y = Math.max(66, Math.min(134, bg.y + (sdy >= 0 ? 4 : -8)));
+          }
+          bg.peeTargetX = pl.x;
+          bg.peeTargetY = pl.y;
           state.shake = Math.max(state.shake, 3.0);
           audio.playNeighborVoice("twangy", "I gotta pee!");
           setTimeout(() => { audio.playFurnitureScrape(); audio.playPeeStream(); }, 340);
           triggerHaptic("pulse");
           spawnParticles(pl.x, pl.y, ["#ffffff", "#ffe866"], 8, 46);
-          showSubtitle("* Blond Guy: \"I gotta pee!\"\n  He shoves you back a few steps and starts peeing on the grass...", 4.5, false);
+          showSubtitle("* Blond Guy: \"I gotta pee!\"\n  He steps onto the open lawn, shoves you back, and starts peeing right toward you...", 4.4, false);
         }
         return;
       }
@@ -2061,7 +2117,8 @@ function checkDoorTransitions() {
     }
   } else {
     if (room.doors.N && pl.y < 11 && Math.abs(pl.x - midX) < 18) dir = { dx: 0, dy: -1, entrySide: "S" };
-    else if (room.doors.S && pl.y > ROOM_H - 11 && Math.abs(pl.x - midX) < 18) dir = { dx: 0, dy: 1, entrySide: "N" };
+    else if (room.specialRoom === "bright_oaks" && room.doors.S && pl.y > ROOM_H - 13 && pl.x >= ROOM_W - 52) dir = { dx: 0, dy: 1, entrySide: "N" };
+    else if (room.specialRoom !== "bright_oaks" && room.doors.S && pl.y > ROOM_H - 11 && Math.abs(pl.x - midX) < 18) dir = { dx: 0, dy: 1, entrySide: "N" };
     else if (room.doors.W && pl.x < 11 && Math.abs(pl.y - midY) < 18) dir = { dx: -1, dy: 0, entrySide: "E" };
     else if (room.doors.E && pl.x > ROOM_W - 11 && Math.abs(pl.y - midY) < 18) dir = { dx: 1, dy: 0, entrySide: "W" };
   }
@@ -2102,7 +2159,10 @@ function checkDoorTransitions() {
     pl.vy = 0;
     pl.onLadder = false;
     pl.grounded = false;
-    if (dir.entrySide === "S") { pl.x = midX; pl.y = ROOM_H - 18; }
+    if (dir.entrySide === "S") {
+      pl.x = nextRoom.specialRoom === "bright_oaks" ? ROOM_W - 22 : midX;
+      pl.y = ROOM_H - 20;
+    }
     else if (dir.entrySide === "N") { pl.x = midX; pl.y = 18; }
     else if (dir.entrySide === "E") { pl.x = ROOM_W - 18; pl.y = midY; }
     else { pl.x = 18; pl.y = midY; }
@@ -2164,7 +2224,10 @@ function checkDoorTransitions() {
     triggerHaptic("roar");
     showSubtitle(apexHere.alert || "!! BIG BAD SPOTTED YOU — RUN !!", 4.5, false);
   } else if (nextRoom.specialRoom === "bright_oaks") {
-    showSubtitle("BRIGHT OAKS BOULEVARD\nEmpty houses, riderless bikes circling the cul-de-sac... and a house fire ahead. Cross through to reach the Exit TV.", 6.8, true);
+    showSubtitle("BRIGHT OAKS BOULEVARD\nHead onto Route 399 on the right and walk DOWN to reach the Exit TV. (Psst — check the other doorway for a secret room!)", 6.8, true);
+  } else if (nextRoom.specialRoom === "anime_shrine") {
+    audio.playAnimeSparkle();
+    showSubtitle("SECRET ANIME DEN // EVA-01\nObnoxious neon waifu scrolls, a giant Evangelion cutout, and 'Cruel Angel's Thesis' echoing from nowhere!", 6.4, true);
   } else if (nextRoom.specialRoom === "navarre_beach") {
     showSubtitle("NAVARRE BEACH, FL\nWhite sugar sand and clear emerald water! Swim underneath the concrete bridge to reach the Exit TV.", 6.8, true);
   } else if (nextRoom.rescueDog && !nextRoom.rescueDog.rescued) {
@@ -2727,7 +2790,7 @@ function update(dt) {
   if (room.isDark && pl.battery < 25 && state.dog.assistTimer <= 0 && state.dog.rescued) sanityDrain += 1.4; // Glowing poodle comforts you in the dark!
   if (levelRuleId === "motion" && state.motionNightBlend > 0.62) sanityDrain += 1.6;
   if (apexHere) sanityDrain += 2.6;
-  if (room.specialRoom === "bright_oaks") sanityDrain = -0.8; // Bright Oaks Blvd is a safe sanctuary room!
+  if (room.specialRoom === "bright_oaks" || room.specialRoom === "anime_shrine") sanityDrain = -0.8; // Safe sanctuary rooms!
   pl.sanity = Math.max(0, Math.min(100, pl.sanity - sanityDrain * dt));
 
   // Low Sanity CRT hallucination effects!
@@ -2942,36 +3005,68 @@ function update(dt) {
         if (bg.phase === "peeing") {
           bg.timer -= dt;
           bg.streamCd = Math.max(0, (bg.streamCd || 0) - dt);
+          // Hilariously track toward the player's direction while peeing!
+          bg.peeTargetX = (bg.peeTargetX ?? pl.x) + (pl.x - (bg.peeTargetX ?? pl.x)) * Math.min(1, dt * 4.5);
+          bg.peeTargetY = (bg.peeTargetY ?? pl.y) + (pl.y - (bg.peeTargetY ?? pl.y)) * Math.min(1, dt * 4.5);
           if (bg.streamCd <= 0) {
-            bg.streamCd = 0.45;
+            bg.streamCd = 0.42;
             audio.playPeeStream();
-            spawnParticles(bg.x - 10, bg.y + 4, ["#ffe858", "#c8b838"], 2, 16);
+            const pdx = bg.peeTargetX - bg.x;
+            const pdy = bg.peeTargetY - bg.y;
+            const pd = Math.hypot(pdx, pdy) || 1;
+            const reach = Math.min(22, Math.max(12, pd * 0.45));
+            spawnParticles(bg.x + (pdx / pd) * reach, bg.y + 4 + (pdy / pd) * reach * 0.55, ["#ffe858", "#d8c434"], 2, 16);
           }
           if (bg.timer <= 0) {
             bg.phase = "reveal";
-            bg.timer = 2.0;
+            bg.timer = 2.1;
+            bg.startled = true;
             bg.bubble = "I'M BUBBA.";
             bg.bubbleTimer = 2.1;
+            // Startled hop BACKWARD away from player, staying high/clear in the open lawn so everything is visible!
+            const adx = bg.x - pl.x;
+            const ady = bg.y - pl.y;
+            const ad = Math.hypot(adx, ady) || 1;
+            bg.hopTargetX = Math.max(152, Math.min(238, bg.x + (adx / ad) * 20));
+            bg.hopTargetY = Math.max(92, Math.min(132, bg.y + (ady / ad) * 12));
             audio.playExclamation();
             setTimeout(() => audio.playNeighborVoice("twangy", "I'm Bubba."), 220);
             triggerHaptic("pulse");
-            showSubtitle("* He stops, looks straight at you with a \"!\", and says: \"I'm Bubba.\"", 4.2, false);
+            showSubtitle("* Bubba freezes, hops backward looking startled (!), and blurts out: \"I'm Bubba.\"", 4.2, false);
           }
         } else if (bg.phase === "reveal") {
           bg.timer -= dt;
+          if (typeof bg.hopTargetX === "number") {
+            bg.x += (bg.hopTargetX - bg.x) * Math.min(1, dt * 10);
+            bg.y += (bg.hopTargetY - bg.y) * Math.min(1, dt * 10);
+          }
           if (bg.timer <= 0) {
             bg.phase = "crying";
             bg.timer = 2.0;
+            bg.startled = false;
             bg.wetPants = true;
             bg.bubble = "WAAAH!!";
-            bg.bubbleTimer = 2.0;
+            bg.bubbleTimer = 2.8;
             audio.playKidCry();
-            spawnParticles(bg.x, bg.y + 3, ["#5ceeff", "#ffe858"], 8, 32);
-            showSubtitle("* Bubba bursts into tears, wets his pants, and bolts inside his house!", 4.4, false);
+            spawnParticles(bg.x, bg.y + 4, ["#5ceeff", "#ffe858", "#483a14"], 10, 34);
+            showSubtitle("* Bubba bursts into tears, visibly wets his pants in the grass, and bolts back inside!", 4.6, false);
           }
         } else if (bg.phase === "crying") {
           bg.timer -= dt;
           if (bg.timer <= 0) {
+            bg.phase = "running_in";
+            bg.timer = 1.4;
+          }
+        } else if (bg.phase === "running_in") {
+          bg.timer -= dt;
+          const doorX = 214;
+          const doorY = 174;
+          const rdx = doorX - bg.x;
+          const rdy = doorY - bg.y;
+          const rd = Math.hypot(rdx, rdy) || 1;
+          bg.x += (rdx / rd) * 92 * dt;
+          bg.y += (rdy / rd) * 92 * dt;
+          if (rd < 7 || bg.timer <= 0) {
             bg.phase = "inside";
             bg.timer = 10.0;
             bg.bubble = "";
@@ -2982,7 +3077,10 @@ function update(dt) {
           bg.timer -= dt;
           if (bg.timer <= 0) {
             bg.phase = "idle";
+            bg.x = bg.homeX || 204;
+            bg.y = bg.homeY || 152;
             bg.wetPants = false;
+            bg.startled = false;
             bg.bubble = "";
             bg.bubbleTimer = 0;
             audio.playDoorStep();
@@ -4265,6 +4363,17 @@ function syncTouchUI() {
       ready = true;
       main = room.payphone.answered ? "RECALL" : "ANSWER!";
       sub = "PAYPHONE";
+    } else if (room.animeShrine && (() => {
+      const sh = room.animeShrine;
+      if (sh.coolers && Math.hypot(pl.x - sh.coolers.x, pl.y - sh.coolers.y) < 44) {
+        ready = true; main = "DRINK!"; sub = "ORANGE LCL"; return true;
+      }
+      if (Math.hypot(pl.x - sh.shrineX, pl.y - sh.shrineY) < 56) {
+        ready = true; main = "INSPECT!"; sub = "EVA-01 SHRINE"; return true;
+      }
+      return false;
+    })()) {
+      // handled above
     } else if (room.brightOaks && (() => {
       const bo = room.brightOaks;
       const nb = bo.neighbors;
@@ -5133,15 +5242,48 @@ if (preview) {
     }
     state.tutorial.active = false;
     showSubtitle("* Tactical beam blinds small entities! Cracked vault ahead needs the Sonic Amp (LV02)!", 10);
-  } else if (preview === "brightoaks" || preview === "brightoaks_kids" || preview === "brightoaks_herd" || preview === "brightoaks_stunts") {
+  } else if (preview === "brightoaks" || preview === "brightoaks_kids" || preview === "brightoaks_herd" || preview === "brightoaks_stunts" || preview === "brightoaks_bubba" || preview === "brightoaks_bubba_wet") {
     const boRoom = [...state.dungeon.rooms.values()].find((r) => r.specialRoom === "bright_oaks") || state.currentRoom;
     boRoom.visited = true;
     state.currentRoom = boRoom;
-    state.player.x = preview === "brightoaks" ? 132 : 132;
-    state.player.y = preview === "brightoaks" ? 112 : 112;
+    state.player.x = preview === "brightoaks" ? 64 : 132;
+    state.player.y = preview === "brightoaks" ? 140 : 114;
     state.player.dir = "right";
     state.tutorial.active = false;
-    if (preview === "brightoaks_stunts" && boRoom.brightOaks && boRoom.brightOaks.neighbors) {
+    if ((preview === "brightoaks_bubba" || preview === "brightoaks_bubba_wet") && boRoom.brightOaks && boRoom.brightOaks.neighbors) {
+      const nb = boRoom.brightOaks.neighbors;
+      const bg = nb.blondGuy;
+      state.player.x = 132;
+      state.player.y = 118;
+      bg.x = 186;
+      bg.y = 122;
+      bg.peeTargetX = state.player.x;
+      bg.peeTargetY = state.player.y;
+      if (preview === "brightoaks_bubba") {
+        bg.phase = "peeing";
+        bg.timer = 3.0;
+        bg.bubble = "I GOTTA PEE!";
+        bg.bubbleTimer = 5.0;
+      } else {
+        bg.phase = "crying";
+        bg.timer = 2.0;
+        bg.wetPants = true;
+        bg.bubble = "WAAAH!!";
+        bg.bubbleTimer = 5.0;
+      }
+      // Also activate white-streak guy & dog bubbles simultaneously to verify ZERO overlap!
+      nb.streakGuy.bubble = "PhD IN LIFE.";
+      nb.streakGuy.bubbleTimer = 5.0;
+      nb.streakGuy.dogBubble = "♥ GOOD BOY!";
+      nb.streakGuy.dogBubbleTimer = 5.0;
+      showSubtitle(
+        preview === "brightoaks_bubba"
+          ? "Bubba steps onto the open lawn and pees right toward your direction!"
+          : "Bubba jumps back startled, wets his pants visibly in the grass, and runs inside crying!",
+        10,
+        false
+      );
+    } else if (preview === "brightoaks_stunts" && boRoom.brightOaks && boRoom.brightOaks.neighbors) {
       const nb = boRoom.brightOaks.neighbors;
       nb.fatGuy.lanternTimer = 4.0;
       nb.fatGuy.bubble = "GREEN LANTERN'S LIGHT!!";
@@ -5204,8 +5346,23 @@ if (preview) {
         showSubtitle("BRIGHT OAKS BOULEVARD — SAFE ROOM\n7 kids holding Bibles are buzzing around you like bees!", 10, false);
       }
     } else {
-      showSubtitle("BRIGHT OAKS BOULEVARD\nEmpty houses, riderless bikes circling the cul-de-sac... and a roaring house fire ahead!", 10, true);
+      if (boRoom.brightOaks && boRoom.brightOaks.neighbors) {
+        boRoom.brightOaks.neighbors.streakGuy.bubble = "PhD IN LIFE.";
+        boRoom.brightOaks.neighbors.streakGuy.bubbleTimer = 6.0;
+        boRoom.brightOaks.neighbors.streakGuy.dogBubble = "♥ GOOD BOY!";
+        boRoom.brightOaks.neighbors.streakGuy.dogBubbleTimer = 6.0;
+      }
+      showSubtitle("BRIGHT OAKS BOULEVARD — Walk onto Route 399 and head DOWN for the Exit TV!", 10, false);
     }
+  } else if (preview === "anime") {
+    const anRoom = [...state.dungeon.rooms.values()].find((r) => r.specialRoom === "anime_shrine") || state.currentRoom;
+    anRoom.visited = true;
+    state.currentRoom = anRoom;
+    state.player.x = ROOM_W / 2 - 44;
+    state.player.y = 136;
+    state.player.dir = "right";
+    state.tutorial.active = false;
+    showSubtitle("SECRET ANIME DEN // EVA-01 — Neon waifu scrolls, Evangelion Unit-01 cutout & orange LCL Fanta!", 10, false);
   } else if (preview === "navarre") {
     const nbRoom = [...state.dungeon.rooms.values()].find((r) => r.specialRoom === "navarre_beach") || state.currentRoom;
     nbRoom.visited = true;

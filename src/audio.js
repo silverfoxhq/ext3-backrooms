@@ -2349,4 +2349,23 @@ export class LiminalAudio {
       o.start(now + off); o.stop(now + off + 0.24);
     });
   }
+
+  playAnimeSparkle() {
+    // Dramatic anime synth-brass + sparkling idol chime arpeggio!
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 987.77, 1318.5, 1567.98, 2093.0];
+    notes.forEach((f, i) => {
+      const off = i * 0.048;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = i < 3 ? "sawtooth" : "sine";
+      o.frequency.setValueAtTime(f, now + off);
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(i < 3 ? 0.1 : 0.14, now + off + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + off + 0.38);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.4);
+    });
+  }
 }

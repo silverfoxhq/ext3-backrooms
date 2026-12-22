@@ -247,43 +247,102 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
   }
 
   const sorted = [...rooms.values()].sort((a, b) => b.dist - a.dist);
-  // Guarantee exitRoom is never directly adjacent to Start (0,0) on gated floors (LV00 Bright Oaks, LV07 Navarre Beach)
-  const exitRoom =
-    (levelConfig.num === 0 || levelConfig.num === 7)
-      ? (sorted.find((r) => r.dist >= 2) || sorted[0])
-      : sorted[0];
-  exitRoom.role = "exit";
-
-  // Mandatory Gateway Set-Piece Room right before the Exit CRT TV on Level 00 (Bright Oaks Blvd) & Level 07 (Navarre Beach)!
-  // Strictly severs EVERY other door into exitRoom (including any door to Start) so players MUST go through the gate room first!
+  let exitRoom = null;
   let mandatoryGateRoom = null;
   let mandatoryExitDir = null;
-  if (levelConfig.num === 0 || levelConfig.num === 7) {
+  let animeSecretRoom = null;
+
+  if (levelConfig.num === 0) {
+    // LEVEL 00 DETERMINISTIC TOPOLOGY:
+    // 1. Pick Bright Oaks Boulevard as a non-start room whose SOUTH cell (gx, gy+1) is empty.
+    // 2. Place the Exit CRT TV Room directly SOUTH down Route 399 (sole door: N <-> Bright Oaks S)!
+    // 3. Attach a Secret Anime / Waifu / Evangelion Shrine Room to a free side of Bright Oaks Blvd!
     const opp = { N: "S", S: "N", E: "W", W: "E" };
-    const allExitNeighbors = DIRS
-      .map((d) => ({ dir: d.key, room: rooms.get(keyOf(exitRoom.gx + d.dx, exitRoom.gy + d.dy)) }))
-      .filter((x) => Boolean(x.room));
-    const nonStartNeighbors = allExitNeighbors.filter((x) => !(x.room.gx === 0 && x.room.gy === 0));
-    if (nonStartNeighbors.length > 0) {
-      // Pick the neighbor closest to Start (guaranteed on the path from Start!)
-      nonStartNeighbors.sort((a, b) => a.room.dist - b.room.dist);
-      const chosen = nonStartNeighbors[0];
-      mandatoryGateRoom = chosen.room;
-      mandatoryExitDir = opp[chosen.dir]; // direction FROM gateRoom TO exitRoom!
-      // Sever ALL other doors on exitRoom so mandatoryGateRoom is the SOLE entrance to the Exit TV Room!
-      for (const n of allExitNeighbors) {
-        if (n.room === mandatoryGateRoom) {
-          exitRoom.doors[n.dir] = true;
-          n.room.doors[opp[n.dir]] = true;
-        } else {
-          exitRoom.doors[n.dir] = false;
-          n.room.doors[opp[n.dir]] = false;
+    const gateCandidates = sorted.filter((r) => !(r.gx === 0 && r.gy === 0) && !rooms.has(keyOf(r.gx, r.gy + 1)));
+    mandatoryGateRoom = gateCandidates[0] || sorted.find((r) => !(r.gx === 0 && r.gy === 0)) || sorted[0];
+    // If south cell was somehow occupied, shift south until empty (max 1 step) — guaranteed clean!
+    const exGx = mandatoryGateRoom.gx;
+    const exGy = mandatoryGateRoom.gy + 1;
+    const exKey = keyOf(exGx, exGy);
+    if (rooms.has(exKey)) {
+      exitRoom = rooms.get(exKey);
+      // Sever every other door on exitRoom so Bright Oaks S is the SOLE entrance!
+      for (const d of DIRS) {
+        const nb = rooms.get(keyOf(exGx + d.dx, exGy + d.dy));
+        if (nb && nb !== mandatoryGateRoom) {
+          exitRoom.doors[d.key] = false;
+          nb.doors[opp[d.key]] = false;
+        }
+      }
+    } else {
+      exitRoom = { gx: exGx, gy: exGy, dist: mandatoryGateRoom.dist + 1, doors: { N: true, S: false, E: false, W: false } };
+      rooms.set(exKey, exitRoom);
+      coords.push(exitRoom);
+    }
+    mandatoryGateRoom.doors.S = true;
+    exitRoom.doors.N = true;
+    exitRoom.role = "exit";
+    mandatoryExitDir = "S";
+
+    // Attach Secret Anime / Waifu / Evangelion Room to an empty neighbor of Bright Oaks Blvd (prefer W, N, E)!
+    const secretDirs = [
+      { k: "W", dx: -1, dy: 0 },
+      { k: "N", dx: 0, dy: -1 },
+      { k: "E", dx: 1, dy: 0 },
+    ];
+    for (const sd of secretDirs) {
+      const ak = keyOf(mandatoryGateRoom.gx + sd.dx, mandatoryGateRoom.gy + sd.dy);
+      if (!rooms.has(ak)) {
+        animeSecretRoom = {
+          gx: mandatoryGateRoom.gx + sd.dx,
+          gy: mandatoryGateRoom.gy + sd.dy,
+          dist: mandatoryGateRoom.dist + 1,
+          doors: { N: false, S: false, E: false, W: false },
+          role: "secret",
+        };
+        animeSecretRoom.doors[opp[sd.k]] = true;
+        mandatoryGateRoom.doors[sd.k] = true;
+        mandatoryGateRoom.animeDoorDir = sd.k;
+        rooms.set(ak, animeSecretRoom);
+        coords.push(animeSecretRoom);
+        break;
+      }
+    }
+  } else {
+    // Guarantee exitRoom is never directly adjacent to Start (0,0) on LV07 Navarre Beach
+    exitRoom =
+      levelConfig.num === 7
+        ? (sorted.find((r) => r.dist >= 2) || sorted[0])
+        : sorted[0];
+    exitRoom.role = "exit";
+
+    if (levelConfig.num === 7) {
+      const opp = { N: "S", S: "N", E: "W", W: "E" };
+      const allExitNeighbors = DIRS
+        .map((d) => ({ dir: d.key, room: rooms.get(keyOf(exitRoom.gx + d.dx, exitRoom.gy + d.dy)) }))
+        .filter((x) => Boolean(x.room));
+      const nonStartNeighbors = allExitNeighbors.filter((x) => !(x.room.gx === 0 && x.room.gy === 0));
+      if (nonStartNeighbors.length > 0) {
+        nonStartNeighbors.sort((a, b) => a.room.dist - b.room.dist);
+        const chosen = nonStartNeighbors[0];
+        mandatoryGateRoom = chosen.room;
+        mandatoryExitDir = opp[chosen.dir];
+        for (const n of allExitNeighbors) {
+          if (n.room === mandatoryGateRoom) {
+            exitRoom.doors[n.dir] = true;
+            n.room.doors[opp[n.dir]] = true;
+          } else {
+            exitRoom.doors[n.dir] = false;
+            n.room.doors[opp[n.dir]] = false;
+          }
         }
       }
     }
   }
 
-  const candidates = sorted.slice(1).filter((r) => !(r.gx === 0 && r.gy === 0) && r !== mandatoryGateRoom);
+  const candidates = [...rooms.values()]
+    .sort((a, b) => b.dist - a.dist)
+    .filter((r) => r !== exitRoom && r !== mandatoryGateRoom && r !== animeSecretRoom && !(r.gx === 0 && r.gy === 0));
   const tapeRooms = [];
   for (let i = 0; i < Math.min(3, candidates.length); i++) {
     const idx = Math.floor((i * candidates.length) / 3);
@@ -373,6 +432,12 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
       r.exitDoorDir = mandatoryExitDir;
       r.hazardTag = "BRIGHT OAKS BOULEVARD";
       buildBrightOaksRoom(r, rng);
+    } else if (r === animeSecretRoom && levelConfig.num === 0) {
+      r.mode = "topdown";
+      r.isDark = false;
+      r.specialRoom = "anime_shrine";
+      r.hazardTag = "ANIME DEN // EVA-01";
+      buildAnimeShrineRoom(r, rng);
     } else if (r === mandatoryGateRoom && levelConfig.num === 7) {
       r.mode = "topdown";
       r.isDark = false;
@@ -1718,12 +1783,12 @@ function buildBrightOaksRoom(room, rng) {
         bubbleTimer: 0,
       },
       streakGuy: {
-        x: 50,
-        y: 152,
-        homeX: 50,
-        homeY: 152,
-        dogX: 70,
-        dogY: 155,
+        x: 42,
+        y: 150,
+        homeX: 42,
+        homeY: 150,
+        dogX: 78,
+        dogY: 156,
         dogBubble: "",
         dogBubbleTimer: 0,
         talkCount: 0,
@@ -1738,17 +1803,61 @@ function buildBrightOaksRoom(room, rng) {
       blondGuy: {
         x: 204,
         y: 152,
-        dogX: 224,
-        dogY: 155,
+        homeX: 204,
+        homeY: 152,
+        dogX: 228,
+        dogY: 156,
         talkCount: 0,
-        phase: "idle", // "idle" | "peeing" | "reveal" | "crying" | "inside"
+        phase: "idle", // "idle" | "peeing" | "reveal" | "crying" | "running_in" | "inside"
         timer: 0,
         streamCd: 0,
+        peeTargetX: 160,
+        peeTargetY: 118,
         wetPants: false,
         bubble: "",
         bubbleTimer: 0,
       },
     },
+  };
+}
+
+// SECRET ANIME / WAIFU / EVANGELION SHRINE ROOM connected directly off Bright Oaks Boulevard!
+function buildAnimeShrineRoom(room, rng) {
+  const grid = Array.from({ length: ROOM_ROWS }, () => Array(ROOM_COLS).fill(TILE.FLOOR));
+  room.grid = grid;
+  room.cracks = new Map();
+  room.furniture = [];
+  room.pickups = [
+    { type: "token", x: 64, y: 150, collected: false },
+    { type: "token", x: 248, y: 150, collected: false },
+  ];
+  room.terminal = null;
+  room.camPad = null;
+  room.exitPortal = null;
+  room.enemies = [];
+  room.projectiles = [];
+  room.ripples = [];
+  room.toys = [];
+  room.bouncePads = [];
+  room.confetti = [];
+  room.vendingMachine = null;
+  room.slotMachine = null;
+  room.staticImp = null;
+  room.payphone = null;
+  room.ghostSwitch = null;
+  room.phantomMural = null;
+  room.decor = { rugs: [], wallProps: [], details: [], seed: 2015 };
+  room.animeShrine = {
+    shrineX: Math.floor(ROOM_COLS / 2) * TILE_SIZE + TILE_SIZE / 2,
+    shrineY: 102,
+    inspected: false,
+    coolers: { x: 254, y: 88, drank: false },
+    petals: Array.from({ length: 18 }, (_, i) => ({
+      x: (i * 43) % (ROOM_COLS * TILE_SIZE),
+      y: (i * 29) % (ROOM_ROWS * TILE_SIZE),
+      sp: 14 + (i % 4) * 6,
+      phase: i * 1.1,
+    })),
   };
 }
 

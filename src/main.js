@@ -790,6 +790,8 @@ function syncVhsDraftUI() {
   }
   cardsEl.innerHTML = "";
   state.vhsDraft.choices.forEach((mod, idx) => {
+    const curLv = mod.stackable ? (typeof state.vhsMods[mod.id] === "number" ? state.vhsMods[mod.id] : state.vhsMods[mod.id] ? 1 : 0) : 0;
+    const lvTag = mod.stackable ? `LV${curLv + 1}/${mod.maxLevel || 3}` : mod.tag;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "vhs-card";
@@ -797,7 +799,7 @@ function syncVhsDraftUI() {
     btn.innerHTML = `
       <div class="vhs-card-top">
         <span class="vhs-code">[${idx + 1}] ${mod.code}</span>
-        <span class="vhs-tag">${mod.tag}</span>
+        <span class="vhs-tag">${lvTag}</span>
       </div>
       <div class="vhs-name">${mod.name}</div>
       <div class="vhs-desc">${mod.desc}</div>
@@ -819,7 +821,12 @@ function selectVhsMod(modId) {
   const mod = VHS_MODS.find((m) => m.id === modId) || state.vhsDraft.choices[0];
   const nextLvl = state.vhsDraft.nextLevel;
   const prevFusions = state.activeFusions ? state.activeFusions.map((f) => f.id) : [];
-  state.vhsMods[mod.id] = true;
+  if (mod.stackable) {
+    const curLv = typeof state.vhsMods[mod.id] === "number" ? state.vhsMods[mod.id] : state.vhsMods[mod.id] ? 1 : 0;
+    state.vhsMods[mod.id] = Math.min(mod.maxLevel || 3, curLv + 1);
+  } else {
+    state.vhsMods[mod.id] = true;
+  }
   state.activeFusions = getActiveFusions(state.vhsMods);
   const newFusion = state.activeFusions.find((f) => !prevFusions.includes(f.id));
   state.vhsDraft = null;
@@ -945,11 +952,11 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
         room.pickups.push({ type: "treat", x: v.x - 10, y: v.y + 4, collected: false });
         room.pickups.push({ type: "almond", x: v.x + 10, y: v.y + 4, collected: false });
         room.pickups.push({ type: "token", x: v.x, y: v.y + 10, collected: false });
-        showSubtitle("* KABOOM! B-Soda Blast shattered the Cracked Seal!\n* Secret supplies spilled out!", 4.4);
+        showSubtitle("* KABOOM! Your Sonic Amp shattered the Cracked Vault!\n* Secret supplies spilled out!", 4.4);
       } else {
         audio.playCrack();
         spawnParticles(v.x, v.y, ["#9aa8bc", "#ffe066"], 8, 45);
-        showSubtitle("* Too sturdy for a normal pulse!\n* (Looks like you need the B-Soda Sonic Blast — LV02)", 4.2);
+        showSubtitle("* Reinforced Cracked Vault — too thick for your regular Pulse!\n* Find the SONIC AMP upgrade on Level 02 to smash vaults like this open.", 4.8);
       }
     }
   }
@@ -3037,14 +3044,18 @@ function update(dt) {
   checkDoorTransitions();
 
   // Pickups: VHS Tapes, Almond Water, Batteries, Heart-Up Medkits, Brass Tokens, Mysterious Treats!
-  // Smooth Item Magnet (supercharged full-room magnet with MAG-99 VHS Mod + Phosphor Magnetism Meta-Upgrade!)
+  // Smooth Progressive Magnet: scales gradually per rank/stack (never vacuums the entire room on entry!)
   const magRank = (state.meta.ranks && state.meta.ranks.magnet_coil) || 0;
-  const magRange = state.vhsMods.phosphor_magnet ? 260 : 44 + magRank * 42;
+  const magModLv = typeof state.vhsMods.phosphor_magnet === "number"
+    ? state.vhsMods.phosphor_magnet
+    : state.vhsMods.phosphor_magnet ? 1 : 0;
+  const magRange = 30 + magRank * 16 + magModLv * 26;
+  const magPullSp = 4.6 + magRank * 0.55 + magModLv * 0.95;
   for (const p of room.pickups) {
     if (p.collected) continue;
     const distP = Math.hypot(pl.x - p.x, pl.y - p.y);
     if (distP < magRange && distP > 2) {
-      const pull = Math.min(1, dt * (state.vhsMods.phosphor_magnet ? 10.5 : 8.5));
+      const pull = Math.min(1, dt * magPullSp);
       p.x += (pl.x - p.x) * pull;
       p.y += (pl.y - p.y) * pull;
     }
@@ -4554,7 +4565,7 @@ if (preview) {
       vRoom.enemies[0].blindTimer = 0.5;
     }
     state.tutorial.active = false;
-    showSubtitle("* Tactical beam blinds small entities! Sealed vault ahead needs B-Soda Blast!", 10);
+    showSubtitle("* Tactical beam blinds small entities! Cracked vault ahead needs the Sonic Amp (LV02)!", 10);
   } else if (preview === "brightoaks" || preview === "brightoaks_kids" || preview === "brightoaks_herd") {
     const boRoom = [...state.dungeon.rooms.values()].find((r) => r.specialRoom === "bright_oaks") || state.currentRoom;
     boRoom.visited = true;

@@ -2454,7 +2454,7 @@ export function renderCRTOSD(ctx, state, time) {
   const upgs = state.upgrades || {};
   const badgeList = [];
   if (upgs.spring_boots) badgeList.push("BOOTS");
-  if (upgs.sonic_soda) badgeList.push("B-SODA");
+  if (upgs.sonic_soda) badgeList.push("AMP");
   if (upgs.uv_lens) badgeList.push("UV");
   const badgeStr = badgeList.length ? `  [${badgeList.join(" ")}]` : "";
 
@@ -2967,7 +2967,7 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
   const pUp = state.upgrades || {};
   const pBadges = [];
   if (pUp.spring_boots) pBadges.push("BOOTS");
-  if (pUp.sonic_soda) pBadges.push("B-SODA");
+  if (pUp.sonic_soda) pBadges.push("AMP");
   if (pUp.uv_lens) pBadges.push("UV");
   const pDog = state.dog;
   let stripText = "";
@@ -3717,7 +3717,7 @@ function drawCrackedVault(ctx, vx, vy, cv, state, time) {
   ctx.stroke();
 
   if (close || hasSoda) {
-    const label = hasSoda ? "[SPACE] B-SODA!" : "SEALED [NEED B-SODA]";
+    const label = hasSoda ? "[SPACE] SMASH VAULT!" : "CRACKED VAULT [LV02 AMP]";
     ctx.font = "bold 5.8px monospace";
     ctx.textAlign = "center";
     const tw = ctx.measureText(label).width + 8;

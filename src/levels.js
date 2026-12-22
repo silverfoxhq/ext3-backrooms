@@ -82,7 +82,7 @@ const ICONIC_LEVELS = {
       floorA: "#4a4340", floorB: "#3b3432", floorC: "#5c524d", grout: "rgba(18,12,10,0.42)",
       ambient: "rgba(255, 148, 86, 0.09)",
     },
-    whisper: "FLOOR 02 // PIPE DREAMS\nHot steam pipes and tall climbing shafts. Keep an eye out for B-Soda.",
+    whisper: "FLOOR 02 // PIPE DREAMS\nHot steam pipes and tall climbing shafts. Keep an eye out for the Sonic Amp upgrade.",
   },
   3: {
     name: "ELECTRICAL STATION",

@@ -47,8 +47,10 @@ export const VHS_MODS = [
     code: "MAG-99",
     name: "PHOSPHOR MAGNET",
     color: "#ff72b6",
-    tag: "LOOT",
-    desc: "Tokens, Almond Water, and treats warp-curve straight to you from across the room — and grabbing any item blasts a mini static shockwave!",
+    tag: "STACKABLE",
+    stackable: true,
+    maxLevel: 3,
+    desc: "Progressively widens your pickup magnet (+26px per stack, up to LV3) — and grabbing items emits a mini static pop!",
   },
   {
     id: "carpet_skates",
@@ -85,7 +87,14 @@ export const VHS_MODS = [
 ];
 
 export function pickDraftMods(ownedMap, rng = Math.random, count = 3) {
-  const pool = VHS_MODS.filter((m) => !ownedMap || !ownedMap[m.id]);
+  const pool = VHS_MODS.filter((m) => {
+    if (!ownedMap || !ownedMap[m.id]) return true;
+    if (m.stackable) {
+      const curLv = typeof ownedMap[m.id] === "number" ? ownedMap[m.id] : 1;
+      return curLv < (m.maxLevel || 3);
+    }
+    return false;
+  });
   const src = pool.length >= count ? [...pool] : [...VHS_MODS];
   const picks = [];
   while (picks.length < count && src.length > 0) {
@@ -247,10 +256,10 @@ export const META_UPGRADES = [
     name: "PHOSPHOR MAGNETISM",
     icon: "◎",
     color: "#74ff9e",
-    maxRank: 2,
-    baseCost: 14,
-    stepCost: 16,
-    desc: "Wider automatic coin, almond water & VHS pickup magnet from Room 1!",
+    maxRank: 4,
+    baseCost: 10,
+    stepCost: 10,
+    desc: "Progressively increases pickup magnet reach (+16px per rank) so loot curves toward you smoothly as you walk near.",
   },
   {
     id: "starter_tape",

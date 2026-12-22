@@ -22,11 +22,11 @@ export const UPGRADE_DEFS = {
   },
   sonic_soda: {
     id: "sonic_soda",
-    name: "B-SODA BLAST",
-    short: "B-SODA",
+    name: "SONIC AMP",
+    short: "AMP",
     level: 2,
     color: "#ff66aa",
-    desc: "* You shook up a pressurized B-SODA CAN.\n* Pulse now sends monsters flying & blows open Cracked Steel Vaults!",
+    desc: "* You wired up the SONIC AMP Booster.\n* Pulse now sends monsters flying & shatters Reinforced Cracked Vaults!",
   },
   uv_lens: {
     id: "uv_lens",

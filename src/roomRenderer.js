@@ -3785,14 +3785,37 @@ function drawBrightOaksFloor(ctx, room, time) {
   ctx.ellipse(cx, cy, 108, 72, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillRect(ox, cy - 22, ROOM_W, 44);
-  ctx.fillRect(cx - 24, oy, 48, ROOM_H);
 
-  ctx.fillStyle = "#363842"; // dark suburban asphalt
+  // EMPTY CROSS-HIGHWAY: "HWY 399" running vertically straight across Bright Oaks Blvd!
+  const hwyW = 54;
+  ctx.fillStyle = "#b8b4a8"; // wide highway concrete shoulders
+  ctx.fillRect(cx - hwyW / 2 - 4, oy, hwyW + 8, ROOM_H);
+  ctx.fillStyle = "#262932"; // darker weathered open highway asphalt
+  ctx.fillRect(cx - hwyW / 2, oy, hwyW, ROOM_H);
+  // Crisp white highway shoulder lines
+  ctx.fillStyle = "rgba(244, 246, 250, 0.72)";
+  ctx.fillRect(cx - hwyW / 2 + 2.5, oy, 1.5, ROOM_H);
+  ctx.fillRect(cx + hwyW / 2 - 4, oy, 1.5, ROOM_H);
+  // Solid double-yellow highway center lines (above & below the cul-de-sac roundabout)
+  ctx.fillStyle = "#ffd648";
+  ctx.fillRect(cx - 2, oy, 1.4, cy - 60 - oy);
+  ctx.fillRect(cx + 0.8, oy, 1.4, cy - 60 - oy);
+  ctx.fillRect(cx - 2, cy + 60, 1.4, oy + ROOM_H - (cy + 60));
+  ctx.fillRect(cx + 0.8, cy + 60, 1.4, oy + ROOM_H - (cy + 60));
+  // Subtle painted "399" highway lane stencil on the empty asphalt!
+  ctx.save();
+  ctx.font = "bold 7.5px monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(240, 242, 248, 0.36)";
+  ctx.fillText("399", cx - 14, oy + 26);
+  ctx.fillText("399", cx + 14, oy + ROOM_H - 18);
+  ctx.restore();
+
+  ctx.fillStyle = "#363842"; // dark suburban cul-de-sac asphalt
   ctx.beginPath();
   ctx.ellipse(cx, cy, 98, 63, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillRect(ox, cy - 16, ROOM_W, 32);
-  ctx.fillRect(cx - 18, oy, 36, ROOM_H);
 
   // Inner grassy cul-de-sac island with a small oak tree!
   ctx.fillStyle = "#3b6b3e";
@@ -3812,21 +3835,6 @@ function drawBrightOaksFloor(ctx, room, time) {
   ctx.ellipse(cx, cy, 66, 42, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
-
-  // Prominent green street sign: "BRIGHT OAKS BLVD"
-  const sx = ox + 58;
-  const sy = oy + 14;
-  ctx.fillStyle = "#929aa8";
-  ctx.fillRect(sx - 1, sy, 2, 16);
-  ctx.fillStyle = "#166e38";
-  ctx.fillRect(sx - 44, sy - 9, 88, 11);
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 0.8;
-  ctx.strokeRect(sx - 43.5, sy - 8.5, 87, 10);
-  ctx.font = "bold 6.2px monospace";
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#ffffff";
-  ctx.fillText("BRIGHT OAKS BLVD", sx, sy - 1.5);
 }
 
 function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
@@ -3863,6 +3871,49 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
   for (const h of houses) {
     drawList.push({ y: ROOM_OY + h.y + 10, fn: () => drawHouse(h.x, h.y, h.roof, h.wall, h.burn) });
   }
+
+  // BIG, ULTRA-CLEAR INTERSECTION SIGNS (drawn ABOVE houses so nothing ever clips "BRIGHT OAKS BLVD" or "HWY 399"!)
+  drawList.push({
+    y: ROOM_OY + 999,
+    fn: () => {
+      const sx = ROOM_OX + 116;
+      const sy = ROOM_OY + 36;
+      // Steel street-sign pole
+      ctx.fillStyle = "#adb6c4";
+      ctx.fillRect(sx - 1.5, sy + 2, 3, 22);
+      // Larger, high-contrast green municipal sign ("BRIGHT OAKS BLVD")
+      ctx.fillStyle = "rgba(4, 10, 6, 0.78)";
+      ctx.fillRect(sx - 58, sy - 12, 118, 17);
+      ctx.fillStyle = "#0e7a3b";
+      ctx.fillRect(sx - 59, sy - 13, 118, 16);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.3;
+      ctx.strokeRect(sx - 58, sy - 12, 116, 14);
+      ctx.font = "bold 8.5px monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText("BRIGHT OAKS BLVD", sx, sy - 2);
+
+      // Classic white-and-black Florida Highway Shield Sign ("HWY 399") right beside the empty cross-highway!
+      const hx = ROOM_OX + ROOM_W / 2 + 40;
+      const hy = ROOM_OY + 34;
+      ctx.fillStyle = "#adb6c4";
+      ctx.fillRect(hx - 1, hy + 4, 2.4, 20);
+      ctx.fillStyle = "rgba(4, 6, 10, 0.72)";
+      ctx.fillRect(hx - 16, hy - 11, 34, 19);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(hx - 17, hy - 12, 34, 18);
+      ctx.strokeStyle = "#161a22";
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(hx - 16, hy - 11, 32, 16);
+      ctx.fillStyle = "#161a22";
+      ctx.font = "bold 5.5px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("HWY", hx, hy - 5.2);
+      ctx.font = "bold 9px monospace";
+      ctx.fillText("399", hx, hy + 3.8);
+    },
+  });
 
   // BRIGHT OAKS NEIGHBORS standing in front of the 3 non-burning houses!
   // 1. Upper-left house (42, 40): Big wide/flat fat Black guy chilling out front!

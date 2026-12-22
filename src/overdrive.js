@@ -191,9 +191,286 @@ export const PHANTOM_MURALS = [
 ];
 
 export function getComboRank(streak) {
-  if (streak >= 10) return { mult: 5, label: "OVERDRIVE x5", color: "#ff5ce8" };
-  if (streak >= 6) return { mult: 4, label: "MAX SIGNAL x4", color: "#5ceeff" };
-  if (streak >= 4) return { mult: 3, label: "GROOVE x3", color: "#ffe848" };
+  if (streak >= 8) return { mult: 5, label: "FEVER x5!!", color: "#ff5ce8" };
+  if (streak >= 5) return { mult: 4, label: "MAX SIGNAL x4", color: "#5ceeff" };
+  if (streak >= 3) return { mult: 3, label: "GROOVE x3", color: "#ffe848" };
   if (streak >= 2) return { mult: 2, label: "SYNC x2", color: "#74ff9e" };
   return { mult: 1, label: "", color: "#ffffff" };
+}
+
+// ===== PERSISTENT ARCADE TICKET META-PROGRESSION SHOP =====
+export const META_STORAGE_KEY = "ext3_meta_v1";
+
+export const META_UPGRADES = [
+  {
+    id: "hazmat_armor",
+    name: "REINFORCED HAZMAT",
+    icon: "♥",
+    color: "#ff5268",
+    maxRank: 3,
+    baseCost: 18,
+    stepCost: 16,
+    desc: "+1 Starting Max Heart per rank on every run!",
+  },
+  {
+    id: "pocket_quarters",
+    name: "POCKET QUARTERS",
+    icon: "¢",
+    color: "#ffd84d",
+    maxRank: 3,
+    baseCost: 12,
+    stepCost: 12,
+    desc: "Start every run with +3 Brass Arcade Tokens per rank (instant Vending & Slots!).",
+  },
+  {
+    id: "turbo_cap",
+    name: "TURBO CAPACITOR",
+    icon: "⚡",
+    color: "#5ceeff",
+    maxRank: 3,
+    baseCost: 16,
+    stepCost: 16,
+    desc: "+18% faster Pulse & Phase Dash recharge per rank!",
+  },
+  {
+    id: "luck_777",
+    name: "LUCK SIGNAL 777",
+    icon: "7",
+    color: "#ff88dc",
+    maxRank: 3,
+    baseCost: 15,
+    stepCost: 15,
+    desc: "+30% Arcade Tickets & higher Slot Machine Mega-Jackpot odds per rank!",
+  },
+  {
+    id: "magnet_coil",
+    name: "PHOSPHOR MAGNETISM",
+    icon: "◎",
+    color: "#74ff9e",
+    maxRank: 2,
+    baseCost: 14,
+    stepCost: 16,
+    desc: "Wider automatic coin, almond water & VHS pickup magnet from Room 1!",
+  },
+  {
+    id: "starter_tape",
+    name: "BOOTLEG STARTER DECK",
+    icon: "📼",
+    color: "#c87cff",
+    maxRank: 1,
+    baseCost: 26,
+    stepCost: 0,
+    desc: "Start EVERY run with a FREE 3-Choice Bootleg VHS Mod Draft right on Floor 00!",
+  },
+  {
+    id: "duck_permit",
+    name: "GOLDEN DUCK PERMIT",
+    icon: "🦆",
+    color: "#ffea48",
+    maxRank: 1,
+    baseCost: 14,
+    stepCost: 0,
+    desc: "A Squeaky Rubber Duck is always waiting right beside you in Floor 00 Room 1!",
+  },
+  {
+    id: "good_boy_vip",
+    name: "GOOD BOY VIP CLUB",
+    icon: "🐾",
+    color: "#ff9b54",
+    maxRank: 2,
+    baseCost: 16,
+    stepCost: 16,
+    desc: "Poodle Treat Zoomies last +3s longer & petting the dog digs up 2x more tokens!",
+  },
+];
+
+export function getMetaCost(upg, currentRank) {
+  return upg.baseCost + currentRank * upg.stepCost;
+}
+
+export function loadMeta() {
+  const fresh = {
+    tickets: 0,
+    totalRuns: 0,
+    bestFloor: 0,
+    bestCombo: 0,
+    totalStrikes: 0,
+    totalImps: 0,
+    ranks: {},
+  };
+  try {
+    const raw = localStorage.getItem(META_STORAGE_KEY);
+    if (!raw) return fresh;
+    const p = JSON.parse(raw);
+    return {
+      ...fresh,
+      ...p,
+      ranks: { ...(p.ranks || {}) },
+    };
+  } catch {
+    return fresh;
+  }
+}
+
+export function saveMeta(meta) {
+  try {
+    localStorage.setItem(META_STORAGE_KEY, JSON.stringify(meta));
+  } catch {}
+}
+
+// ===== FLOOR BONUS DARES (Bite-Sized Micro-Challenges Every Level!) =====
+export const FLOOR_DARES = [
+  {
+    id: "bowling",
+    name: "BOWLING PRO",
+    desc: "Score 1 Chair Bowling STRIKE",
+    goal: 1,
+    tickets: 14,
+    tokens: 4,
+    bonus: "tokens",
+  },
+  {
+    id: "ghost_cache",
+    name: "PHANTOM HUNTER",
+    desc: "Reveal 1 Flashlight Ghost Cache",
+    goal: 1,
+    tickets: 14,
+    tokens: 4,
+    bonus: "sanity",
+  },
+  {
+    id: "combo_4",
+    name: "SIGNAL GROOVE",
+    desc: "Hit a x4 Combo Streak",
+    goal: 1,
+    tickets: 16,
+    tokens: 4,
+    bonus: "heal",
+  },
+  {
+    id: "payphone",
+    name: "CALL CENTER",
+    desc: "Answer the Ringing Payphone",
+    goal: 1,
+    tickets: 12,
+    tokens: 3,
+    bonus: "tokens",
+  },
+  {
+    id: "slot_pull",
+    name: "HIGH ROLLER",
+    desc: "Spin a CRT-777 Slot or Almond-Matic",
+    goal: 1,
+    tickets: 12,
+    tokens: 3,
+    bonus: "battery",
+  },
+  {
+    id: "zap_3",
+    name: "STATIC SWEEPER",
+    desc: "Defeat 3 Monsters on this floor",
+    goal: 3,
+    tickets: 16,
+    tokens: 5,
+    bonus: "heal",
+  },
+];
+
+export function pickFloorDare(floorNum, rng = Math.random) {
+  // Always give a super fun, easy-to-try dare on Floor 00 (Bowling, Payphone, or Slot Pull!)
+  const pool = floorNum === 0 ? FLOOR_DARES.slice(0, 5) : FLOOR_DARES;
+  const pick = pool[Math.floor(rng() * pool.length)];
+  return { ...pick, progress: 0, done: false };
+}
+
+// ===== SECRET TAPE FUSION SYNERGY DUOS =====
+export const TAPE_FUSIONS = [
+  {
+    id: "disco_ducks",
+    mods: ["clown_cartridge", "carpet_skates"],
+    name: "DISCO DUCKS",
+    color: "#ffea48",
+    desc: "Rubber Ducks drop slowing rainbow confetti as they bounce & pop shockwaves!",
+  },
+  {
+    id: "phantom_turbo",
+    mods: ["ghost_channel", "fast_forward"],
+    name: "PHANTOM TURBO",
+    color: "#c87cff",
+    desc: "Ghost-dashing through any monster ignites +3.5s of FEVER OVERDRIVE!",
+  },
+  {
+    id: "gold_rush",
+    mods: ["phosphor_magnet", "lucky_coin"],
+    name: "GOLD RUSH",
+    color: "#ffd84d",
+    desc: "Every Brass Token you grab zaps the nearest monster with a golden bolt!",
+  },
+  {
+    id: "solar_crt",
+    mods: ["sanity_overclock", "prism_beam"],
+    name: "SOLAR CRT",
+    color: "#ff8c48",
+    desc: "Above 70% Sanity your Crank Light blasts extra radial stun ripples!",
+  },
+  {
+    id: "time_billiards",
+    mods: ["rewind_buffer", "static_pinball"],
+    name: "TIME BILLIARDS",
+    color: "#5ceeff",
+    desc: "Pulsing with an active Time-Echo double-boosts all bowling furniture speed!",
+  },
+];
+
+export function getActiveFusions(vhsMods) {
+  if (!vhsMods) return [];
+  return TAPE_FUSIONS.filter((f) => f.mods.every((id) => Boolean(vhsMods[id])));
+}
+
+// ===== CRT-777 BACKROOMS SLOT CABINET OUTCOMES =====
+export function rollSlotOutcome(luckRank = 0) {
+  const r = Math.random() - luckRank * 0.05;
+  if (r < 0.16) {
+    return {
+      id: "mega_777",
+      reels: ["7", "7", "7"],
+      label: "7-7-7 MEGA JACKPOT!!",
+      color: "#ffe848",
+      text: "* DING-DING-DING!! 7-7-7 MEGA JACKPOT!! +8 Tokens, +15 Arcade Tickets, FEVER OVERDRIVE & a FREE Bootleg VHS Draft!!",
+    };
+  }
+  if (r < 0.38) {
+    return {
+      id: "duck_storm",
+      reels: ["🦆", "🦆", "🦆"],
+      label: "DUCK STORM!!",
+      color: "#ffea48",
+      text: "* QUACK-QUACK-QUACK!! Three frantic Squeaky Ducks burst out of the coin tray! Every monster in the room is going feral for them!",
+    };
+  }
+  if (r < 0.58) {
+    return {
+      id: "imp_heist",
+      reels: ["👾", "¢", "👾"],
+      label: "STATIC IMP ESCAPED!!",
+      color: "#ff68c8",
+      text: "* WHOA! A sparkling GOLDEN STATIC IMP popped out of the slot cabinet with a sack of loot — CATCH IT BEFORE IT WARPS OUT!!",
+    };
+  }
+  if (r < 0.78) {
+    return {
+      id: "heart_jackpot",
+      reels: ["♥", "♥", "♥"],
+      label: "TRIPLE HEARTS!",
+      color: "#ff5272",
+      text: "* ♥ ♥ ♥ TRIPLE HEARTS!! Full Health, Full Sanity, +4 Arcade Tickets & a fresh Almond Water!",
+    };
+  }
+  return {
+    id: "surge_payout",
+    reels: ["⚡", "¢", "⚡"],
+    label: "STATIC PAYOUT!",
+    color: "#5ceeff",
+    text: "* ⚡-¢-⚡ STATIC PAYOUT!! +6 Brass Tokens, +6 Arcade Tickets & 100% Supercharged Crank Light!",
+  };
 }

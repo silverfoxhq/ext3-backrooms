@@ -2,7 +2,19 @@ import { LiminalAudio } from "./audio.js";
 import { CRTPostProcessor } from "./crtShader.js";
 import { generateDungeon, ROOM_COLS, ROOM_ROWS, TILE, TILE_SIZE } from "./dungeon.js";
 import { getLevelConfig } from "./levels.js";
-import { getComboRank, pickDraftMods, VENDING_OUTCOMES, VHS_MODS } from "./overdrive.js";
+import {
+  getActiveFusions,
+  getComboRank,
+  getMetaCost,
+  loadMeta,
+  META_UPGRADES,
+  pickDraftMods,
+  pickFloorDare,
+  rollSlotOutcome,
+  saveMeta,
+  VENDING_OUTCOMES,
+  VHS_MODS,
+} from "./overdrive.js";
 import { BASE_H, BASE_W, renderCRTOSD, renderPortraitCRTOSD, renderRoomLayer, ROOM_H, ROOM_OX, ROOM_W } from "./roomRenderer.js";
 import { SpriteBank } from "./sprites.js";
 import { getTransitionStory, MYSTERIOUS_TREAT_LINES, POODLE_RESCUE_STORY } from "./story.js";
@@ -149,7 +161,14 @@ const state = {
   tokens: 0,
   tokenMilestone: 0,
   vhsMods: {},
+  activeFusions: [],
   vhsDraft: null, // { choices, nextLevel, source }
+  meta: loadMeta(),
+  shopOpen: false,
+  runSummaryOpen: false,
+  runStats: { ticketsEarned: 0, strikes: 0, maxCombo: 0, tapes: 0, imps: 0, highestFloor: 0 },
+  floorDare: null,
+  feverTimer: 0,
   combo: { count: 0, timer: 0 },
   hitstop: 0,
   popups: [],
@@ -312,14 +331,33 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false) {
   state.timeEcho = null;
   state.rewindUsedOnFloor = false;
   state.vhsDraft = null;
+  state.shopOpen = false;
+  state.runSummaryOpen = false;
   state.hitstop = 0;
+  state.feverTimer = 0;
   state.combo = { count: 0, timer: 0 };
   state.momentum = 0;
+  state.floorDare = pickFloorDare(clamped);
+  state.activeFusions = getActiveFusions(state.vhsMods);
   state.tearBoost = 0.65;
   state.flash = 0;
   state.shake = 0;
   syncVhsDraftUI();
-  if (clamped === 0) state.elapsed = 0;
+  syncArcadeShopUI();
+  syncRunSummaryUI();
+  if (clamped === 0) {
+    state.elapsed = 0;
+    state.runStats = { ticketsEarned: 0, strikes: 0, maxCombo: 0, tapes: 0, imps: 0, highestFloor: 0 };
+  }
+  if (clamped > (state.runStats.highestFloor || 0)) state.runStats.highestFloor = clamped;
+  if (clamped > (state.meta.bestFloor || 0)) {
+    state.meta.bestFloor = clamped;
+    saveMeta(state.meta);
+  }
+
+  const metaRanks = state.meta.ranks || {};
+  const armorBonus = metaRanks.hazmat_armor || 0;
+  const startQuarters = (metaRanks.pocket_quarters || 0) * 3;
 
   if (resetCompanion) {
     state.dog.rescued = false;
@@ -330,15 +368,26 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false) {
     state.dog.bubbleTimer = 0;
     state.upgrades = { spring_boots: false, sonic_soda: false, uv_lens: false, bark_collar: false, grip_cleats: false, sun_thermos: false };
     state.vhsMods = {};
-    state.tokens = 0;
+    state.activeFusions = [];
+    state.tokens = startQuarters;
     state.tokenMilestone = 0;
-    state.maxHp = 3;
+    state.maxHp = Math.min(6, 3 + armorBonus);
   } else {
+    state.maxHp = Math.min(6, Math.max(state.maxHp || 3, 3 + armorBonus));
+    if (clamped === 0 && state.tokens < startQuarters) state.tokens = startQuarters;
     // Keep your rescued miniature poodle across ALL additional floors once you've found him!
     state.dog.assistTimer = 0;
     state.dog.cooldown = 0;
     state.dog.bubbleText = "";
     state.dog.bubbleTimer = 0;
+  }
+
+  // Golden Duck Permit meta upgrade: always spawn a Squeaky Duck right beside you in Floor 00 Room 1!
+  if (clamped === 0 && metaRanks.duck_permit && state.currentRoom) {
+    state.currentRoom.toys = state.currentRoom.toys || [];
+    if (state.currentRoom.toys.length === 0) {
+      state.currentRoom.toys.push({ kind: "duck", x: ROOM_W / 2 + 34, y: ROOM_H / 2 + 12, vx: 0, vy: 0, honkCd: 0, lureTimer: 0 });
+    }
   }
   // Hide already-owned upgrade pedestals if re-visiting an earlier level
   for (const rm of dungeon.rooms.values()) {
@@ -507,11 +556,71 @@ function spawnPopup(x, y, text, color = "#ffe866") {
   if (state.popups.length > 24) state.popups.shift();
 }
 
+function awardTickets(baseAmount, x = null, y = null) {
+  const luck = (state.meta.ranks && state.meta.ranks.luck_777) || 0;
+  const total = Math.max(1, Math.round(baseAmount * (1 + luck * 0.3)));
+  state.meta.tickets = (state.meta.tickets || 0) + total;
+  state.runStats.ticketsEarned = (state.runStats.ticketsEarned || 0) + total;
+  saveMeta(state.meta);
+  if (x !== null && y !== null) {
+    spawnPopup(x, y - 18, `+${total} ★`, "#ff88dc");
+  }
+}
+
+function igniteFever(duration = 7.5) {
+  const wasActive = state.feverTimer > 0;
+  state.feverTimer = Math.max(state.feverTimer, duration);
+  state.visorEmote = { mood: "overdrive", timer: duration };
+  if (!wasActive) {
+    audio.playFeverIgnite();
+    triggerHaptic("vhs");
+    state.flash = 0.55;
+    state.tearBoost = Math.max(state.tearBoost, 0.72);
+    if (state.player) {
+      spawnParticles(state.player.x, state.player.y, ["#ff5ce8", "#5ceeff", "#ffe848", "#74ff9e"], 30, 110);
+      spawnPopup(state.player.x, state.player.y - 20, "⚡ FEVER OVERDRIVE!! ⚡", "#ff5ce8");
+    }
+    showSubtitle("* ⚡ CHANNEL 99 FEVER OVERDRIVE!! Speed +28%, Half Pulse Cooldown & Ram Monsters for Double Loot!", 4.4, false);
+  }
+}
+
+function advanceDare(dareId, amount = 1) {
+  const d = state.floorDare;
+  if (!d || d.done || d.id !== dareId) return;
+  d.progress = Math.min(d.goal, (d.progress || 0) + amount);
+  if (d.progress >= d.goal) {
+    d.done = true;
+    audio.playDareComplete();
+    triggerHaptic("rescue");
+    const pl = state.player;
+    awardTickets(d.tickets, pl ? pl.x : ROOM_W / 2, pl ? pl.y : ROOM_H / 2);
+    awardTokens(d.tokens, pl ? pl.x + 12 : ROOM_W / 2, pl ? pl.y : ROOM_H / 2);
+    if (pl) {
+      spawnParticles(pl.x, pl.y - 6, ["#ffe848", "#ff5ce8", "#5ceeff", "#74ff9e"], 30, 96);
+      spawnPopup(pl.x, pl.y - 24, `DARE CLEAR: ${d.name}!`, "#ffe848");
+      if (d.bonus === "heal") { pl.hp = Math.min(pl.maxHp, pl.hp + 1); pl.sanity = Math.min(100, pl.sanity + 35); }
+      else if (d.bonus === "sanity") { pl.sanity = 100; }
+      else if (d.bonus === "battery") { pl.battery = 100; pl.overchargeTimer = 10; }
+    }
+    showSubtitle(`* ★ FLOOR DARE COMPLETE: ${d.name}!\n  Earned +${d.tickets} Arcade Tickets & +${d.tokens} Brass Tokens!`, 5.2, false);
+  }
+}
+
 function addCombo(pts = 1, x = null, y = null) {
   state.combo.count += pts;
-  state.combo.timer = 4.8;
+  state.combo.timer = 5.0;
+  if (state.combo.count > (state.runStats.maxCombo || 0)) state.runStats.maxCombo = state.combo.count;
+  if (state.combo.count > (state.meta.bestCombo || 0)) {
+    state.meta.bestCombo = state.combo.count;
+    saveMeta(state.meta);
+  }
   audio.playComboChime(state.combo.count);
   const rank = getComboRank(state.combo.count);
+  if (rank.mult >= 4) advanceDare("combo_4", 1);
+  if (state.combo.count >= 8) {
+    if (state.feverTimer > 0) state.feverTimer = Math.min(10.5, state.feverTimer + 1.15);
+    else igniteFever(7.5);
+  }
   if (rank.mult >= 2 && x !== null && y !== null) {
     spawnPopup(x, y - 14, rank.label, rank.color);
     if (rank.mult >= 4) state.visorEmote = { mood: "overdrive", timer: 1.8 };
@@ -521,9 +630,20 @@ function addCombo(pts = 1, x = null, y = null) {
 function awardTokens(baseAmount, x, y) {
   const rank = getComboRank(state.combo.count);
   const lucky = state.vhsMods.lucky_coin ? 2 : 1;
-  const total = Math.max(1, Math.round(baseAmount * lucky * (rank.mult >= 3 ? 1.5 : 1)));
+  const feverMul = state.feverTimer > 0 ? 1.5 : 1;
+  const total = Math.max(1, Math.round(baseAmount * lucky * feverMul * (rank.mult >= 3 ? 1.5 : 1)));
   state.tokens += total;
   spawnPopup(x, y - 6, `+${total} ¢`, "#ffd84d");
+  // GOLD RUSH Tape Fusion (MAG-99 + 777-CRT): Every Token zaps the nearest monster!
+  if (state.activeFusions.some((f) => f.id === "gold_rush") && state.currentRoom && state.currentRoom.enemies) {
+    const tgt = state.currentRoom.enemies.find((e) => e.hp > 0);
+    if (tgt) {
+      tgt.hp -= 1;
+      tgt.hitFlash = 0.2;
+      spawnParticles(tgt.x, tgt.y - 4, ["#ffd84d", "#ffffff"], 10, 62);
+      spawnPopup(tgt.x, tgt.y - 12, "GOLD ZAP!", "#ffd84d");
+    }
+  }
   if (state.vhsMods.lucky_coin) {
     const nextMil = Math.floor(state.tokens / 15);
     if (nextMil > state.tokenMilestone) {
@@ -534,6 +654,122 @@ function awardTokens(baseAmount, x, y) {
         audio.playPickup(true);
       }
     }
+  }
+}
+
+function syncArcadeShopUI() {
+  const overlay = document.getElementById("arcade-shop-overlay");
+  const grid = document.getElementById("arcade-shop-grid");
+  const bal = document.getElementById("arcade-shop-tickets");
+  if (!overlay || !grid) return;
+  if (!state.shopOpen) {
+    overlay.classList.add("hidden");
+    return;
+  }
+  overlay.classList.remove("hidden");
+  if (bal) bal.textContent = `★ ${state.meta.tickets || 0} TICKETS`;
+  grid.innerHTML = "";
+  for (const upg of META_UPGRADES) {
+    const rank = (state.meta.ranks && state.meta.ranks[upg.id]) || 0;
+    const maxed = rank >= upg.maxRank;
+    const cost = getMetaCost(upg, rank);
+    const canBuy = !maxed && (state.meta.tickets || 0) >= cost;
+    const pips = "●".repeat(rank) + "○".repeat(upg.maxRank - rank);
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `shop-item ${maxed ? "maxed" : canBuy ? "affordable" : "locked"}`;
+    card.style.setProperty("--shop-color", upg.color);
+    card.innerHTML = `
+      <div class="shop-item-top">
+        <span class="shop-icon">${upg.icon} ${upg.name}</span>
+        <span class="shop-pips">${pips}</span>
+      </div>
+      <div class="shop-desc">${upg.desc}</div>
+      <div class="shop-cost">${maxed ? "MAXED ★" : canBuy ? `UNLOCK — ★ ${cost}` : `NEED ★ ${cost}`}</div>
+    `;
+    card.addEventListener("click", () => buyMetaUpgrade(upg.id));
+    grid.appendChild(card);
+  }
+}
+
+function buyMetaUpgrade(id) {
+  const upg = META_UPGRADES.find((u) => u.id === id);
+  if (!upg) return;
+  const rank = (state.meta.ranks && state.meta.ranks[id]) || 0;
+  if (rank >= upg.maxRank) return;
+  const cost = getMetaCost(upg, rank);
+  if ((state.meta.tickets || 0) < cost) {
+    audio.playHit(false);
+    return;
+  }
+  state.meta.tickets -= cost;
+  state.meta.ranks[id] = rank + 1;
+  saveMeta(state.meta);
+  audio.playShopBuy();
+  triggerHaptic("rescue");
+  // Apply heart bonus immediately if mid-run!
+  if (id === "hazmat_armor" && state.player) {
+    state.maxHp = Math.min(6, (state.maxHp || 3) + 1);
+    state.player.maxHp = state.maxHp;
+    state.player.hp = Math.min(state.maxHp, state.player.hp + 1);
+  } else if (id === "pocket_quarters") {
+    state.tokens += 3;
+  }
+  syncArcadeShopUI();
+  syncRunSummaryUI();
+}
+
+function openArcadeShop() {
+  state.shopOpen = true;
+  state.runSummaryOpen = false;
+  syncRunSummaryUI();
+  syncArcadeShopUI();
+}
+
+function closeArcadeShop() {
+  state.shopOpen = false;
+  syncArcadeShopUI();
+  if (state.mode === "gameover" || state.mode === "victory") {
+    state.runSummaryOpen = true;
+    syncRunSummaryUI();
+  }
+}
+
+function syncRunSummaryUI() {
+  const overlay = document.getElementById("run-summary-overlay");
+  if (!overlay) return;
+  if (!state.runSummaryOpen) {
+    overlay.classList.add("hidden");
+    return;
+  }
+  overlay.classList.remove("hidden");
+  const titleEl = document.getElementById("summary-title");
+  const subEl = document.getElementById("summary-sub");
+  const statsEl = document.getElementById("summary-stats");
+  const retryBtn = document.getElementById("btn-summary-retry");
+  const shopBtn = document.getElementById("btn-summary-shop");
+  const isWin = state.mode === "victory";
+  if (titleEl) titleEl.textContent = isWin ? "EXT3 // TAPE ESCAPED!" : "EXT3 // SIGNAL LOST";
+  if (subEl) subEl.textContent = `ARCADE TICKET BANK: ★ ${state.meta.tickets || 0} (EARNED +${state.runStats.ticketsEarned || 0} ★ THIS RUN)`;
+  if (statsEl) {
+    statsEl.innerHTML = `
+      <div class="sum-stat"><span>FLOOR REACHED</span><strong>LV${String(state.dungeon ? state.dungeon.floorNum : 0).padStart(2, "0")}</strong></div>
+      <div class="sum-stat"><span>BEST FLOOR</span><strong>LV${String(state.meta.bestFloor || 0).padStart(2, "0")}</strong></div>
+      <div class="sum-stat"><span>PEAK COMBO</span><strong>x${getComboRank(state.runStats.maxCombo || 0).mult} (${state.runStats.maxCombo || 0})</strong></div>
+      <div class="sum-stat"><span>STRIKES / IMPS</span><strong>${state.runStats.strikes || 0} / ${state.runStats.imps || 0}</strong></div>
+    `;
+  }
+  if (retryBtn) {
+    const cp = state.checkpoint;
+    retryBtn.textContent = !isWin && cp ? `REWIND FLOOR ${String(cp.level).padStart(2, "0")} [SPACE]` : "PLAY AGAIN [SPACE]";
+  }
+  if (shopBtn) {
+    const affordable = META_UPGRADES.some((u) => {
+      const r = (state.meta.ranks && state.meta.ranks[u.id]) || 0;
+      return r < u.maxRank && (state.meta.tickets || 0) >= getMetaCost(u, r);
+    });
+    shopBtn.textContent = affordable ? `★ UPGRADE SHOP (UNLOCK READY!)` : `★ ARCADE SHOP (${state.meta.tickets || 0}★)`;
+    shopBtn.classList.toggle("pulse-ready", affordable);
   }
 }
 
@@ -582,27 +818,36 @@ function selectVhsMod(modId) {
   if (!state.vhsDraft) return;
   const mod = VHS_MODS.find((m) => m.id === modId) || state.vhsDraft.choices[0];
   const nextLvl = state.vhsDraft.nextLevel;
+  const prevFusions = state.activeFusions ? state.activeFusions.map((f) => f.id) : [];
   state.vhsMods[mod.id] = true;
+  state.activeFusions = getActiveFusions(state.vhsMods);
+  const newFusion = state.activeFusions.find((f) => !prevFusions.includes(f.id));
   state.vhsDraft = null;
   syncVhsDraftUI();
   audio.playTapeSplice();
+  if (newFusion) audio.playJackpot();
   triggerHaptic("rescue");
   if (state.checkpoint) saveCheckpoint(state.checkpoint.level);
   if (typeof nextLvl === "number") {
     if (nextLvl > 99) {
       state.mode = "victory";
+      awardTickets(60);
+      state.runSummaryOpen = true;
+      syncRunSummaryUI();
       showSubtitle("TAPE EJECTED — YOU ESCAPED CHANNEL EXT3!", 10);
     } else {
       startNewRun(nextLvl);
-      showSubtitle(`* SPLICED [${mod.code}] ${mod.name}!\n  ${mod.desc}`, 6.2, false);
+      const fuseNote = newFusion ? `\n★ TAPE FUSION UNLOCKED: ${newFusion.name} — ${newFusion.desc}` : "";
+      showSubtitle(`* SPLICED [${mod.code}] ${mod.name}!${fuseNote}`, 6.8, false);
     }
   } else {
     state.visorEmote = { mood: "overdrive", timer: 2.2 };
     if (state.player) {
       spawnParticles(state.player.x, state.player.y - 6, [mod.color, "#ffffff", "#ffe866"], 28, 92);
-      spawnPopup(state.player.x, state.player.y - 16, `SPLICED: ${mod.code}!`, mod.color);
+      spawnPopup(state.player.x, state.player.y - 16, newFusion ? `FUSION: ${newFusion.name}!` : `SPLICED: ${mod.code}!`, newFusion ? newFusion.color : mod.color);
     }
-    showSubtitle(`* SPLICED [${mod.code}] ${mod.name}!\n  ${mod.desc}`, 6.2, false);
+    const fuseNote = newFusion ? `\n★ TAPE FUSION UNLOCKED: ${newFusion.name} — ${newFusion.desc}` : "";
+    showSubtitle(`* SPLICED [${mod.code}] ${mod.name}!${fuseNote}`, 6.8, false);
   }
 }
 
@@ -647,6 +892,10 @@ function damagePlayer(amount = 1, msg = null) {
   if (msg) showSubtitle(msg, 4.2, false);
   if (pl.hp <= 0) {
     state.mode = "gameover";
+    state.meta.totalRuns = (state.meta.totalRuns || 0) + 1;
+    saveMeta(state.meta);
+    state.runSummaryOpen = true;
+    syncRunSummaryUI();
     const cp = state.checkpoint;
     showSubtitle(
       cp ? `Signal lost. Tap to rewind to Checkpoint (Floor ${String(cp.level).padStart(2, "0")}).` : "Signal lost. Tap to rewind to Floor 00.",
@@ -721,6 +970,7 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
   }
 
   // PHYSICS FURNITURE BOWLING! Launch chairs/carts/desks across the room to ricochet & bowl into monsters!
+  const timeBilliards = state.activeFusions.some((f) => f.id === "time_billiards") && Boolean(state.timeEcho);
   for (const f of room.furniture) {
     const dx = f.x - ox;
     const dy = f.y - oy;
@@ -730,13 +980,13 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
       f.moving = false;
       const nx = dx / (d || 1);
       const ny = dy / (d || 1);
-      const launchSp = pinball ? 310 : hasSoda ? 265 : 225;
+      const launchSp = (pinball ? 315 : hasSoda ? 265 : 225) * (timeBilliards ? 1.38 : 1.0);
       f.vx = nx * launchSp;
       f.vy = ny * launchSp;
       f.spin = (Math.random() < 0.5 ? 1 : -1) * (pinball ? 14 : 9);
       f.bowling = true;
       audio.playFurnitureScrape();
-      spawnPopup(f.x, f.y - 10, pinball ? "PINBALL!!" : "SLIDE!", "#ffbe48");
+      spawnPopup(f.x, f.y - 10, timeBilliards ? "TIME BILLIARDS!!" : pinball ? "PINBALL!!" : "SLIDE!", "#ffbe48");
       spawnParticles(f.x, f.y, ["#ffe866", "#5ceeff", "#ffffff"], 8, 65);
     }
   }
@@ -792,8 +1042,10 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
       spawnParticles(e.x, e.y - 6, ["#ff3b14", "#0d6eff", "#ffe028", "#6cf2ff"], e.hp <= 0 ? 24 : 11, 86);
       if (e.hp <= 0) {
         addCombo(1, e.x, e.y);
-        spawnPopup(e.x, e.y - 8, "ZAPPED!", "#6cf2ff");
-        awardTokens(1, e.x + 8, e.y);
+        advanceDare("zap_3", 1);
+        spawnPopup(e.x, e.y - 8, state.feverTimer > 0 ? "FEVER ZAP!!" : "ZAPPED!", state.feverTimer > 0 ? "#ff5ce8" : "#6cf2ff");
+        awardTokens(state.feverTimer > 0 ? 2 : 1, e.x + 8, e.y);
+        awardTickets(state.feverTimer > 0 ? 2 : 1);
         if (overclock || Math.random() < 0.38) {
           room.pickups.push({
             type: overclock ? "almond" : Math.random() < 0.55 ? "battery" : "almond",
@@ -805,6 +1057,15 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
       } else {
         spawnPopup(e.x, e.y - 8, "BONK!", "#ffe048");
       }
+    }
+  }
+
+  // GOLDEN STATIC IMP (Treasure Goblin!) — bonk it before it warps away for a MEGA PINATA!
+  if (room.staticImp && !room.staticImp.defeated && !room.staticImp.escaped) {
+    const imp = room.staticImp;
+    const dImp = Math.hypot(imp.x - ox, imp.y - oy);
+    if (dImp < maxR + 18) {
+      damageStaticImp(room, imp, state.feverTimer > 0 ? 2 : 1, (imp.x - ox) / (dImp || 1), (imp.y - oy) / (dImp || 1));
     }
   }
 
@@ -829,11 +1090,45 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
   }
 }
 
+function damageStaticImp(room, imp, dmg = 1, nx = 1, ny = 0) {
+  if (!imp || imp.defeated || imp.escaped) return;
+  imp.active = true;
+  imp.hp -= dmg;
+  imp.hitFlash = 0.22;
+  imp.vx = nx * 170;
+  imp.vy = ny * 170;
+  state.hitstop = Math.max(state.hitstop, 0.045);
+  state.shake = Math.max(state.shake, 4.4);
+  if (imp.hp <= 0) {
+    imp.defeated = true;
+    state.runStats.imps = (state.runStats.imps || 0) + 1;
+    state.meta.totalImps = (state.meta.totalImps || 0) + 1;
+    saveMeta(state.meta);
+    audio.playJackpot();
+    triggerHaptic("vhs");
+    spawnParticles(imp.x, imp.y - 6, ["#ffd84d", "#ff5ce8", "#5ceeff", "#ffffff"], 36, 112);
+    spawnPopup(imp.x, imp.y - 16, "IMP BUSTED!!", "#ffe848");
+    addCombo(3, imp.x, imp.y);
+    awardTokens(6, imp.x - 10, imp.y);
+    awardTickets(16, imp.x + 10, imp.y);
+    room.pickups.push({ type: "almond", x: Math.max(22, Math.min(ROOM_W - 22, imp.x - 10)), y: imp.y + 4, collected: false });
+    room.pickups.push({ type: "treat", x: Math.max(22, Math.min(ROOM_W - 22, imp.x + 10)), y: imp.y + 4, collected: false });
+    showSubtitle("* JACKPOT!! You busted the Golden Static Imp! +6 Brass Tokens, +16 Arcade Tickets & bonus supplies!", 5.6, false);
+  } else {
+    audio.playImpGiggle();
+    spawnParticles(imp.x, imp.y - 4, ["#ffd84d", "#ffffff"], 12, 74);
+    spawnPopup(imp.x, imp.y - 12, "COIN DROP!", "#ffd84d");
+    room.pickups.push({ type: "token", x: imp.x, y: imp.y, collected: false });
+  }
+}
+
 function triggerPulse() {
-  if (state.mode !== "playing" || state.paused || state.transition || state.vhsDraft) return;
+  if (state.mode !== "playing" || state.paused || state.transition || state.vhsDraft || state.shopOpen || state.runSummaryOpen) return;
   const pl = state.player;
   if (pl.pulseCd > 0) return;
-  pl.pulseCd = 0.4;
+  const turboRank = (state.meta.ranks && state.meta.ranks.turbo_cap) || 0;
+  const cdMul = Math.max(0.45, 1 - turboRank * 0.16) * (state.feverTimer > 0 ? 0.55 : 1.0);
+  pl.pulseCd = 0.4 * cdMul;
   state.pulseCounter = (state.pulseCounter || 0) + 1;
   audio.playPulse();
   triggerHaptic("pulse");
@@ -842,7 +1137,8 @@ function triggerPulse() {
 
   const hasSoda = Boolean(state.upgrades && state.upgrades.sonic_soda);
   const overclock = Boolean(state.vhsMods.sanity_overclock && pl.sanity >= 70);
-  const maxR = Math.round((hasSoda ? 84 : 58) * (overclock ? 1.38 : 1.0));
+  const feverScale = state.feverTimer > 0 ? 1.25 : 1.0;
+  const maxR = Math.round((hasSoda ? 84 : 58) * (overclock ? 1.38 : 1.0) * feverScale);
 
   firePulseAt(pl.x, pl.y, maxR, false);
 
@@ -905,8 +1201,10 @@ function triggerDash() {
   const len = Math.hypot(dx, dy) || 1;
   pl.dashDx = dx / len;
   pl.dashDy = dy / len;
+  const turboRank = (state.meta.ranks && state.meta.ranks.turbo_cap) || 0;
+  const dashCdMul = Math.max(0.45, 1 - turboRank * 0.16);
   pl.dashTimer = state.upgrades.spring_boots ? 0.22 : 0.17;
-  pl.dashCd = state.vhsMods.carpet_skates ? 0.34 : 0.68;
+  pl.dashCd = (state.vhsMods.carpet_skates ? 0.34 : 0.68) * dashCdMul;
   pl.invuln = Math.max(pl.invuln, 0.24);
   if (state.vhsMods.rewind_buffer && state.currentRoom) {
     const sk = pl.dir === "up" ? "playerUp" : pl.dir === "left" ? "playerLeft" : pl.dir === "right" ? "playerRight" : "playerDown";
@@ -1020,7 +1318,36 @@ function triggerInteract() {
   const room = state.currentRoom;
   const pl = state.player;
 
-  // 00a. ALMOND-MATIC 9000 VENDING MACHINE! Spend Brass Arcade Tokens for wild loot & Bootleg Tapes!
+  // 00a. CRT-777 BACKROOMS SLOT CABINET (2¢ per spin — Mega Jackpots, Duck Storms, Static Imps!)
+  if (room.slotMachine && Math.hypot(pl.x - room.slotMachine.x, pl.y - room.slotMachine.y) < 48) {
+    const sm = room.slotMachine;
+    if (sm.spinning) return;
+    if (sm.spinsLeft <= 0) {
+      audio.playHit(false);
+      showSubtitle("* CRT-777 displays: \"JACKPOT LIMIT REACHED. TRY THE NEXT FLOOR!\"", 4.2, false);
+      return;
+    }
+    if (state.tokens < sm.cost) {
+      audio.playHit(false);
+      spawnPopup(sm.x, sm.y - 12, `NEED ${sm.cost}¢`, "#ff7288");
+      showSubtitle(`* CRT-777 SLOT CABINET (${sm.cost}¢ per pull — you have ${state.tokens}¢). Grab coins, answer Payphones, or score Chair Strikes!`, 5.0, false);
+      return;
+    }
+    state.tokens -= sm.cost;
+    sm.spinsLeft -= 1;
+    sm.spinning = true;
+    sm.spinTimer = 1.05;
+    sm.tickCd = 0.05;
+    const luckRank = (state.meta.ranks && state.meta.ranks.luck_777) || 0;
+    sm.pendingOutcome = rollSlotOutcome(luckRank);
+    advanceDare("slot_pull", 1);
+    audio.playSlotTick();
+    triggerHaptic("pulse");
+    spawnPopup(sm.x, sm.y - 16, "SPINNING!!", "#ffe848");
+    return;
+  }
+
+  // 00b. ALMOND-MATIC 9000 VENDING MACHINE! Spend Brass Arcade Tokens for wild loot & Bootleg Tapes!
   if (room.vendingMachine && Math.hypot(pl.x - room.vendingMachine.x, pl.y - room.vendingMachine.y) < 48) {
     const vm = room.vendingMachine;
     if (vm.usesLeft <= 0) {
@@ -1037,6 +1364,7 @@ function triggerInteract() {
     state.tokens -= vm.cost;
     vm.usesLeft -= 1;
     vm.wobble = 0.45;
+    advanceDare("slot_pull", 1);
     audio.playVendingClunk();
     triggerHaptic("pickup");
     state.shake = Math.max(state.shake, 2.8);
@@ -1098,6 +1426,8 @@ function triggerInteract() {
         awardTokens(call.amount || 3, ph.x, ph.y);
       }
       addCombo(1, ph.x, ph.y);
+      advanceDare("payphone", 1);
+      awardTickets(4);
     }
     showSubtitle(`☎ ${call.caller}:\n${call.lines}`, 7.0, true);
     return;
@@ -1300,9 +1630,10 @@ function triggerInteract() {
     dog.bubbleTimer = 2.0;
     spawnParticles(dog.x, dog.y - 8, ["#ff6ca8", "#ffffff", "#ffe866"], 12, 54);
     spawnPopup(dog.x, dog.y - 14, "♥ PET!", "#ff74b8");
-    if (Math.random() < 0.32) {
-      awardTokens(1, dog.x + 10, dog.y - 4);
-      showSubtitle("* You pet your miniature poodle! They do a tiny spin and kick up a shiny Brass Token!", 4.2, false);
+    const vipRank = (state.meta.ranks && state.meta.ranks.good_boy_vip) || 0;
+    if (Math.random() < (0.32 + vipRank * 0.22)) {
+      awardTokens(1 + (vipRank >= 2 ? 1 : 0), dog.x + 10, dog.y - 4);
+      showSubtitle("* You pet your miniature poodle! They do a tiny spin and kick up shiny Brass Tokens!", 4.2, false);
     } else {
       showSubtitle("* You pet your miniature poodle! (+6 Sanity — 10/10 good dog.)", 3.6, false);
     }
@@ -1868,12 +2199,20 @@ function update(dt) {
   }
   syncDialogUI();
 
-  if (state.mode !== "playing" || state.paused || state.vhsDraft) return;
+  if (state.mode !== "playing" || state.paused || state.vhsDraft || state.shopOpen || state.runSummaryOpen) return;
   if (state.hitstop > 0) {
     state.hitstop = Math.max(0, state.hitstop - dt);
     return;
   }
   state.elapsed += dt;
+  if (state.feverTimer > 0) {
+    state.feverTimer = Math.max(0, state.feverTimer - dt);
+    if (state.player && Math.random() < 0.38) {
+      const pl = state.player;
+      const sk = pl.dir === "up" ? "playerUp" : pl.dir === "left" ? "playerLeft" : pl.dir === "right" ? "playerRight" : "playerDown";
+      state.trails.push({ x: pl.x, y: pl.y, alpha: 0.65, spriteKey: sk });
+    }
+  }
   if (state.combo.timer > 0) {
     state.combo.timer = Math.max(0, state.combo.timer - dt);
     if (state.combo.timer <= 0) state.combo.count = 0;
@@ -2075,8 +2414,9 @@ function update(dt) {
         state.momentum = 0;
       }
       const ffBoost = 1.0 + state.momentum * 0.34;
+      const feverBoost = state.feverTimer > 0 ? 1.28 : 1.0;
       const waterSpeed = (state.upgrades.grip_cleats || state.vhsMods.carpet_skates) ? 92 : (room.safeWater ? 66 : 52);
-      const speed = (inWaterNow ? waterSpeed : 94) * neonBoost * zoomiesBoost * ffBoost;
+      const speed = (inWaterNow ? waterSpeed : 94) * neonBoost * zoomiesBoost * ffBoost * feverBoost;
       const prevX = pl.x;
       const prevY = pl.y;
       moveWithCollision(room, pl, ix * speed * dt, iy * speed * dt, 6.5, true);
@@ -2314,12 +2654,28 @@ function update(dt) {
             triggerHaptic("vhs");
             spawnParticles(e.x, e.y - 6, ["#ffe848", "#ff5ce8", "#5ceeff", "#ffffff"], 26, 98);
             spawnPopup(e.x, e.y - 12, "STRIKE!!", "#ffe848");
+            state.runStats.strikes = (state.runStats.strikes || 0) + 1;
+            state.meta.totalStrikes = (state.meta.totalStrikes || 0) + 1;
+            saveMeta(state.meta);
+            advanceDare("bowling", 1);
             addCombo(2, e.x, e.y);
             awardTokens(2, e.x + 8, e.y - 4);
+            awardTickets(3);
             if (e.hp <= 0) {
+              advanceDare("zap_3", 1);
               room.pickups.push({ type: "token", x: e.x, y: e.y, collected: false });
             }
             break;
+          }
+        }
+        // Bowling Chair Strike into Golden Static Imp!
+        if (room.staticImp && !room.staticImp.defeated && !room.staticImp.escaped) {
+          const imp = room.staticImp;
+          if (Math.hypot(imp.x - f.x, imp.y - f.y) < 22) {
+            damageStaticImp(room, imp, 2, f.vx / (fSp || 1), f.vy / (fSp || 1));
+            f.vx = -f.vx * 0.5;
+            f.vy = -f.vy * 0.5;
+            advanceDare("bowling", 1);
           }
         }
       }
@@ -2429,6 +2785,128 @@ function update(dt) {
       }
       toy.vx = (toy.vx || 0) * Math.pow(0.95, dt * 60);
       toy.vy = (toy.vy || 0) * Math.pow(0.95, dt * 60);
+      // DISCO DUCKS Tape Fusion: Rubber Ducks leave slowing rainbow confetti!
+      if (state.activeFusions.some((f) => f.id === "disco_ducks") && Math.hypot(toy.vx, toy.vy) > 35 && Math.random() < 0.14) {
+        room.confetti = room.confetti || [];
+        room.confetti.push({ x: toy.x, y: toy.y, life: 4.0, age: 0 });
+      }
+    }
+  }
+
+  // CRT-777 BACKROOMS SLOT CABINET REEL SPIN & PAYOUT RESOLUTION!
+  if (room.slotMachine) {
+    const sm = room.slotMachine;
+    sm.flashTimer = Math.max(0, (sm.flashTimer || 0) - dt);
+    if (sm.spinning) {
+      sm.spinTimer -= dt;
+      sm.tickCd -= dt;
+      const syms = ["7", "🦆", "♥", "⚡", "¢", "👾"];
+      if (sm.tickCd <= 0) {
+        sm.tickCd = 0.085;
+        sm.reels = [
+          syms[Math.floor(Math.random() * syms.length)],
+          syms[Math.floor(Math.random() * syms.length)],
+          syms[Math.floor(Math.random() * syms.length)],
+        ];
+        audio.playSlotTick();
+      }
+      if (sm.spinTimer <= 0) {
+        sm.spinning = false;
+        sm.flashTimer = 1.6;
+        const out = sm.pendingOutcome || rollSlotOutcome(0);
+        sm.reels = out.reels;
+        state.shake = Math.max(state.shake, 4.0);
+        spawnParticles(sm.x, sm.y, [out.color, "#ffffff", "#ffe848", "#5ceeff"], 28, 92);
+        spawnPopup(sm.x, sm.y - 16, out.label, out.color);
+        if (out.id === "mega_777") {
+          audio.playJackpot();
+          awardTokens(8, sm.x - 10, sm.y);
+          awardTickets(15, sm.x + 10, sm.y);
+          igniteFever(8.0);
+          showSubtitle(out.text, 5.5, false);
+          openVhsDraft(null, "vending");
+        } else if (out.id === "duck_storm") {
+          audio.playRubberDuck();
+          room.toys = room.toys || [];
+          for (let d = 0; d < 3; d++) {
+            const ang = (d / 3) * Math.PI * 2 + 0.5;
+            room.toys.push({ kind: "duck", x: sm.x + Math.cos(ang) * 14, y: sm.y + 14 + Math.sin(ang) * 10, vx: Math.cos(ang) * 180, vy: Math.sin(ang) * 180, honkCd: 0.2, lureTimer: 8.5 });
+          }
+          awardTickets(5);
+          showSubtitle(out.text, 5.4, false);
+        } else if (out.id === "imp_heist") {
+          audio.playImpGiggle();
+          room.staticImp = {
+            x: sm.x + 22, y: sm.y + 18, vx: 90, vy: 40,
+            hp: 3, maxHp: 3, timer: 11.5, active: true, escaped: false, defeated: false,
+            dropCd: 0.6, giggleCd: 1.0, hitFlash: 0, phase: 0,
+          };
+          showSubtitle(out.text, 5.4, false);
+        } else if (out.id === "heart_jackpot") {
+          audio.playPickup(true);
+          pl.hp = pl.maxHp;
+          pl.sanity = 100;
+          awardTickets(4, sm.x, sm.y);
+          room.pickups.push({ type: "almond", x: sm.x + 14, y: sm.y + 14, collected: false });
+          showSubtitle(out.text, 5.2, false);
+        } else {
+          audio.playVendingClunk();
+          pl.battery = 100;
+          pl.overchargeTimer = 10;
+          awardTokens(6, sm.x - 8, sm.y);
+          awardTickets(6, sm.x + 8, sm.y);
+          showSubtitle(out.text, 5.2, false);
+        }
+      }
+    }
+  }
+
+  // GOLDEN STATIC IMP (Treasure Goblin AI — runs away giggling, drops coins, warps out if you're too slow!)
+  if (room.staticImp && !room.staticImp.defeated && !room.staticImp.escaped) {
+    const imp = room.staticImp;
+    imp.hitFlash = Math.max(0, (imp.hitFlash || 0) - dt);
+    if (!imp.active) {
+      imp.active = true;
+      audio.playImpGiggle();
+      spawnPopup(imp.x, imp.y - 16, "CATCH THE IMP!!", "#ffe848");
+      showSubtitle("* A sparkling GOLDEN STATIC IMP is bolting across the room with a bag of coins & tickets — CATCH IT!!", 4.8, false);
+    }
+    imp.timer -= dt;
+    imp.dropCd -= dt;
+    imp.giggleCd -= dt;
+    const dx = imp.x - pl.x;
+    const dy = imp.y - pl.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    // Flee away from player + weave around room center so it doesn't stay stuck in a corner!
+    const toCenterX = (ROOM_W / 2 - imp.x) * 0.45;
+    const toCenterY = (ROOM_H / 2 - imp.y) * 0.45;
+    const weave = Math.sin(state.elapsed * 5.2 + imp.phase) * 0.7;
+    const fx = (dx / dist) * 86 + toCenterX * 0.65 - (dy / dist) * weave * 42;
+    const fy = (dy / dist) * 86 + toCenterY * 0.65 + (dx / dist) * weave * 42;
+    imp.vx = imp.vx * 0.85 + fx * 0.15;
+    imp.vy = imp.vy * 0.85 + fy * 0.15;
+    moveWithCollision(room, imp, imp.vx * dt, imp.vy * dt, 7, false);
+    imp.x = Math.max(20, Math.min(ROOM_W - 20, imp.x));
+    imp.y = Math.max(20, Math.min(ROOM_H - 20, imp.y));
+
+    if (imp.dropCd <= 0) {
+      imp.dropCd = 1.45;
+      room.pickups.push({ type: "token", x: imp.x, y: imp.y, collected: false });
+      spawnParticles(imp.x, imp.y, ["#ffd84d", "#ffffff"], 5, 34);
+    }
+    if (imp.giggleCd <= 0) {
+      imp.giggleCd = 2.6;
+      audio.playImpGiggle();
+    }
+    // Phase-dashing OR Fever-ramming directly into the Static Imp bonks it!
+    if (dist < 18 && (pl.dashTimer > 0 || state.feverTimer > 0) && imp.hitFlash <= 0) {
+      damageStaticImp(room, imp, state.feverTimer > 0 ? 2 : 1, dx / dist, dy / dist);
+    }
+    if (imp.timer <= 0 && !imp.defeated) {
+      imp.escaped = true;
+      audio.playRewindZip();
+      spawnParticles(imp.x, imp.y, ["#ff5ce8", "#5ceeff", "#ffe848"], 20, 80);
+      spawnPopup(imp.x, imp.y - 12, "IMP WARPED OUT!", "#ff88dc");
     }
   }
 
@@ -2456,8 +2934,9 @@ function update(dt) {
   checkDoorTransitions();
 
   // Pickups: VHS Tapes, Almond Water, Batteries, Heart-Up Medkits, Brass Tokens, Mysterious Treats!
-  // Smooth Item Magnet (supercharged full-room magnet with MAG-99 VHS Mod!)
-  const magRange = state.vhsMods.phosphor_magnet ? 260 : 44;
+  // Smooth Item Magnet (supercharged full-room magnet with MAG-99 VHS Mod + Phosphor Magnetism Meta-Upgrade!)
+  const magRank = (state.meta.ranks && state.meta.ranks.magnet_coil) || 0;
+  const magRange = state.vhsMods.phosphor_magnet ? 260 : 44 + magRank * 42;
   for (const p of room.pickups) {
     if (p.collected) continue;
     const distP = Math.hypot(pl.x - p.x, pl.y - p.y);
@@ -2515,6 +2994,9 @@ function update(dt) {
         spawnParticles(p.x, p.y, ["#ffe494", "#ff9b42", "#ffffff"], 12, 58);
       } else {
         state.tapesCollected++;
+        state.runStats.tapes = (state.runStats.tapes || 0) + 1;
+        awardTickets(6, p.x, p.y);
+        addCombo(2, p.x, p.y);
         audio.playPickup(true);
         triggerHaptic("pickup");
         state.shake = Math.max(state.shake, 3.0);
@@ -2583,8 +3065,10 @@ function update(dt) {
         state.shake = Math.max(state.shake, 3.0);
         spawnParticles(gs.x, gs.y, ["#5ceeff", "#ff66cc", "#ffe848", "#ffffff"], 26, 86);
         spawnPopup(gs.x, gs.y - 12, "PHANTOM CACHE!!", "#5ceeff");
+        advanceDare("ghost_cache", 1);
         addCombo(2, gs.x, gs.y);
         awardTokens(3, gs.x + 8, gs.y);
+        awardTickets(5);
         room.pickups.push({ type: Math.random() < 0.5 ? "treat" : "almond", x: gs.x, y: gs.y + 8, collected: false });
         showSubtitle("* PHANTOM CACHE REVEALED! Your flashlight materialized a hidden stash (+3 Tokens & supplies)!", 5.2, false);
       }
@@ -2637,6 +3121,25 @@ function update(dt) {
       addCombo(2, e.x, e.y);
       spawnPopup(e.x, e.y - 14, "STATIC STEAL!!", "#c87cff");
       spawnParticles(e.x, e.y, ["#c87cff", "#5ceeff", "#ffffff"], 16, 72);
+      // PHANTOM TURBO Tape Fusion: Ghost-dashing ignites +3.5s FEVER OVERDRIVE!
+      if (state.activeFusions.some((f) => f.id === "phantom_turbo")) {
+        igniteFever(Math.max(state.feverTimer + 2.5, 4.0));
+      }
+    }
+
+    // FEVER OVERDRIVE RAMMING: Running straight into small monsters during Fever zaps them for double loot!
+    if (state.feverTimer > 0 && distToPl < 20) {
+      e.hp = 0;
+      state.hitstop = 0.04;
+      state.shake = Math.max(state.shake, 4.2);
+      audio.playHit(true);
+      spawnParticles(e.x, e.y - 6, ["#ff5ce8", "#5ceeff", "#ffe848", "#ffffff"], 26, 98);
+      spawnPopup(e.x, e.y - 12, "FEVER SMASH!!", "#ff5ce8");
+      addCombo(1, e.x, e.y);
+      advanceDare("zap_3", 1);
+      awardTokens(2, e.x + 8, e.y);
+      awardTickets(2);
+      continue;
     }
 
     // Check if caught inside our bright directional Flashlight Cone!
@@ -3102,7 +3605,11 @@ function syncTouchUI() {
     let ready = false;
     let main = "USE";
     let sub = state.dog.rescued ? "TV / PUP" : "TV / LOG";
-    if (room.vendingMachine && Math.hypot(pl.x - room.vendingMachine.x, pl.y - room.vendingMachine.y) < 48) {
+    if (room.slotMachine && Math.hypot(pl.x - room.slotMachine.x, pl.y - room.slotMachine.y) < 48) {
+      ready = true;
+      main = room.slotMachine.spinning ? "SPINNING" : `SPIN ${room.slotMachine.cost}¢`;
+      sub = `CRT-777 (${state.tokens}¢)`;
+    } else if (room.vendingMachine && Math.hypot(pl.x - room.vendingMachine.x, pl.y - room.vendingMachine.y) < 48) {
       ready = true;
       main = `VEND ${room.vendingMachine.cost}¢`;
       sub = `YOU HAVE ${state.tokens}¢`;
@@ -3247,6 +3754,62 @@ btnPauseNew.addEventListener("click", () => {
   setPaused(false);
   startNewRun(state.dungeon.floorNum, Math.floor(Math.random() * 1e9));
 });
+
+const btnPauseShop = document.getElementById("btn-pause-shop");
+const btnShopClose = document.getElementById("btn-shop-close");
+const btnSummaryRetry = document.getElementById("btn-summary-retry");
+const btnSummaryShop = document.getElementById("btn-summary-shop");
+const btnSummaryFresh = document.getElementById("btn-summary-fresh");
+const btnBezelShop = document.getElementById("btn-bezel-shop");
+
+if (btnPauseShop) {
+  btnPauseShop.addEventListener("click", () => {
+    audio.unlock();
+    setPaused(false);
+    openArcadeShop();
+  });
+}
+if (btnBezelShop) {
+  btnBezelShop.addEventListener("click", () => {
+    audio.unlock();
+    if (state.mode === "title") state.mode = "playing";
+    openArcadeShop();
+  });
+}
+if (btnShopClose) {
+  btnShopClose.addEventListener("click", () => closeArcadeShop());
+}
+if (btnSummaryShop) {
+  btnSummaryShop.addEventListener("click", () => {
+    audio.unlock();
+    openArcadeShop();
+  });
+}
+if (btnSummaryRetry) {
+  btnSummaryRetry.addEventListener("click", () => {
+    audio.unlock();
+    const wasWin = state.mode === "victory";
+    state.mode = "playing";
+    state.runSummaryOpen = false;
+    syncRunSummaryUI();
+    if (wasWin || !state.checkpoint) {
+      startNewRun(0, null, true);
+      if (state.meta.ranks && state.meta.ranks.starter_tape) openVhsDraft(null, "vending");
+    } else {
+      restoreFromCheckpoint();
+    }
+  });
+}
+if (btnSummaryFresh) {
+  btnSummaryFresh.addEventListener("click", () => {
+    audio.unlock();
+    state.mode = "playing";
+    state.runSummaryOpen = false;
+    syncRunSummaryUI();
+    startNewRun(0, null, true);
+    if (state.meta.ranks && state.meta.ranks.starter_tape) openVhsDraft(null, "vending");
+  });
+}
 
 btnTuner.addEventListener("click", () => toggleTuner());
 btnClose.addEventListener("click", () => toggleTuner(false));
@@ -3939,6 +4502,27 @@ if (preview) {
   } else if (preview === "draft") {
     state.tutorial.active = false;
     openVhsDraft(1, "floor");
+  } else if (preview === "shop") {
+    state.tutorial.active = false;
+    state.meta.tickets = Math.max(state.meta.tickets || 0, 48);
+    openArcadeShop();
+  } else if (preview === "fever") {
+    const startR = state.currentRoom;
+    startR.visited = true;
+    state.tokens = 12;
+    state.meta.tickets = Math.max(state.meta.tickets || 0, 36);
+    state.combo = { count: 9, timer: 4.8 };
+    state.feverTimer = 6.8;
+    state.vhsMods = { rewind_buffer: true, static_pinball: true, clown_cartridge: true, carpet_skates: true };
+    state.activeFusions = getActiveFusions(state.vhsMods);
+    startR.staticImp = {
+      x: state.player.x + 48, y: state.player.y - 10, vx: 0, vy: 0,
+      hp: 3, maxHp: 3, timer: 8.4, active: true, escaped: false, defeated: false,
+      dropCd: 1.0, giggleCd: 2.0, hitFlash: 0, phase: 0,
+    };
+    state.popups.push({ x: state.player.x, y: state.player.y - 20, text: "⚡ FEVER OVERDRIVE!! ⚡", color: "#ff5ce8", age: 0.12, life: 1.8 });
+    state.tutorial.active = false;
+    showSubtitle("FEVER OVERDRIVE + CRT-777 SLOT CABINET + GOLDEN STATIC IMP + FLOOR DARES!", 10, false);
   } else if (preview === "showcase") {
     const r = [...state.dungeon.rooms.values()].find((rm) => rm.easterEgg && rm.enemies.length > 0)
       || [...state.dungeon.rooms.values()].find((rm) => rm.easterEgg)

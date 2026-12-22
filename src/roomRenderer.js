@@ -288,12 +288,30 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     drawGhostSwitch(ctx, ROOM_OX + room.ghostSwitch.x, ROOM_OY + room.ghostSwitch.y, room.ghostSwitch, time);
   }
 
+  // CRT-777 BACKROOMS SLOT CABINET
+  if (room.slotMachine) {
+    const sm = room.slotMachine;
+    drawList.push({
+      y: ROOM_OY + sm.y + 8,
+      fn: () => drawSlotMachine(ctx, ROOM_OX + sm.x, ROOM_OY + sm.y, sm, state, time),
+    });
+  }
+
   // ALMOND-MATIC 9000 VENDING MACHINE
   if (room.vendingMachine) {
     const vm = room.vendingMachine;
     drawList.push({
       y: ROOM_OY + vm.y + 8,
       fn: () => drawVendingMachine(ctx, ROOM_OX + vm.x, ROOM_OY + vm.y, vm, state, time),
+    });
+  }
+
+  // GOLDEN STATIC IMP (Mischievous CRT-Head Treasure Goblin!)
+  if (room.staticImp && !room.staticImp.defeated && !room.staticImp.escaped) {
+    const imp = room.staticImp;
+    drawList.push({
+      y: ROOM_OY + imp.y + 7,
+      fn: () => drawStaticImp(ctx, ROOM_OX + imp.x, ROOM_OY + imp.y, imp, time),
     });
   }
 
@@ -2499,20 +2517,37 @@ export function renderCRTOSD(ctx, state, time) {
   // Top-right Minimap (with blinking red Apex Stalker sonar dot!)
   drawMinimap(ctx, state, time);
 
-  // Signal Overdrive HUD Strip: Brass Arcade Tokens + Active Combo Rank + Bootleg VHS Mod Badges!
+  // Signal Overdrive HUD Strip: Brass Arcade Tokens + Ticket Bank + Active Combo/FEVER + Floor Dare + Bootleg VHS Mod Badges!
   ctx.save();
+  // Electric Neon Rim Glow during FEVER OVERDRIVE!
+  if (state.feverTimer > 0) {
+    const fCol = Math.floor(time * 12) % 2 === 0 ? "#ff5ce8" : "#5ceeff";
+    ctx.strokeStyle = fCol;
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(10, 8, BASE_W - 20, BASE_H - 16);
+    ctx.fillStyle = "rgba(18, 6, 30, 0.88)";
+    ctx.fillRect(BASE_W / 2 - 64, 11, 128, 12);
+    ctx.strokeStyle = "#ffe848";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(BASE_W / 2 - 64, 11, 128, 12);
+    ctx.font = "bold 7.2px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffe848";
+    ctx.fillText(`⚡ FEVER OVERDRIVE ${state.feverTimer.toFixed(1)}s ⚡`, BASE_W / 2, 19.5);
+  }
+
   const comboRank = state.combo ? getComboRank(state.combo.count) : { mult: 1, label: "" };
-  ctx.font = "bold 7px monospace";
+  ctx.font = "bold 6.8px monospace";
   ctx.textAlign = "right";
-  ctx.fillStyle = "rgba(8, 6, 18, 0.78)";
-  ctx.fillRect(BASE_W - 142, 11, 44, 12);
+  ctx.fillStyle = "rgba(8, 6, 18, 0.82)";
+  ctx.fillRect(BASE_W - 156, 11, 58, 12);
   ctx.fillStyle = "#ffd84d";
-  ctx.fillText(`¢ ${state.tokens || 0}`, BASE_W - 102, 20);
+  ctx.fillText(`¢${state.tokens || 0} ★${(state.meta && state.meta.tickets) || 0}`, BASE_W - 101, 20);
   if (comboRank.mult >= 2) {
-    ctx.fillStyle = "rgba(8, 6, 18, 0.84)";
-    ctx.fillRect(BASE_W - 142, 25, 44, 11);
+    ctx.fillStyle = "rgba(8, 6, 18, 0.86)";
+    ctx.fillRect(BASE_W - 156, 25, 58, 11);
     ctx.fillStyle = comboRank.color;
-    ctx.fillText(`x${comboRank.mult} HOT!`, BASE_W - 102, 33);
+    ctx.fillText(state.feverTimer > 0 ? "FEVER x5!" : `x${comboRank.mult} HOT!`, BASE_W - 101, 33);
   }
   const ownedCodes = VHS_MODS.filter((m) => state.vhsMods && state.vhsMods[m.id]).slice(0, 4);
   if (ownedCodes.length > 0) {
@@ -2530,6 +2565,21 @@ export function renderCRTOSD(ctx, state, time) {
       ctx.fillText(m.code, bx + 3, 45.8);
       bx += bw + 3;
     }
+  }
+  // Compact Floor Bonus Dare Pill (top-center under header when Fever isn't active)
+  if (state.floorDare && !state.floorDare.done && state.mode === "playing" && state.feverTimer <= 0) {
+    const fd = state.floorDare;
+    const dareTxt = `★ DARE: ${fd.desc} (${fd.progress}/${fd.goal})`;
+    ctx.font = "bold 5.8px monospace";
+    ctx.textAlign = "center";
+    const dw = ctx.measureText(dareTxt).width + 10;
+    ctx.fillStyle = "rgba(10, 8, 22, 0.82)";
+    ctx.fillRect(Math.round(BASE_W / 2 - dw / 2), 39, Math.round(dw), 9);
+    ctx.strokeStyle = "rgba(255, 226, 88, 0.55)";
+    ctx.lineWidth = 0.7;
+    ctx.strokeRect(Math.round(BASE_W / 2 - dw / 2) + 0.4, 39.4, Math.round(dw) - 0.8, 8.2);
+    ctx.fillStyle = "#ffe878";
+    ctx.fillText(dareTxt, BASE_W / 2, 45.8);
   }
   ctx.restore();
 
@@ -4292,5 +4342,107 @@ function drawRubberDuck(ctx, dx, dy, toy, time) {
     ctx.fillStyle = "#ffe848";
     ctx.fillText("♪ LURE!", Math.round(dx), Math.round(dy - 11 + bob));
   }
+  ctx.restore();
+}
+
+function drawSlotMachine(ctx, sx, sy, sm, state, time) {
+  const close = state && Math.hypot(state.player.x - sm.x, state.player.y - sm.y) < 48;
+  const flash = sm.flashTimer > 0 && Math.floor(time * 16) % 2 === 0;
+  ctx.save();
+  const g = ctx.createRadialGradient(sx, sy - 6, 3, sx, sy - 6, 32);
+  g.addColorStop(0, flash ? "rgba(255, 232, 72, 0.78)" : "rgba(255, 92, 232, 0.44)");
+  g.addColorStop(0.6, "rgba(255, 212, 72, 0.2)");
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(sx - 32, sy - 38, 64, 64);
+
+  const x = Math.round(sx + (sm.spinning ? Math.sin(time * 60) * 1.1 : 0));
+  const y = Math.round(sy);
+  ctx.fillStyle = "rgba(8, 6, 16, 0.48)";
+  ctx.fillRect(x - 12, y + 6, 24, 5);
+  // Neon magenta-gold retro slot cabinet!
+  ctx.fillStyle = "#3a163e";
+  ctx.fillRect(x - 11, y - 22, 22, 30);
+  ctx.strokeStyle = flash ? "#ffffff" : "#ff88dc";
+  ctx.lineWidth = 1.3;
+  ctx.strokeRect(x - 10.5, y - 21.5, 21, 29);
+  // Top marquee "777"
+  ctx.fillStyle = "#ffe848";
+  ctx.fillRect(x - 9, y - 20, 18, 5.5);
+  ctx.font = "bold 5px monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#220a24";
+  ctx.fillText("CRT-777", x, y - 15.6);
+  // 3 Spinning Reels Window!
+  ctx.fillStyle = "#0e101c";
+  ctx.fillRect(x - 9, y - 13, 18, 10);
+  const reels = sm.reels || ["7", "🦆", "♥"];
+  ctx.font = "bold 6.5px monospace";
+  for (let i = 0; i < 3; i++) {
+    ctx.fillStyle = "#1d2236";
+    ctx.fillRect(x - 8 + i * 5.6, y - 12, 4.8, 8);
+    ctx.fillStyle = reels[i] === "7" ? "#ffe848" : reels[i] === "♥" ? "#ff5272" : "#5ceeff";
+    ctx.fillText(reels[i], x - 5.6 + i * 5.6, y - 5.8);
+  }
+  // Pull-lever arm on right side!
+  const leverY = sm.spinning ? y - 4 : y - 14;
+  ctx.strokeStyle = "#d8e4f0";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(x + 11, y - 8); ctx.lineTo(x + 14.5, leverY); ctx.stroke();
+  ctx.fillStyle = "#ff3b52";
+  ctx.beginPath(); ctx.arc(x + 14.5, leverY, 2.3, 0, Math.PI * 2); ctx.fill();
+
+  const label = sm.spinsLeft <= 0 ? "MAXED" : sm.spinning ? "SPINNING..." : close ? `[E] SPIN ${sm.cost}¢` : `SLOTS ${sm.cost}¢`;
+  ctx.font = "bold 5.8px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
+  ctx.fillRect(Math.round(x - tw / 2), y - 32, Math.round(tw), 8.5);
+  ctx.fillStyle = close ? "#ffe848" : "#ff9ce8";
+  ctx.fillText(label, x, y - 25.8);
+  ctx.restore();
+}
+
+function drawStaticImp(ctx, ix, iy, imp, time) {
+  const hop = Math.abs(Math.sin(time * 18 + imp.phase)) * -4.2;
+  ctx.save();
+  // Golden Treasure Goblin Aura!
+  const g = ctx.createRadialGradient(ix, iy - 4, 2, ix, iy - 4, 22);
+  g.addColorStop(0, "rgba(255, 226, 68, 0.68)");
+  g.addColorStop(0.55, "rgba(255, 92, 232, 0.28)");
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(ix - 22, iy - 26, 44, 44);
+
+  const x = Math.round(ix);
+  const y = Math.round(iy + hop);
+  ctx.fillStyle = "rgba(8, 6, 16, 0.4)";
+  ctx.fillRect(Math.round(ix - 5), Math.round(iy + 4), 10, 3);
+  // Gold sack slung on back!
+  ctx.fillStyle = "#d8921c";
+  ctx.beginPath(); ctx.arc(x - 5, y - 4, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ffe848";
+  ctx.fillRect(x - 6, y - 6, 2, 2);
+  // Little neon body & CRT TV head with mischievous grinning screen!
+  ctx.fillStyle = imp.hitFlash > 0 ? "#ffffff" : "#ff5ce8";
+  ctx.fillRect(x - 3, y - 3, 6, 6);
+  ctx.fillStyle = "#ffe848";
+  ctx.fillRect(x - 5, y - 12, 10, 8);
+  ctx.fillStyle = "#101828";
+  ctx.fillRect(x - 3.5, y - 10.5, 7, 5);
+  ctx.fillStyle = "#5ceeff";
+  ctx.fillRect(x - 2.2, y - 9.2, 1.5, 1.5);
+  ctx.fillRect(x + 0.8, y - 9.2, 1.5, 1.5);
+  ctx.fillRect(x - 1.5, y - 7, 3, 1);
+
+  // Countdown escape tag!
+  const tag = `IMP ${Math.ceil(imp.timer)}s!`;
+  ctx.font = "bold 5.6px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(tag).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.86)";
+  ctx.fillRect(Math.round(ix - tw / 2), Math.round(iy - 25), Math.round(tw), 8);
+  ctx.fillStyle = "#ffe848";
+  ctx.fillText(tag, Math.round(ix), Math.round(iy - 19));
   ctx.restore();
 }

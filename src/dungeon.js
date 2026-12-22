@@ -530,6 +530,51 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     }
   }
 
+  // 6. CRT-777 BACKROOMS SLOT CABINET (Risk/Reward 2¢ spins for Mega Jackpots, Duck Storms & Static Imps!)
+  const slotRoom =
+    gadgetPool.find((r) => r.role === "start" && levelConfig.num === 0) ||
+    gadgetPool.find((r) => r !== vendRoom && r !== phoneRoom && !r.upgradePedestal && !r.rescueDog) ||
+    gadgetPool[0];
+  if (slotRoom) {
+    const sc = 1;
+    const sr = 1;
+    slotRoom.grid[sr][sc] = TILE.FLOOR;
+    slotRoom.slotMachine = {
+      x: sc * TILE_SIZE + TILE_SIZE / 2,
+      y: sr * TILE_SIZE + TILE_SIZE / 2 + 2,
+      cost: 2,
+      spinsLeft: 4,
+      spinning: false,
+      spinTimer: 0,
+      reels: ["7", "🦆", "♥"],
+      pendingOutcome: null,
+      flashTimer: 0,
+    };
+  }
+
+  // 7. GOLDEN STATIC IMP (Mischievous Treasure Goblin carrying a bag of Coins & Arcade Tickets!)
+  if (levelConfig.num === 0 || rng() < 0.78) {
+    const impRoom = gadgetPool.find((r) => r.role !== "start" && !r.rescueDog && !r.upgradePedestal) || gadgetPool[1];
+    if (impRoom) {
+      impRoom.staticImp = {
+        x: Math.floor(ROOM_COLS / 2) * TILE_SIZE + TILE_SIZE / 2,
+        y: Math.floor(ROOM_ROWS / 2) * TILE_SIZE + TILE_SIZE / 2 - 14,
+        vx: 0,
+        vy: 0,
+        hp: 3,
+        maxHp: 3,
+        timer: 11.5,
+        active: false,
+        escaped: false,
+        defeated: false,
+        dropCd: 0.75,
+        giggleCd: 1.2,
+        hitFlash: 0,
+        phase: rng() * 6,
+      };
+    }
+  }
+
   // GUARANTEE EVERY DEAD-END ROOM (1 door only) HAS A PURPOSEFUL REWARD OR STORY BEAT!
   for (const r of rooms.values()) {
     const doorCount = (r.doors.N ? 1 : 0) + (r.doors.S ? 1 : 0) + (r.doors.E ? 1 : 0) + (r.doors.W ? 1 : 0);
@@ -1039,6 +1084,8 @@ function buildRoomInterior(room, rng, levelConfig) {
   room.bouncePads = [];
   room.confetti = [];
   room.vendingMachine = null;
+  room.slotMachine = null;
+  room.staticImp = null;
   room.payphone = null;
   room.ghostSwitch = null;
   room.phantomMural = null;

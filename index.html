@@ -32,6 +32,33 @@
             <div id="vhs-draft-cards" class="vhs-draft-cards"></div>
           </div>
         </div>
+        <div id="arcade-shop-overlay" class="hidden" role="dialog" aria-label="Arcade Ticket Upgrade Shop">
+          <div class="shop-box">
+            <div class="shop-head">
+              <div>
+                <div class="shop-title">EXT3 // ARCADE TICKET SHOP</div>
+                <div class="shop-sub">PERMANENT META-UPGRADES KEPT ACROSS EVERY RUN!</div>
+              </div>
+              <div class="shop-head-right">
+                <span id="arcade-shop-tickets" class="shop-ticket-pill">★ 0 TICKETS</span>
+                <button id="btn-shop-close" type="button" class="primary-btn">BACK</button>
+              </div>
+            </div>
+            <div id="arcade-shop-grid" class="shop-grid"></div>
+          </div>
+        </div>
+        <div id="run-summary-overlay" class="hidden" role="dialog" aria-label="Run Summary">
+          <div class="summary-box">
+            <div id="summary-title" class="summary-title">EXT3 // SIGNAL LOST</div>
+            <div id="summary-sub" class="summary-sub">ARCADE TICKET BANK: ★ 0</div>
+            <div id="summary-stats" class="summary-stats"></div>
+            <div class="summary-actions">
+              <button id="btn-summary-shop" type="button" class="shop-cta-btn">★ UPGRADE SHOP</button>
+              <button id="btn-summary-retry" type="button" class="primary-btn">PLAY AGAIN</button>
+              <button id="btn-summary-fresh" type="button" class="ghost-btn">FRESH FLOOR 00</button>
+            </div>
+          </div>
+        </div>
         <div id="pause-overlay" class="hidden">
           <div class="pause-card">
             <div class="pause-head">
@@ -72,6 +99,7 @@
             </div>
 
             <div class="pause-footer">
+              <button id="btn-pause-shop" type="button" class="primary-btn">★ ARCADE SHOP</button>
               <button id="btn-replay-tut" type="button">REPLAY TUTORIAL</button>
               <button id="btn-pause-touch" type="button">TOUCH PAD: AUTO</button>
               <button id="btn-pause-tuner" type="button">CRT TUNER [TAB]</button>
@@ -142,6 +170,7 @@
           <span>HOLD F: TACTICAL LIGHT</span>
           <span>E: USE / VHS TV</span>
           <span>T: ITEM</span>
+          <button id="btn-bezel-shop" type="button">★ SHOP</button>
           <button id="btn-pause" type="button">ESC: PAUSE / HELP</button>
           <button id="btn-tuner" type="button">TAB: CRT TUNER</button>
         </div>

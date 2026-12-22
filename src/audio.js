@@ -1814,4 +1814,104 @@ export class LiminalAudio {
       o.start(now + off); o.stop(now + off + 0.1);
     });
   }
+
+  playSlotTick() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "square";
+    o.frequency.setValueAtTime(980 + Math.random() * 260, now);
+    g.gain.setValueAtTime(0.075, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+    o.connect(g); g.connect(this.master);
+    o.start(now); o.stop(now + 0.036);
+  }
+
+  playJackpot() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const fanfare = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093.0];
+    fanfare.forEach((f, i) => {
+      const off = i * 0.055;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = i % 2 === 0 ? "triangle" : "sine";
+      o.frequency.setValueAtTime(f, now + off);
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(0.16, now + off + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + off + 0.42);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.45);
+    });
+  }
+
+  playFeverIgnite() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [440, 554.37, 659.25, 880, 1108.73].forEach((f, i) => {
+      const off = i * 0.04;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sawtooth";
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 2400;
+      o.frequency.setValueAtTime(f, now + off);
+      o.frequency.exponentialRampToValueAtTime(f * 1.06, now + off + 0.25);
+      g.gain.setValueAtTime(0.095, now + off);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + off + 0.36);
+      o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.38);
+    });
+  }
+
+  playImpGiggle() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [880, 1080, 960, 1240].forEach((f, i) => {
+      const off = i * 0.065;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(f, now + off);
+      o.frequency.exponentialRampToValueAtTime(f * 1.18, now + off + 0.05);
+      g.gain.setValueAtTime(0.11, now + off);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.065);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.07);
+    });
+  }
+
+  playDareComplete() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [587.33, 739.99, 880, 1174.66].forEach((f, i) => {
+      const off = i * 0.065;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(f, now + off);
+      g.gain.setValueAtTime(0.16, now + off);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.32);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.34);
+    });
+  }
+
+  playShopBuy() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [987.77, 1318.5, 1975.5].forEach((f, i) => {
+      const off = i * 0.05;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(f, now + off);
+      g.gain.setValueAtTime(0.15, now + off);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.24);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.26);
+    });
+  }
 }

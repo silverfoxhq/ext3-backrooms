@@ -240,14 +240,49 @@ try {
   }
 } catch {}
 
+function getMaxSelectableLevel() {
+  const best = (state.meta && state.meta.bestFloor) || 0;
+  return best > 20 ? 99 : Math.max(0, best);
+}
+
 function syncLevelDialUI(levelNum) {
   const slider = document.getElementById("opt-level");
   const label = document.getElementById("val-level");
   const tLbl = document.getElementById("t-lbl-lvl");
+  const prevBtn = document.getElementById("t-btn-lvl-prev");
+  const nextBtn = document.getElementById("t-btn-lvl-next");
+  const maxUnlocked = getMaxSelectableLevel();
   const code = `LV${String(levelNum).padStart(2, "0")}`;
-  if (slider) slider.value = String(levelNum);
-  if (label) label.textContent = code;
+  if (slider) {
+    slider.max = String(maxUnlocked);
+    slider.value = String(Math.min(levelNum, maxUnlocked));
+  }
+  if (label) {
+    label.textContent = maxUnlocked >= 99 ? `${code} (ALL)` : `${code}/${String(maxUnlocked).padStart(2, "0")}`;
+  }
   if (tLbl) tLbl.textContent = code;
+  if (prevBtn) prevBtn.style.opacity = levelNum <= 0 ? "0.35" : "1";
+  if (nextBtn) nextBtn.style.opacity = levelNum >= maxUnlocked ? "0.35" : "1";
+}
+
+function tryJumpToLevel(targetLvl) {
+  const maxUnlocked = getMaxSelectableLevel();
+  const clamped = Math.max(0, Math.min(99, Math.round(targetLvl)));
+  if (clamped > maxUnlocked) {
+    audio.playHit(false);
+    const curMaxStr = `LV${String(maxUnlocked).padStart(2, "0")}`;
+    const nextStr = `LV${String(maxUnlocked + 1).padStart(2, "0")}`;
+    showSubtitle(
+      `* ${nextStr} is locked! Beat ${curMaxStr} through the Exit CRT TV to unlock it.\n  (Get past Level 20 to unlock ALL 00–99 levels!)`,
+      5.0,
+      false
+    );
+    syncLevelDialUI(state.dungeon ? state.dungeon.floorNum : 0);
+    return false;
+  }
+  state.mode = "playing";
+  startNewRun(clamped);
+  return true;
 }
 
 const SAVE_KEY = "ext3_save_v1";
@@ -308,7 +343,7 @@ function restoreFromCheckpoint() {
 
 state.checkpoint = loadCheckpoint();
 
-function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false) {
+function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, skipMetaUnlock = false) {
   const clamped = Math.max(0, Math.min(99, Math.floor(levelNum)));
   const dungeon = generateDungeon(clamped, customSeed);
   const cfg = dungeon.levelConfig;
@@ -350,9 +385,13 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false) {
     state.runStats = { ticketsEarned: 0, strikes: 0, maxCombo: 0, tapes: 0, imps: 0, highestFloor: 0 };
   }
   if (clamped > (state.runStats.highestFloor || 0)) state.runStats.highestFloor = clamped;
-  if (clamped > (state.meta.bestFloor || 0)) {
+  if (!skipMetaUnlock && clamped > (state.meta.bestFloor || 0)) {
+    const prevBest = state.meta.bestFloor || 0;
     state.meta.bestFloor = clamped;
     saveMeta(state.meta);
+    if (prevBest <= 20 && clamped > 20) {
+      setTimeout(() => showSubtitle("* ★ YOU PASSED LEVEL 20! ALL 00–99 LEVELS ARE NOW UNLOCKED IN THE LEVEL PICKER!", 6.5, true), 400);
+    }
   }
 
   const metaRanks = state.meta.ranks || {};
@@ -3987,10 +4026,13 @@ bindSlider(
   "val-level",
   (v) => {
     audio.unlock();
-    state.mode = "playing";
-    startNewRun(Math.round(v));
+    tryJumpToLevel(Math.round(v));
   },
-  (v) => `LV${String(Math.round(v)).padStart(2, "0")}`
+  (v) => {
+    const maxU = getMaxSelectableLevel();
+    const code = `LV${String(Math.round(v)).padStart(2, "0")}`;
+    return maxU >= 99 ? `${code} (ALL)` : `${code}/${String(maxU).padStart(2, "0")}`;
+  }
 );
 bindSlider(
   "opt-res",
@@ -4061,8 +4103,8 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "ShiftLeft" || e.code === "ShiftRight") triggerDash();
   if (e.code === "KeyE") triggerInteract();
   if (e.code === "KeyT") triggerDogTreat();
-  if (e.code === "BracketLeft") startNewRun(Math.max(0, state.dungeon.floorNum - 1));
-  if (e.code === "BracketRight") startNewRun(Math.min(99, state.dungeon.floorNum + 1));
+  if (e.code === "BracketLeft") tryJumpToLevel(state.dungeon.floorNum - 1);
+  if (e.code === "BracketRight") tryJumpToLevel(state.dungeon.floorNum + 1);
 });
 
 window.addEventListener("keyup", (e) => {
@@ -4374,15 +4416,13 @@ if (tBtnTuner) {
 if (tBtnLvlPrev) {
   tBtnLvlPrev.addEventListener("click", () => {
     audio.unlock();
-    state.mode = "playing";
-    startNewRun(Math.max(0, state.dungeon.floorNum - 1));
+    tryJumpToLevel(state.dungeon.floorNum - 1);
   });
 }
 if (tBtnLvlNext) {
   tBtnLvlNext.addEventListener("click", () => {
     audio.unlock();
-    state.mode = "playing";
-    startNewRun(Math.min(99, state.dungeon.floorNum + 1));
+    tryJumpToLevel(state.dungeon.floorNum + 1);
   });
 }
 if (tBtnMute) {
@@ -4420,7 +4460,7 @@ const preview = params.get("preview");
 const touchParam = params.get("touch");
 applyTouchMode(touchParam === "1" ? "on" : touchParam === "0" ? "off" : "auto");
 if (lvlParam !== null) {
-  startNewRun(parseInt(lvlParam, 10) || 0);
+  startNewRun(parseInt(lvlParam, 10) || 0, null, false, Boolean(preview));
   state.tearBoost = 0;
 }
 if (preview) {

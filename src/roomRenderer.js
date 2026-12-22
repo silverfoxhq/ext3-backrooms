@@ -4261,6 +4261,47 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
     });
   }
 
+  // White-Streak Guy's adorable pettable GOLDEN RETRIEVER always waiting happily in his front yard!
+  drawList.push({
+    y: ROOM_OY + (sg.dogY || 155) + 6,
+    fn: () => {
+      const dx = ROOM_OX + (sg.dogX || 70);
+      const dy = ROOM_OY + (sg.dogY || 155);
+      const petExcited = sg.dogBubbleTimer > 0;
+      const wag = Math.sin(time * (petExcited ? 28 : 16)) * (petExcited ? 3.5 : 2.5);
+      const hop = petExcited ? Math.abs(Math.sin(time * 14)) * -2 : 0;
+      const closeDog = state && Math.hypot(state.player.x - (sg.dogX || 70), state.player.y - (sg.dogY || 155)) < 40;
+      ctx.fillStyle = "rgba(8, 10, 12, 0.34)";
+      ctx.fillRect(dx - 7, dy + 3, 14, 3);
+      // Wagging golden tail
+      ctx.strokeStyle = "#e8a838";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(dx + 5, dy - 1 + hop);
+      ctx.lineTo(dx + 9, dy - 5 + wag + hop);
+      ctx.stroke();
+      // Golden body & legs
+      ctx.fillStyle = "#e8a838";
+      ctx.fillRect(dx - 6, Math.round(dy - 3 + hop), 12, 6);
+      ctx.fillStyle = "#d49024";
+      ctx.fillRect(dx - 5, Math.round(dy + 2 + hop), 2.2, 3.5);
+      ctx.fillRect(dx + 3, Math.round(dy + 2 + hop), 2.2, 3.5);
+      // Fluffy golden head, floppy ear, black nose & happy pink tongue!
+      ctx.fillStyle = "#f4c252";
+      ctx.fillRect(dx - 9.5, Math.round(dy - 7 + hop), 6.5, 5.5);
+      ctx.fillStyle = "#cc8420";
+      ctx.fillRect(dx - 5, Math.round(dy - 6 + hop), 2.5, 4);
+      ctx.fillStyle = "#181414";
+      ctx.fillRect(dx - 10, Math.round(dy - 4.5 + hop), 1.8, 1.5);
+      ctx.fillRect(dx - 7.8, Math.round(dy - 6 + hop), 1.2, 1.2);
+      ctx.fillStyle = "#ff789c";
+      ctx.fillRect(dx - 9.2, Math.round(dy - 2.8 + hop), 1.5, 1.8);
+
+      if (sg.dogBubbleTimer > 0) drawBubble(dx, dy - 14, sg.dogBubble, "#ff9ce8");
+      else if (closeDog) drawBubble(dx, dy - 14, "[E] PET DOG", "#7cf6ff");
+    },
+  });
+
   // NEIGHBOR 4 (Lower-Right House): Blond Guy ("Bubba") + Happy Wagging Golden Retriever!
   const bg = nb.blondGuy || { x: 204, y: 152, dogX: 224, dogY: 155, phase: "idle", timer: 0, wetPants: false, bubble: "", bubbleTimer: 0 };
   drawList.push({

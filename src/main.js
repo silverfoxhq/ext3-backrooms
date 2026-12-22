@@ -1490,6 +1490,9 @@ function triggerInteract() {
       if (nb.streakGuy && nb.streakGuy.insideTimer <= 0) {
         targets.push({ kind: "streakGuy", d: Math.hypot(pl.x - nb.streakGuy.x, pl.y - nb.streakGuy.y) });
       }
+      if (nb.streakGuy && typeof nb.streakGuy.dogX === "number") {
+        targets.push({ kind: "streakDog", d: Math.hypot(pl.x - nb.streakGuy.dogX, pl.y - nb.streakGuy.dogY) });
+      }
       if (nb.blondGuy && nb.blondGuy.phase === "idle") {
         const bd = Math.min(
           Math.hypot(pl.x - nb.blondGuy.x, pl.y - nb.blondGuy.y),
@@ -1592,6 +1595,20 @@ function triggerInteract() {
           spawnParticles(46, 152, ["#ffe848", "#5ceeff", "#ff74c4"], 16, 68);
           showSubtitle("* He pulls out a guitar and LEAPS right onto the roof of his house, shredding a sunny Bright Oaks solo! ♪♫", 5.4, false);
         }
+        return;
+      }
+
+      if (closest.kind === "streakDog") {
+        const sg = nb.streakGuy;
+        sg.dogBubble = "♥ GOOD BOY!";
+        sg.dogBubbleTimer = 3.0;
+        pl.sanity = Math.min(100, pl.sanity + 4);
+        state.visorEmote = { mood: "happy", timer: 1.6 };
+        audio.playDogHappy();
+        triggerHaptic("pickup");
+        spawnParticles(sg.dogX, sg.dogY - 6, ["#ff74b8", "#ffe866", "#ffffff"], 12, 50);
+        spawnPopup(sg.dogX, sg.dogY - 12, "GOOD BOY! ♥", "#ff88c8");
+        showSubtitle("* You pet the golden retriever: \"Good boy!\" (+4 Sanity — his tail is wagging at lightspeed!)", 4.2, false);
         return;
       }
 
@@ -2698,6 +2715,7 @@ function update(dt) {
       }
       if (sg) {
         sg.bubbleTimer = Math.max(0, (sg.bubbleTimer || 0) - dt);
+        sg.dogBubbleTimer = Math.max(0, (sg.dogBubbleTimer || 0) - dt);
         if (sg.insideTimer > 0) {
           sg.insideTimer = Math.max(0, sg.insideTimer - dt);
           if (sg.insideTimer <= 0) {
@@ -4039,11 +4057,13 @@ function syncTouchUI() {
       const dFat = nb?.fatGuy ? Math.hypot(pl.x - nb.fatGuy.x, pl.y - nb.fatGuy.y) : 999;
       const dBoy = nb?.fireBoy ? Math.hypot(pl.x - nb.fireBoy.x, pl.y - nb.fireBoy.y) : 999;
       const dStr = nb?.streakGuy && nb.streakGuy.insideTimer <= 0 ? Math.hypot(pl.x - nb.streakGuy.x, pl.y - nb.streakGuy.y) : 999;
+      const dStrDog = nb?.streakGuy && typeof nb.streakGuy.dogX === "number" ? Math.hypot(pl.x - nb.streakGuy.dogX, pl.y - nb.streakGuy.dogY) : 999;
       const dBl = nb?.blondGuy && nb.blondGuy.phase === "idle" ? Math.min(Math.hypot(pl.x - nb.blondGuy.x, pl.y - nb.blondGuy.y), Math.hypot(pl.x - nb.blondGuy.dogX, pl.y - nb.blondGuy.dogY)) : 999;
-      const best = Math.min(dFire, dFat, dBoy, dStr, dBl);
+      const best = Math.min(dFire, dFat, dBoy, dStr, dStrDog, dBl);
       if (best < 48) {
         ready = true;
         if (best === dFire) { main = "FIRE!"; sub = "INSPECT"; }
+        else if (best === dStrDog) { main = "PET ♥"; sub = "GOOD BOY"; }
         else { main = "TALK!"; sub = "NEIGHBOR"; }
         return true;
       }

@@ -1513,24 +1513,24 @@ function triggerInteract() {
         if (step === 0) {
           fg.bubble = "I'LL CUT YOU!";
           fg.bubbleTimer = 3.2;
-          audio.playNeighborVoice("deep", 4);
-          audio.playKnifeShing();
+          audio.playNeighborVoice("deep", "I'll cut you!");
+          setTimeout(() => audio.playKnifeShing(), 360);
           triggerHaptic("pulse");
           spawnParticles(fg.x, fg.y - 10, ["#ffffff", "#d8e6f4"], 8, 52);
           showSubtitle("* Neighbor: \"I'll cut you!\"", 4.2, false);
         } else if (step === 1) {
           fg.bubble = "HEY, HEY, HEY!";
           fg.bubbleTimer = 3.2;
-          audio.playNeighborVoice("deep", 3);
-          audio.playJollyHey();
+          audio.playNeighborVoice("deep", "Hey, hey, hey!");
+          setTimeout(() => audio.playJollyHey(), 320);
           triggerHaptic("pickup");
           showSubtitle("* Neighbor: \"Hey, hey, hey!\"", 4.2, false);
         } else {
           fg.bubble = "GREEN LANTERN'S LIGHT!!";
           fg.bubbleTimer = 4.4;
           fg.lanternTimer = 4.4;
-          audio.playNeighborVoice("deep", 6);
-          audio.playGreenLantern();
+          audio.playNeighborVoice("deep", "Beware my power, Green Lantern's light!!");
+          setTimeout(() => audio.playGreenLantern(), 420);
           triggerHaptic("rescue");
           state.shake = Math.max(state.shake, 3.0);
           spawnParticles(fg.x, fg.y - 14, ["#2eff7a", "#9effbe", "#ffffff"], 26, 86);
@@ -1547,21 +1547,21 @@ function triggerInteract() {
         if (step === 0) {
           fb.bubble = "WHERE IS BUBBA?";
           fb.bubbleTimer = 3.2;
-          audio.playNeighborVoice("monotone", 5);
+          audio.playNeighborVoice("monotone", "Where is Bubba?");
           showSubtitle("* Hoodie Kid: \"Where is Bubba?\"", 4.2, false);
         } else if (step === 1) {
           fb.bubble = "GOATS IN THE WOODS...";
           fb.bubbleTimer = 3.4;
-          audio.playNeighborVoice("monotone", 6);
-          audio.playGoatBleat();
+          audio.playNeighborVoice("monotone", "Careful, there's goats in the woods.");
+          setTimeout(() => audio.playGoatBleat(), 480);
           showSubtitle("* Hoodie Kid: \"Careful, there's goats in the woods...\"", 4.6, false);
         } else {
           fb.bubble = "THE HEART OF THE CARDS!!";
           fb.bubbleTimer = 3.8;
           fb.duelTimer = 3.8;
           fb.slamImpact = 1.0;
-          audio.playNeighborVoice("monotone", 5);
-          audio.playDuelSlam();
+          audio.playNeighborVoice("monotone", "The heart of the cards!");
+          setTimeout(() => audio.playDuelSlam(), 340);
           triggerHaptic("vhs");
           state.shake = Math.max(state.shake, 5.2);
           state.pulses.push({ x: fb.x + 8, y: fb.y + 4, age: 0, life: 0.42, maxR: 54, echo: true });
@@ -1581,15 +1581,15 @@ function triggerInteract() {
           sg.bubbleTimer = 2.0;
           sg.insideTimer = 5.0;
           sg.hasCereal = false;
-          audio.playNeighborVoice("glitch", 6);
-          audio.playDoorStep();
+          audio.playNeighborVoice("glitch", "I'm gonna have a bowl of cereal.");
+          setTimeout(() => audio.playDoorStep(), 460);
           spawnParticles(sg.x, sg.y, ["#d8e4f0", "#ffffff"], 8, 36);
           showSubtitle("* White-Streak Guy: \"I'm gonna have a bowl of cereal.\"\n  He steps inside his house... (Wait 5 seconds!)", 5.2, false);
         } else if (step === 1) {
           sg.bubble = "PhD IN LIFE.";
           sg.bubbleTimer = 3.4;
-          audio.playNeighborVoice("glitch", 5);
-          audio.playWisdomChord();
+          audio.playNeighborVoice("glitch", "I got my PhD in life.");
+          setTimeout(() => audio.playWisdomChord(), 420);
           showSubtitle("* White-Streak Guy: \"I got my PhD in life.\"", 4.4, false);
         } else {
           sg.bubble = "♪ ROOFTOP SOLO!! ♫";
@@ -1597,8 +1597,8 @@ function triggerInteract() {
           sg.guitarTimer = 5.0;
           sg.noteCd = 0.08;
           sg.notes = [];
-          audio.playNeighborVoice("glitch", 4);
-          audio.playGuitarRiff();
+          audio.playNeighborVoice("glitch", "Check this out!!");
+          setTimeout(() => audio.playGuitarRiff(), 320);
           triggerHaptic("pickup");
           spawnParticles(46, 152, ["#ffe848", "#5ceeff", "#ff74c4"], 16, 68);
           showSubtitle("* He pulls out a guitar and LEAPS right onto the roof of his house, shredding a sunny Bright Oaks solo! ♪♫", 5.4, false);
@@ -1627,12 +1627,12 @@ function triggerInteract() {
         if (step === 0) {
           bg.bubble = "WANNA PLAY GAMES?";
           bg.bubbleTimer = 3.2;
-          audio.playNeighborVoice("twangy", 5);
+          audio.playNeighborVoice("twangy", "Wanna come hang out and play video games?");
           showSubtitle("* Blond Guy: \"Wanna come hang out and play video games?\"", 4.2, false);
         } else if (step === 1) {
           bg.bubble = "I'M FIRST PLAYER!";
           bg.bubbleTimer = 3.2;
-          audio.playNeighborVoice("twangy", 4);
+          audio.playNeighborVoice("twangy", "I'm first player!");
           showSubtitle("* Blond Guy: \"I'm first player!\"", 4.2, false);
         } else {
           // 3rd talk: "I gotta pee!" -> shoves you back -> pees on grass (4s) -> turns & says "I'm Bubba." (!) -> cries, wets pants, runs inside for 10s!
@@ -1649,9 +1649,8 @@ function triggerInteract() {
           pl.x = Math.max(18, Math.min(ROOM_W - 18, pl.x + (sdx / sd) * 34));
           pl.y = Math.max(18, Math.min(ROOM_H - 18, pl.y + (sdy / sd) * 34));
           state.shake = Math.max(state.shake, 3.0);
-          audio.playNeighborVoice("twangy", 4);
-          audio.playFurnitureScrape();
-          audio.playPeeStream();
+          audio.playNeighborVoice("twangy", "I gotta pee!");
+          setTimeout(() => { audio.playFurnitureScrape(); audio.playPeeStream(); }, 340);
           triggerHaptic("pulse");
           spawnParticles(pl.x, pl.y, ["#ffffff", "#ffe866"], 8, 46);
           showSubtitle("* Blond Guy: \"I gotta pee!\"\n  He shoves you back a few steps and starts peeing on the grass...", 4.5, false);
@@ -2732,7 +2731,7 @@ function update(dt) {
             sg.bubble = "MMM, CEREAL!";
             sg.bubbleTimer = 3.4;
             audio.playDoorStep();
-            audio.playNeighborVoice("glitch", 4);
+            setTimeout(() => audio.playNeighborVoice("glitch", "Mmm, cereal!"), 180);
             spawnParticles(sg.x, sg.y - 6, ["#ffffff", "#ffe866", "#7cf6ff"], 10, 40);
             showSubtitle("* White-Streak Guy walks back out with a fresh bowl of cereal!", 4.2, false);
           }
@@ -2781,7 +2780,7 @@ function update(dt) {
             bg.bubble = "I'M BUBBA.";
             bg.bubbleTimer = 2.1;
             audio.playExclamation();
-            audio.playNeighborVoice("twangy", 3);
+            setTimeout(() => audio.playNeighborVoice("twangy", "I'm Bubba."), 220);
             triggerHaptic("pulse");
             showSubtitle("* He stops, looks straight at you with a \"!\", and says: \"I'm Bubba.\"", 4.2, false);
           }

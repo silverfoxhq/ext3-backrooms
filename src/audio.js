@@ -2114,22 +2114,89 @@ export class LiminalAudio {
     });
   }
 
-  playNeighborVoice(kind = "boy") {
+  playNeighborVoice(kind = "monotone", syllables = 5) {
+    // Distinct Deltarune-style silly character voice blips for Bright Oaks Blvd neighbors!
     if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
-    const notes = kind === "boy" ? [380, 460, 520] : [260, 310, 280];
-    notes.forEach((f, i) => {
-      const off = i * 0.07;
-      const o = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      o.type = "triangle";
-      o.frequency.setValueAtTime(f, now + off);
-      o.frequency.exponentialRampToValueAtTime(f * 1.14, now + off + 0.06);
-      g.gain.setValueAtTime(0.11, now + off);
-      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.08);
-      o.connect(g); g.connect(this.master);
-      o.start(now + off); o.stop(now + off + 0.09);
-    });
+
+    if (kind === "deep") {
+      // Big Black Guy: silly deep bassy baritone voice syllables!
+      for (let i = 0; i < syllables; i++) {
+        const off = i * 0.088;
+        const f = 92 + (i % 3) * 14 + (Math.random() - 0.5) * 10;
+        const o = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(f, now + off);
+        o.frequency.exponentialRampToValueAtTime(f * 0.86, now + off + 0.072);
+        lp.type = "lowpass";
+        lp.frequency.value = 340;
+        lp.Q.value = 3.2;
+        g.gain.setValueAtTime(0.001, now + off);
+        g.gain.linearRampToValueAtTime(0.22, now + off + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.078);
+        o.connect(lp); lp.connect(g); g.connect(this.master);
+        o.start(now + off); o.stop(now + off + 0.082);
+      }
+    } else if (kind === "monotone") {
+      // Short Hoodie Kid: classic deadpan Deltarune monotone square bleeps!
+      for (let i = 0; i < syllables; i++) {
+        const off = i * 0.068;
+        const o = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        o.type = "square";
+        o.frequency.setValueAtTime(295, now + off); // strictly flat monotone!
+        lp.type = "lowpass";
+        lp.frequency.value = 1150;
+        g.gain.setValueAtTime(0.095, now + off);
+        g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.048);
+        o.connect(lp); lp.connect(g); g.connect(this.master);
+        o.start(now + off); o.stop(now + off + 0.052);
+      }
+    } else if (kind === "twangy") {
+      // Bubba: cheeky twangy pitch-bent nasal syllables!
+      for (let i = 0; i < syllables; i++) {
+        const off = i * 0.082;
+        const base = 215 + (i % 2) * 32 + Math.random() * 24;
+        const o = this.ctx.createOscillator();
+        const bp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(base * 0.88, now + off);
+        o.frequency.exponentialRampToValueAtTime(base * 1.34, now + off + 0.036);
+        o.frequency.exponentialRampToValueAtTime(base * 0.96, now + off + 0.072);
+        bp.type = "bandpass";
+        bp.frequency.value = 1350;
+        bp.Q.value = 4.5;
+        g.gain.setValueAtTime(0.001, now + off);
+        g.gain.linearRampToValueAtTime(0.18, now + off + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.075);
+        o.connect(bp); bp.connect(g); g.connect(this.master); g.connect(this.reverb);
+        o.start(now + off); o.stop(now + off + 0.08);
+      }
+    } else if (kind === "glitch") {
+      // White-Streak Guy: stuttering glitching VHS audio blips!
+      for (let i = 0; i < syllables + 2; i++) {
+        const off = i * (0.045 + Math.random() * 0.025);
+        const o = this.ctx.createOscillator();
+        const bp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        o.type = i % 2 === 0 ? "square" : "sawtooth";
+        const jumpA = 140 + Math.random() * 980;
+        const jumpB = 120 + Math.random() * 1400;
+        o.frequency.setValueAtTime(jumpA, now + off);
+        o.frequency.setValueAtTime(jumpB, now + off + 0.022);
+        bp.type = "bandpass";
+        bp.frequency.value = 1100 + Math.random() * 1400;
+        bp.Q.value = 2.6;
+        g.gain.setValueAtTime(0.12, now + off);
+        g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.044);
+        o.connect(bp); bp.connect(g); g.connect(this.master);
+        o.start(now + off); o.stop(now + off + 0.048);
+      }
+    }
   }
 
   playPeeStream() {

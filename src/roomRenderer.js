@@ -616,6 +616,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
 
         ctx.save();
         if (pl.invuln > 0 && Math.floor(time * 18) % 2 === 0) ctx.globalAlpha = 0.45;
+        else if (state.cloakTimer > 0) ctx.globalAlpha = 0.36;
         const pScale = (state.perspective && state.perspective.playerScale) || 1.0;
         if (Math.abs(pScale - 1.0) > 0.02) {
           ctx.translate(Math.round(px), Math.round(py + 10));
@@ -623,6 +624,13 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
           ctx.drawImage(sp, Math.round(-sp.width / 2), Math.round(-sp.height + walkBob));
         } else {
           ctx.drawImage(sp, Math.round(px - sp.width / 2), Math.round(py - sp.height + 10 + walkBob));
+        }
+        if (state.bubbleShieldReady) {
+          ctx.strokeStyle = "rgba(102, 246, 255, 0.85)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(Math.round(px), Math.round(py - 4 + walkBob), 13 + Math.sin(time * 6) * 1.1, 0, Math.PI * 2);
+          ctx.stroke();
         }
         ctx.restore();
 

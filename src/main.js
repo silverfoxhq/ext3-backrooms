@@ -187,7 +187,16 @@ const state = {
     bark_collar: false,
     grip_cleats: false,
     sun_thermos: false,
+    phase_cloak: false,
+    chrono_coil: false,
+    prism_crown: false,
+    master_tape: false,
   },
+  bubbleShieldReady: false,
+  cloakTimer: 0,
+  chronoSlowTimer: 0,
+  siphonKills: 0,
+  delayedEchoes: [],
   motionNightBlend: 0,
   perspective: {
     isoTarget: 0,
@@ -329,6 +338,10 @@ function restoreFromCheckpoint() {
     bark_collar: Boolean(cp.upgrades && cp.upgrades.bark_collar),
     grip_cleats: Boolean(cp.upgrades && cp.upgrades.grip_cleats),
     sun_thermos: Boolean(cp.upgrades && cp.upgrades.sun_thermos),
+    phase_cloak: Boolean(cp.upgrades && cp.upgrades.phase_cloak),
+    chrono_coil: Boolean(cp.upgrades && cp.upgrades.chrono_coil),
+    prism_crown: Boolean(cp.upgrades && cp.upgrades.prism_crown),
+    master_tape: Boolean(cp.upgrades && cp.upgrades.master_tape),
   };
   state.vhsMods = { ...(cp.vhsMods || {}) };
   state.tokens = Math.max(0, cp.tokens || 0);
@@ -365,6 +378,10 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
   state.popups = [];
   state.timeEcho = null;
   state.rewindUsedOnFloor = false;
+  state.bubbleShieldReady = Boolean(state.vhsMods && state.vhsMods.bubble_shield);
+  state.cloakTimer = 0;
+  state.chronoSlowTimer = 0;
+  state.delayedEchoes = [];
   state.vhsDraft = null;
   state.shopOpen = false;
   state.runSummaryOpen = false;
@@ -405,7 +422,11 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
     state.dog.cooldown = 0;
     state.dog.bubbleText = "";
     state.dog.bubbleTimer = 0;
-    state.upgrades = { spring_boots: false, sonic_soda: false, uv_lens: false, bark_collar: false, grip_cleats: false, sun_thermos: false };
+    state.upgrades = {
+      spring_boots: false, sonic_soda: false, uv_lens: false, bark_collar: false,
+      grip_cleats: false, sun_thermos: false, phase_cloak: false, chrono_coil: false,
+      prism_crown: false, master_tape: false,
+    };
     state.vhsMods = {};
     state.activeFusions = [];
     state.tokens = startQuarters;
@@ -480,9 +501,12 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
   state.dog.y = state.player.y + 4;
   state.dog.vy = 0;
 
-  // Automatic Checkpoint Save on all Checkpoint Floors (LV03, LV06, LV07 Ocean, LV09, LV12...)!
-  if (cfg.isCheckpoint || (clamped >= 3 && clamped % 3 === 0)) {
+  // Automatic Checkpoint Save on all Checkpoint Floors (LV03, LV06, LV07 Ocean, LV09, LV12, LV15, LV18, LV20...)!
+  if (cfg.isCheckpoint || clamped === 20 || (clamped >= 3 && clamped % 3 === 0)) {
     saveCheckpoint(clamped);
+  }
+  if (state.upgrades.master_tape) {
+    state.feverTimer = Math.max(state.feverTimer, 4.5);
   }
 
   syncLevelDialUI(clamped);
@@ -902,6 +926,18 @@ function damagePlayer(amount = 1, msg = null) {
   const pl = state.player;
   if (pl.invuln > 0) return;
 
+  // ORB-01 (ALMOND BUBBLE): Absorbs 1 hit per floor completely!
+  if (state.vhsMods.bubble_shield && state.bubbleShieldReady) {
+    state.bubbleShieldReady = false;
+    pl.invuln = 1.6;
+    state.shake = Math.max(state.shake, 3.0);
+    audio.playBouncePad();
+    spawnParticles(pl.x, pl.y - 4, ["#66f6ff", "#ffffff", "#a8ffea"], 24, 88);
+    spawnPopup(pl.x, pl.y - 16, "BUBBLE BLOCKED!!", "#66f6ff");
+    showSubtitle("* ORB-01 ALMOND BUBBLE absorbed the hit! (Refreshes on next floor)", 4.2, false);
+    return;
+  }
+
   // << REW (REWIND BUFFER) VHS MOD: Once per floor, auto-rewinds fatal hits back to your Time-Echo!
   if (state.vhsMods.rewind_buffer && !state.rewindUsedOnFloor && pl.hp - amount <= 0) {
     state.rewindUsedOnFloor = true;
@@ -1071,7 +1107,7 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
     const dy = e.y - oy;
     const d = Math.hypot(dx, dy);
     if (d < maxR + 14) {
-      const dmg = overclock ? 2 : 1;
+      const dmg = (overclock ? 2 : 1) + (state.upgrades.master_tape ? 1 : 0);
       e.hp -= dmg;
       e.awake = true;
       e.hitFlash = 0.18;
@@ -1089,6 +1125,19 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
       if (e.hp <= 0) {
         addCombo(1, e.x, e.y);
         advanceDare("zap_3", 1);
+        if (state.upgrades.chrono_coil) {
+          state.chronoSlowTimer = Math.max(state.chronoSlowTimer, 2.2);
+          pl.battery = Math.min(100, pl.battery + 18);
+        }
+        if (state.vhsMods.vampire_crt) {
+          state.siphonKills = (state.siphonKills || 0) + 1;
+          if (state.siphonKills % 4 === 0) {
+            pl.hp = Math.min(pl.maxHp, pl.hp + 1);
+            pl.sanity = Math.min(100, pl.sanity + 20);
+            spawnPopup(pl.x, pl.y - 16, "DRAIN +1 HEART!", "#ff4878");
+            audio.playPickup(true);
+          }
+        }
         spawnPopup(e.x, e.y - 8, state.feverTimer > 0 ? "FEVER ZAP!!" : "ZAPPED!", state.feverTimer > 0 ? "#ff5ce8" : "#6cf2ff");
         awardTokens(state.feverTimer > 0 ? 2 : 1, e.x + 8, e.y);
         awardTickets(state.feverTimer > 0 ? 2 : 1);
@@ -1156,7 +1205,7 @@ function damageStaticImp(room, imp, dmg = 1, nx = 1, ny = 0) {
     spawnPopup(imp.x, imp.y - 16, "IMP BUSTED!!", "#ffe848");
     addCombo(3, imp.x, imp.y);
     awardTokens(6, imp.x - 10, imp.y);
-    awardTickets(16, imp.x + 10, imp.y);
+    awardTickets(state.vhsMods.imp_radar ? 32 : 16, imp.x + 10, imp.y);
     room.pickups.push({ type: "almond", x: Math.max(22, Math.min(ROOM_W - 22, imp.x - 10)), y: imp.y + 4, collected: false });
     room.pickups.push({ type: "treat", x: Math.max(22, Math.min(ROOM_W - 22, imp.x + 10)), y: imp.y + 4, collected: false });
     showSubtitle("* JACKPOT!! You busted the Golden Static Imp! +6 Brass Tokens, +16 Arcade Tickets & bonus supplies!", 5.6, false);
@@ -1187,6 +1236,11 @@ function triggerPulse() {
   const maxR = Math.round((hasSoda ? 84 : 58) * (overclock ? 1.38 : 1.0) * feverScale);
 
   firePulseAt(pl.x, pl.y, maxR, false);
+
+  // SUB-80 (BASS DROP ECHO): Queue a delayed seismic 2nd shockwave 0.42s later!
+  if (state.vhsMods.bass_drop) {
+    state.delayedEchoes.push({ x: pl.x, y: pl.y, maxR: Math.round(maxR * 0.95), timer: 0.42 });
+  }
 
   // << REW (REWIND BUFFER): Also detonate a simultaneous pulse from your cyan Time-Echo ghost!
   const room = state.currentRoom;
@@ -1252,6 +1306,8 @@ function triggerDash() {
   pl.dashTimer = state.upgrades.spring_boots ? 0.22 : 0.17;
   pl.dashCd = (state.vhsMods.carpet_skates ? 0.34 : 0.68) * dashCdMul;
   pl.invuln = Math.max(pl.invuln, 0.24);
+  if (state.upgrades.phase_cloak) state.cloakTimer = 1.25;
+  if (state.vhsMods.chrono_frame) state.chronoSlowTimer = Math.max(state.chronoSlowTimer, 1.8);
   if (state.vhsMods.rewind_buffer && state.currentRoom) {
     const sk = pl.dir === "up" ? "playerUp" : pl.dir === "left" ? "playerLeft" : pl.dir === "right" ? "playerRight" : "playerDown";
     state.timeEcho = { x: pl.x, y: pl.y, timer: 2.6, roomKey: `${state.currentRoom.gx},${state.currentRoom.gy}`, spriteKey: sk };
@@ -1473,7 +1529,12 @@ function triggerInteract() {
       }
       addCombo(1, ph.x, ph.y);
       advanceDare("payphone", 1);
-      awardTickets(4);
+      awardTickets(state.vhsMods.payphone_vip ? 10 : 4);
+      if (state.vhsMods.payphone_vip) {
+        awardTokens(3, ph.x + 10, ph.y);
+        room.toys = room.toys || [];
+        room.toys.push({ kind: "duck", x: ph.x + 14, y: ph.y + 14, vx: 65, vy: 55, honkCd: 0.1, lureTimer: 8 });
+      }
     }
     showSubtitle(`☎ ${call.caller}:\n${call.lines}`, 7.0, true);
     return;
@@ -2069,10 +2130,11 @@ function updateApexStalker(dt) {
         state.tearBoost = Math.max(state.tearBoost, 0.92);
         showSubtitle(ax.alert || "!! BIG BAD SPOTTED YOU — RUN !!", 4.4, false);
       }
-      // Check if a Squeaky Rubber Duck is distracting the Big Bad!
+      // Check if a Squeaky Rubber Duck is distracting the Big Bad (or Phase Cloak makes you invisible)!
       const activeDuck = curRoom.toys && curRoom.toys.find((t) => t.kind === "duck" && t.lureTimer > 0);
-      const targetX = activeDuck ? activeDuck.x : pl.x;
-      const targetY = activeDuck ? activeDuck.y : pl.y;
+      const cloaked = state.cloakTimer > 0;
+      const targetX = activeDuck ? activeDuck.x : cloaked ? ROOM_W / 2 : pl.x;
+      const targetY = activeDuck ? activeDuck.y : cloaked ? ROOM_H / 2 : pl.y;
       const dx = targetX - ax.x;
       const dy = targetY - ax.y;
       const dist = Math.hypot(dx, dy) || 1;
@@ -2449,6 +2511,19 @@ function update(dt) {
   if (state.timeEcho) {
     state.timeEcho.timer -= dt;
     if (state.timeEcho.timer <= 0) state.timeEcho = null;
+  }
+  state.cloakTimer = Math.max(0, (state.cloakTimer || 0) - dt);
+  state.chronoSlowTimer = Math.max(0, (state.chronoSlowTimer || 0) - dt);
+  if (state.delayedEchoes && state.delayedEchoes.length > 0) {
+    for (let i = state.delayedEchoes.length - 1; i >= 0; i--) {
+      const de = state.delayedEchoes[i];
+      de.timer -= dt;
+      if (de.timer <= 0) {
+        state.delayedEchoes.splice(i, 1);
+        audio.playPulse();
+        firePulseAt(de.x, de.y, de.maxR, true);
+      }
+    }
   }
   for (let i = state.popups.length - 1; i >= 0; i--) {
     const pp = state.popups[i];
@@ -3175,11 +3250,12 @@ function update(dt) {
         const aimAng = pl.dir === "up" ? -Math.PI / 2 : pl.dir === "down" ? Math.PI / 2 : pl.dir === "left" ? Math.PI : 0;
         pl.dashDx = Math.cos(aimAng);
         pl.dashDy = Math.sin(aimAng);
-        pl.dashTimer = 0.28;
-        pl.invuln = Math.max(pl.invuln, 0.35);
+        pl.dashTimer = state.vhsMods.super_bounce ? 0.42 : 0.28;
+        pl.invuln = Math.max(pl.invuln, state.vhsMods.super_bounce ? 0.55 : 0.35);
+        pl.superBounceActive = Boolean(state.vhsMods.super_bounce);
         audio.playBouncePad();
         spawnParticles(bp.x, bp.y, ["#5ceeff", "#ffe848", "#ffffff"], 14, 72);
-        spawnPopup(bp.x, bp.y - 12, "BOING!!", "#5ceeff");
+        spawnPopup(bp.x, bp.y - 12, state.vhsMods.super_bounce ? "MEGA BOING!!" : "BOING!!", "#5ceeff");
       }
       for (const f of room.furniture) {
         if (Math.hypot(f.x - bp.x, f.y - bp.y) < 16 && Math.hypot(f.vx || 0, f.vy || 0) > 20 && bp.anim <= 0.1) {
@@ -3225,6 +3301,20 @@ function update(dt) {
       }
       toy.vx = (toy.vx || 0) * Math.pow(0.95, dt * 60);
       toy.vy = (toy.vy || 0) * Math.pow(0.95, dt * 60);
+      // QUACK+ (COMBAT DUCKS): Bouncing ducks bonk monsters for 1 damage!
+      if (state.vhsMods.duck_army && Math.hypot(toy.vx, toy.vy) > 40 && room.enemies) {
+        for (const en of room.enemies) {
+          if (en.hp > 0 && Math.hypot(en.x - toy.x, en.y - toy.y) < 16 && (en.hitFlash || 0) <= 0) {
+            en.hp -= 1;
+            en.hitFlash = 0.28;
+            toy.vx = -toy.vx * 0.8;
+            toy.vy = -toy.vy * 0.8;
+            audio.playRubberDuck();
+            spawnPopup(en.x, en.y - 12, "QUACK BONK!", "#ffea48");
+            if (en.hp <= 0) { addCombo(1, en.x, en.y); awardTokens(1, en.x, en.y); }
+          }
+        }
+      }
       // DISCO DUCKS Tape Fusion: Rubber Ducks leave slowing rainbow confetti!
       if (state.activeFusions.some((f) => f.id === "disco_ducks") && Math.hypot(toy.vx, toy.vy) > 35 && Math.random() < 0.14) {
         room.confetti = room.confetti || [];
@@ -3307,6 +3397,7 @@ function update(dt) {
     imp.hitFlash = Math.max(0, (imp.hitFlash || 0) - dt);
     if (!imp.active) {
       imp.active = true;
+      if (state.vhsMods.imp_radar) imp.timer += 5.0;
       audio.playImpGiggle();
       spawnPopup(imp.x, imp.y - 16, "CATCH THE IMP!!", "#ffe848");
       showSubtitle("* A sparkling GOLDEN STATIC IMP is bolting across the room with a bag of coins & tickets — CATCH IT!!", 4.8, false);
@@ -3439,6 +3530,10 @@ function update(dt) {
       } else {
         state.tapesCollected++;
         state.runStats.tapes = (state.runStats.tapes || 0) + 1;
+        if (state.upgrades.chrono_coil) {
+          state.chronoSlowTimer = Math.max(state.chronoSlowTimer, 2.5);
+          pl.battery = Math.min(100, pl.battery + 18);
+        }
         awardTickets(6, p.x, p.y);
         addCombo(2, p.x, p.y);
         audio.playPickup(true);
@@ -3461,6 +3556,13 @@ function update(dt) {
     if (Math.hypot(pl.x - upg.x, pl.y - upg.y) < 28) {
       upg.collected = true;
       state.upgrades[upg.id] = true;
+      if (upg.id === "prism_crown") {
+        state.maxHp = Math.min(6, (state.maxHp || 3) + 1);
+        pl.maxHp = state.maxHp;
+        pl.hp = pl.maxHp;
+      } else if (upg.id === "master_tape") {
+        igniteFever(6.0);
+      }
       if (state.checkpoint) saveCheckpoint(state.checkpoint.level);
       audio.playPickup(true);
       audio.playPerspectiveWarp();

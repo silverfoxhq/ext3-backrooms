@@ -60,6 +60,38 @@ export const UPGRADE_DEFS = {
     color: "#8ceeff",
     desc: "* Found an insulated ALMOND THERMOS!\n* Cuts passive sanity drain in half and makes Almond Water heal +2 Hearts.",
   },
+  phase_cloak: {
+    id: "phase_cloak",
+    name: "PHASE CLOAK",
+    short: "CLOAK",
+    level: 12,
+    color: "#a88cff",
+    desc: "* Draped on a translucent PHASE CLOAK!\n* Phase-Dashing turns you briefly invisible so Big Bads lose track of you!",
+  },
+  chrono_coil: {
+    id: "chrono_coil",
+    name: "CHRONO COIL",
+    short: "CHRONO",
+    level: 15,
+    color: "#66f2ff",
+    desc: "* Snapped in a humming CHRONO COIL!\n* Defeating monsters or grabbing VHS Tapes briefly slows time & recharges +18% Light!",
+  },
+  prism_crown: {
+    id: "prism_crown",
+    name: "PRISM CROWN",
+    short: "CROWN",
+    level: 18,
+    color: "#ffe866",
+    desc: "* Claimed the glowing PRISM CROWN!\n* Permanent +1 Max Heart & a gentle halo that keeps dark rooms readable even at 0% light!",
+  },
+  master_tape: {
+    id: "master_tape",
+    name: "MASTER TAPE",
+    short: "MASTER",
+    level: 20,
+    color: "#ff68e8",
+    desc: "* You claimed the legendary LEVEL 20 MASTER TAPE!\n* Permanent +1 Pulse Damage & instant Fever charge on every floor!",
+  },
 };
 
 export const TILE = {
@@ -271,11 +303,12 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
   const hazardBag = levelConfig.siloHeavy
     ? [
         ROOM_HAZARDS.SILO,
-        ROOM_HAZARDS.SILO,
+        ROOM_HAZARDS.MONSTERS,
         ROOM_HAZARDS.SILO,
         ROOM_HAZARDS.FLOODED,
         ROOM_HAZARDS.PITFALLS,
-        ROOM_HAZARDS.MONSTERS,
+        ROOM_HAZARDS.SHIFTING,
+        ROOM_HAZARDS.PERSP,
       ]
     : [
         ROOM_HAZARDS.SILO,
@@ -288,6 +321,8 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
       ];
   let bagIdx = 0;
   let roomCodeCounter = 1;
+  let siloCount = 0;
+  const maxSilos = levelConfig.siloHeavy ? 3 : 1;
 
   for (const r of rooms.values()) {
     r.id = `RM-${String(roomCodeCounter++).padStart(2, "0")}`;
@@ -299,7 +334,7 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
 
     if (r.role === "start") {
       r.hazardTag = ROOM_HAZARDS.SAFE;
-      r.isDark = levelConfig.theme === THEME_FAMILIES.LIGHTS_OUT;
+      r.isDark = levelConfig.theme === THEME_FAMILIES.LIGHTS_OUT && levelConfig.num !== 8;
     } else if (r.role === "exit") {
       r.hazardTag = ROOM_HAZARDS.EXIT;
       r.isDark = levelConfig.theme === THEME_FAMILIES.LIGHTS_OUT || rng() < 0.25;
@@ -309,7 +344,7 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
       } else {
         const roll = rng();
         const hp = levelConfig.hazardProfile;
-        if (levelConfig.siloHeavy && roll < 0.55) r.hazardTag = ROOM_HAZARDS.SILO;
+        if (levelConfig.siloHeavy && siloCount < maxSilos && roll < 0.35) r.hazardTag = ROOM_HAZARDS.SILO;
         else if (roll < hp.darkRoomRate * 0.55) r.hazardTag = ROOM_HAZARDS.DARK_ZONE;
         else if (roll < 0.44) r.hazardTag = ROOM_HAZARDS.PITFALLS;
         else if (roll < 0.68) r.hazardTag = ROOM_HAZARDS.SHIFTING;
@@ -317,7 +352,12 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
         else r.hazardTag = ROOM_HAZARDS.MIXED;
       }
       if (r.hazardTag === ROOM_HAZARDS.SILO) {
-        r.mode = "sidescroll";
+        if (siloCount < maxSilos) {
+          r.mode = "sidescroll";
+          siloCount++;
+        } else {
+          r.hazardTag = ROOM_HAZARDS.MONSTERS;
+        }
       }
       r.isDark =
         r.mode !== "sidescroll" &&
@@ -373,14 +413,18 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     };
   }
 
-  // Place Practical Metroidvania-Lite Upgrade Pedestals across Levels 01, 02, 04, 06, 08, and 10!
+  // Place Practical Metroidvania-Lite Upgrade Pedestals all the way through LV20 (zero dry spells!)
   const lvlUpgrade =
     levelConfig.num === 1 ? UPGRADE_DEFS.spring_boots :
     levelConfig.num === 2 ? UPGRADE_DEFS.sonic_soda :
     levelConfig.num === 4 ? UPGRADE_DEFS.uv_lens :
     levelConfig.num === 6 ? UPGRADE_DEFS.bark_collar :
     levelConfig.num === 8 ? UPGRADE_DEFS.grip_cleats :
-    levelConfig.num === 10 ? UPGRADE_DEFS.sun_thermos : null;
+    levelConfig.num === 10 ? UPGRADE_DEFS.sun_thermos :
+    levelConfig.num === 12 ? UPGRADE_DEFS.phase_cloak :
+    levelConfig.num === 15 ? UPGRADE_DEFS.chrono_coil :
+    levelConfig.num === 18 ? UPGRADE_DEFS.prism_crown :
+    levelConfig.num === 20 ? UPGRADE_DEFS.master_tape : null;
   if (lvlUpgrade) {
     const upgRoom =
       [...rooms.values()].find((r) => r.mode === "topdown" && !r.specialRoom && r.role !== "start" && r.role !== "exit" && !r.rescueDog && !r.easterEgg && !r.prismPad) ||
@@ -639,8 +683,8 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     }
   }
 
-  // Place a glowing CHECKPOINT SAVE TERMINAL in the Start Room on all Checkpoint Floors (LV03, LV06, LV07, LV09, LV12...)!
-  if (levelConfig.isCheckpoint || (levelConfig.num >= 3 && levelConfig.num % 3 === 0)) {
+  // Place a glowing CHECKPOINT SAVE TERMINAL in the Start Room on all Checkpoint Floors (LV03, 06, 07, 09, 12, 15, 18, 20...)!
+  if (levelConfig.isCheckpoint || levelConfig.num === 20 || (levelConfig.num >= 3 && levelConfig.num % 3 === 0)) {
     const sc = 2;
     const sr = 2;
     startRoom.grid[sr][sc] = TILE.FLOOR;

@@ -370,6 +370,7 @@ export function loadMeta() {
     totalStrikes: 0,
     totalImps: 0,
     ranks: {},
+    achievements: {},
   };
   try {
     const raw = localStorage.getItem(META_STORAGE_KEY);
@@ -379,6 +380,7 @@ export function loadMeta() {
       ...fresh,
       ...p,
       ranks: { ...(p.ranks || {}) },
+      achievements: { ...(p.achievements || {}) },
     };
   } catch {
     return fresh;
@@ -547,3 +549,17 @@ export function rollSlotOutcome(luckRank = 0) {
     text: "* ⚡-¢-⚡ STATIC PAYOUT!! +6 Brass Tokens, +6 Arcade Tickets & 100% Supercharged Crank Light!",
   };
 }
+
+// ===== MICRO-ACHIEVEMENTS (Permanent Bonus Tickets & Golden CRT Toasts!) =====
+export const ACHIEVEMENTS = {
+  first_strike: { name: "ALLEY CAT", desc: "Score your first Chair Bowling STRIKE!", tickets: 10 },
+  good_boy: { name: "BEST FRIEND", desc: "Rescue the miniature poodle on Floor 03!", tickets: 15 },
+  jackpot_777: { name: "HIGH ROLLER 777", desc: "Hit a 7-7-7 Mega Jackpot on CRT-777!", tickets: 15 },
+  fever_ignite: { name: "CHANNEL 99", desc: "Ignite FEVER OVERDRIVE!", tickets: 12 },
+  imp_buster: { name: "GOBLIN CATCHER", desc: "Bust a Golden Static Imp!", tickets: 12 },
+  tape_fusion: { name: "SIGNAL ALCHEMIST", desc: "Unlock a Secret Tape Fusion duo!", tickets: 15 },
+  bright_oaks_fan: { name: "CUL-DE-SAC LOCAL", desc: "Trigger the Bright Oaks Blvd goat rescue!", tickets: 10 },
+  floor_05: { name: "HOTEL GUEST", desc: "Reach Floor 05 — Terror Hotel!", tickets: 12 },
+  floor_10: { name: "DEEP ARCHIVIST", desc: "Reach Floor 10 — Bumper Crop!", tickets: 18 },
+  floor_20: { name: "EXT3 MASTER", desc: "Reach Floor 20 — Master Tape unlocked!", tickets: 30 },
+};

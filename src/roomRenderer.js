@@ -761,6 +761,33 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     ctx.restore();
   }
 
+  // 10. GOTY QoL: Pulsing Golden EXIT TV Wayfinder Chevron on the shortest-path doorway once all 3 VHS Tapes are collected!
+  if (state && state.exitWayfinderDir && room.mode !== "sidescroll") {
+    const wd = state.exitWayfinderDir;
+    const pulse = 0.65 + 0.35 * Math.sin(time * 7);
+    const bob = Math.sin(time * 7) * 2.5;
+    let wx = ROOM_OX + ROOM_W / 2;
+    let wy = ROOM_OY + ROOM_H / 2;
+    let arrow = "▲ EXIT TV";
+    if (wd === "N") { wy = ROOM_OY + 12 + bob; arrow = "▲ EXIT TV"; }
+    else if (wd === "S") { wy = ROOM_OY + ROOM_H - 10 - bob; arrow = "▼ EXIT TV"; }
+    else if (wd === "W") { wx = ROOM_OX + 28 + bob; arrow = "◄ EXIT TV"; }
+    else if (wd === "E") { wx = ROOM_OX + ROOM_W - 28 - bob; arrow = "EXIT TV ►"; }
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    ctx.font = "bold 6.4px monospace";
+    ctx.textAlign = "center";
+    const tw = Math.ceil(ctx.measureText(arrow).width) + 8;
+    ctx.fillStyle = "rgba(10, 8, 20, 0.88)";
+    ctx.fillRect(Math.round(wx - tw / 2), Math.round(wy - 6.5), tw, 9.5);
+    ctx.strokeStyle = "#ffe848";
+    ctx.lineWidth = 0.9;
+    ctx.strokeRect(Math.round(wx - tw / 2) + 0.4, Math.round(wy - 6.1), tw - 0.8, 8.7);
+    ctx.fillStyle = "#ffe848";
+    ctx.fillText(arrow, Math.round(wx), Math.round(wy + 0.5));
+    ctx.restore();
+  }
+
   ctx.restore();
 }
 
@@ -2591,6 +2618,39 @@ export function renderCRTOSD(ctx, state, time) {
   }
   ctx.restore();
 
+  // Low-Health Heartbeat Crimson Edge Pulse (when at 1 HP so players are never blindsided!)
+  if (state.mode === "playing" && pl && pl.hp === 1) {
+    const beat = 0.14 + 0.14 * Math.abs(Math.sin(time * 5.2));
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 42, 68, ${beat * 2.2})`;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, BASE_W - 6, BASE_H - 6);
+    ctx.restore();
+  }
+
+  // Golden CRT Achievement Unlocked Toast Banner!
+  if (state.achievementToast) {
+    const at = state.achievementToast;
+    const fade = Math.min(1, at.timer * 2.2, (at.maxTimer - at.timer) * 4 + 0.1);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, fade));
+    const bx = BASE_W / 2;
+    const by = 52;
+    ctx.fillStyle = "rgba(14, 10, 26, 0.94)";
+    ctx.fillRect(bx - 108, by, 216, 22);
+    ctx.strokeStyle = "#ffe848";
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(bx - 107.5, by + 0.5, 215, 21);
+    ctx.font = "bold 6.8px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffe848";
+    ctx.fillText(`★ ACHIEVEMENT: ${at.name} (+${at.tickets} ★)`, bx, by + 9.5);
+    ctx.font = "bold 5.6px monospace";
+    ctx.fillStyle = "#9cf6ff";
+    ctx.fillText(at.desc, bx, by + 18);
+    ctx.restore();
+  }
+
   // Progressive One-Step Beginner Tutorial Banner (vanishes cleanly after each action!)
   if (state.mode === "playing" && state.tutorial && state.tutorial.active) {
     drawTutorialBanner(ctx, state.tutorial, time);
@@ -2657,6 +2717,10 @@ function drawMinimap(ctx, state, time) {
       ctx.fillStyle = "#ffaa33";
     } else if (r.upgradePedestal && !r.upgradePedestal.collected) {
       ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#ff68e8" : "#ffe866";
+    } else if (r.specialRoom) {
+      ctx.fillStyle = "#48f29e";
+    } else if (r.pickups && r.pickups.some((p) => p.type === "tape" && !p.collected)) {
+      ctx.fillStyle = Math.floor(time * 4) % 2 === 0 ? "#ffe866" : "#ffaa33";
     } else if (r.rescueDog && !r.rescueDog.rescued) {
       ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#ff82b8" : "#ffffff";
     } else if (r.role === "tape" && r.pickups.some((p) => p.type === "tape" && !p.collected)) {

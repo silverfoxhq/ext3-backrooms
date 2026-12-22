@@ -3,6 +3,7 @@ import { CRTPostProcessor } from "./crtShader.js";
 import { generateDungeon, ROOM_COLS, ROOM_ROWS, TILE, TILE_SIZE } from "./dungeon.js";
 import { getLevelConfig } from "./levels.js";
 import {
+  ACHIEVEMENTS,
   getActiveFusions,
   getComboRank,
   getMetaCost,
@@ -211,6 +212,10 @@ const state = {
   subtitle: "",
   subtitleTimer: 0,
   subtitleSticky: false,
+  subtitleOrigin: null,
+  subtitleAge: 0,
+  achievementToast: null, // { name, desc, tickets, timer, maxTimer }
+  exitWayfinderDir: null, // "N" | "S" | "E" | "W" | null
   tearBoost: 0,
   flash: 0,
   drawPlayerInThisRoom: true,
@@ -406,6 +411,9 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
     const prevBest = state.meta.bestFloor || 0;
     state.meta.bestFloor = clamped;
     saveMeta(state.meta);
+    if (clamped >= 5) unlockAchievement("floor_05");
+    if (clamped >= 10) unlockAchievement("floor_10");
+    if (clamped >= 20) unlockAchievement("floor_20");
     if (prevBest <= 20 && clamped > 20) {
       setTimeout(() => showSubtitle("* ★ YOU PASSED LEVEL 20! ALL 00–99 LEVELS ARE NOW UNLOCKED IN THE LEVEL PICKER!", 6.5, true), 400);
     }
@@ -537,6 +545,57 @@ function dismissSubtitle() {
   syncDialogUI();
 }
 
+function unlockAchievement(id) {
+  const def = ACHIEVEMENTS[id];
+  if (!def) return;
+  state.meta.achievements = state.meta.achievements || {};
+  if (state.meta.achievements[id]) return;
+  state.meta.achievements[id] = true;
+  state.meta.tickets = (state.meta.tickets || 0) + def.tickets;
+  state.runStats.ticketsEarned = (state.runStats.ticketsEarned || 0) + def.tickets;
+  saveMeta(state.meta);
+  state.achievementToast = {
+    name: def.name,
+    desc: def.desc,
+    tickets: def.tickets,
+    timer: 4.4,
+    maxTimer: 4.4,
+  };
+  audio.playDareComplete();
+  triggerHaptic("rescue");
+}
+
+function computeExitWayfinderDir() {
+  if (!state.dungeon || !state.currentRoom) return null;
+  if (state.tapesCollected < state.totalTapes) return null;
+  const cur = state.currentRoom;
+  if (cur.role === "exit") return null;
+  const rooms = state.dungeon.rooms;
+  const startKey = `${cur.gx},${cur.gy}`;
+  const dirs = [
+    { k: "N", dx: 0, dy: -1 },
+    { k: "S", dx: 0, dy: 1 },
+    { k: "E", dx: 1, dy: 0 },
+    { k: "W", dx: -1, dy: 0 },
+  ];
+  const visited = new Set([startKey]);
+  const q = [{ room: cur, firstDir: null }];
+  while (q.length > 0) {
+    const node = q.shift();
+    if (node.room.role === "exit") return node.firstDir;
+    for (const d of dirs) {
+      if (!node.room.doors[d.k]) continue;
+      const nk = `${node.room.gx + d.dx},${node.room.gy + d.dy}`;
+      if (visited.has(nk)) continue;
+      const nb = rooms.get(nk);
+      if (!nb) continue;
+      visited.add(nk);
+      q.push({ room: nb, firstDir: node.firstDir || d.k });
+    }
+  }
+  return null;
+}
+
 function showSubtitle(text, duration = 6.8, sticky = null) {
   state.subtitle = String(text || "");
   // Auto-pin narrative / terminal / multi-line / Deltarune (* ...) messages so players NEVER miss text!
@@ -546,6 +605,8 @@ function showSubtitle(text, duration = 6.8, sticky = null) {
       : (duration >= 5.0 || state.subtitle.includes("\n") || state.subtitle.trim().startsWith("*"));
   state.subtitleSticky = shouldStick;
   state.subtitleTimer = shouldStick ? 9999 : Math.max(duration, 6.2);
+  state.subtitleAge = 0;
+  state.subtitleOrigin = state.player ? { x: state.player.x, y: state.player.y } : null;
   syncDialogUI();
 }
 
@@ -635,6 +696,7 @@ function igniteFever(duration = 7.5) {
   state.feverTimer = Math.max(state.feverTimer, duration);
   state.visorEmote = { mood: "overdrive", timer: duration };
   if (!wasActive) {
+    unlockAchievement("fever_ignite");
     audio.playFeverIgnite();
     triggerHaptic("vhs");
     state.flash = 0.55;
@@ -895,7 +957,10 @@ function selectVhsMod(modId) {
   state.vhsDraft = null;
   syncVhsDraftUI();
   audio.playTapeSplice();
-  if (newFusion) audio.playJackpot();
+  if (newFusion) {
+    audio.playJackpot();
+    unlockAchievement("tape_fusion");
+  }
   triggerHaptic("rescue");
   if (state.checkpoint) saveCheckpoint(state.checkpoint.level);
   if (typeof nextLvl === "number") {
@@ -1199,6 +1264,7 @@ function damageStaticImp(room, imp, dmg = 1, nx = 1, ny = 0) {
     state.runStats.imps = (state.runStats.imps || 0) + 1;
     state.meta.totalImps = (state.meta.totalImps || 0) + 1;
     saveMeta(state.meta);
+    unlockAchievement("imp_buster");
     audio.playJackpot();
     triggerHaptic("vhs");
     spawnParticles(imp.x, imp.y - 6, ["#ffd84d", "#ff5ce8", "#5ceeff", "#ffffff"], 36, 112);
@@ -1803,6 +1869,7 @@ function triggerInteract() {
       state.dog.bubbleText = "♥ RESCUED!";
       state.dog.bubbleTimer = 3.2;
       if (state.dungeon.floorNum >= 3) saveCheckpoint(state.dungeon.floorNum);
+      unlockAchievement("good_boy");
       audio.playDogBark(true);
       audio.playPickup(true);
       triggerHaptic("rescue");
@@ -2044,6 +2111,26 @@ function checkDoorTransitions() {
   pl.safeX = pl.x;
   pl.safeY = pl.y;
   pl.inWater = false;
+  // GOTY QoL: Room-Entry Grace Shield (0.78s) + Anti-Camp Nudge so you NEVER get cheaply hit on frame 1!
+  pl.invuln = Math.max(pl.invuln, 0.78);
+  for (const en of (nextRoom.enemies || [])) {
+    if (en.hp <= 0) continue;
+    const dEn = Math.hypot(en.x - pl.x, en.y - pl.y);
+    if (dEn < 46) {
+      en.x = ROOM_W / 2 + (en.x - ROOM_W / 2) * 0.4;
+      en.y = ROOM_H / 2 + (en.y - ROOM_H / 2) * 0.4;
+    }
+  }
+  const nextApexes = state.dungeon.apexes || (state.dungeon.apex ? [state.dungeon.apex] : []);
+  const nKeyCheck = `${nextRoom.gx},${nextRoom.gy}`;
+  for (const ax of nextApexes) {
+    if (ax.roomKey === nKeyCheck && Math.hypot(ax.x - pl.x, ax.y - pl.y) < 58) {
+      ax.x = ROOM_W / 2;
+      ax.y = ROOM_H / 2;
+      ax.stunTimer = Math.max(ax.stunTimer || 0, 0.65);
+    }
+  }
+  state.exitWayfinderDir = computeExitWayfinderDir();
   state.perspective.isoTarget = nextRoom.prismPad && nextRoom.prismPad.active && nextRoom.prismPad.kind === "iso" ? 1 : 0;
   state.perspective.targetScale = 1.0;
 
@@ -2483,6 +2570,17 @@ function update(dt) {
   state.shake = Math.max(0, (state.shake || 0) - dt * 22);
   if (state.subtitleTimer > 0 && !state.subtitleSticky && !state.paused) {
     state.subtitleTimer = Math.max(0, state.subtitleTimer - dt);
+  }
+  // GOTY QoL: Smart auto-dismiss sticky dialog once you walk far away (>78px) after reading it!
+  if (state.subtitleSticky && !state.paused && state.mode === "playing" && state.player && state.subtitleOrigin) {
+    state.subtitleAge = (state.subtitleAge || 0) + dt;
+    if (state.subtitleAge > 2.2 && Math.hypot(state.player.x - state.subtitleOrigin.x, state.player.y - state.subtitleOrigin.y) > 78) {
+      dismissSubtitle();
+    }
+  }
+  if (state.achievementToast) {
+    state.achievementToast.timer -= dt;
+    if (state.achievementToast.timer <= 0) state.achievementToast = null;
   }
   syncDialogUI();
 
@@ -3069,6 +3167,7 @@ function update(dt) {
         audio.playKidCry();
         pl.sanity = Math.min(100, pl.sanity + 25);
         awardTickets(8, bo.herdCx, bo.herdCy);
+        unlockAchievement("bright_oaks_fan");
         showSubtitle("* The goats bunched all seven crying kids together and carried the whole bundle off Bright Oaks Blvd! (+25 Sanity & +8 ★)", 6.8, true);
       }
     } else if (bo.phase === "goats") {
@@ -3172,6 +3271,7 @@ function update(dt) {
             state.runStats.strikes = (state.runStats.strikes || 0) + 1;
             state.meta.totalStrikes = (state.meta.totalStrikes || 0) + 1;
             saveMeta(state.meta);
+            unlockAchievement("first_strike");
             advanceDare("bowling", 1);
             addCombo(2, e.x, e.y);
             awardTokens(2, e.x + 8, e.y - 4);
@@ -3349,6 +3449,7 @@ function update(dt) {
         spawnParticles(sm.x, sm.y, [out.color, "#ffffff", "#ffe848", "#5ceeff"], 28, 92);
         spawnPopup(sm.x, sm.y - 16, out.label, out.color);
         if (out.id === "mega_777") {
+          unlockAchievement("jackpot_777");
           audio.playJackpot();
           awardTokens(8, sm.x - 10, sm.y);
           awardTickets(15, sm.x + 10, sm.y);
@@ -3530,6 +3631,7 @@ function update(dt) {
       } else {
         state.tapesCollected++;
         state.runStats.tapes = (state.runStats.tapes || 0) + 1;
+        state.exitWayfinderDir = computeExitWayfinderDir();
         if (state.upgrades.chrono_coil) {
           state.chronoSlowTimer = Math.max(state.chronoSlowTimer, 2.5);
           pl.battery = Math.min(100, pl.battery + 18);
@@ -4231,6 +4333,18 @@ function syncTouchUI() {
     tUseSub.textContent = sub;
   }
 
+  // Highlight SHOP / PAUSE subtly whenever you have enough Arcade Tickets to buy a permanent Meta-Upgrade!
+  const canUpgradeShop = META_UPGRADES.some((u) => {
+    const r = (state.meta.ranks && state.meta.ranks[u.id]) || 0;
+    return r < u.maxRank && (state.meta.tickets || 0) >= getMetaCost(u, r);
+  });
+  if (btnBezelShop) {
+    btnBezelShop.textContent = canUpgradeShop ? `★ SHOP (${state.meta.tickets}★!)` : `★ SHOP (${state.meta.tickets || 0}★)`;
+  }
+  if (tBtnPause) {
+    tBtnPause.textContent = canUpgradeShop ? "PAUSE ★" : "PAUSE";
+  }
+
   // Live Mysterious Treats / Poodle Button (ZERO spoilers before Level 03 rescue!)
   if (btnTouchTreat && tTreatMain && tTreatSub) {
     const dog = state.dog;
@@ -4508,6 +4622,10 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
   }
   keys.add(e.code);
+  if (e.code === "Enter" && state.subtitleSticky && state.subtitle) {
+    dismissSubtitle();
+    return;
+  }
   if (e.code === "Space" || e.code === "KeyJ") triggerPulse();
   if (e.code === "ShiftLeft" || e.code === "ShiftRight") triggerDash();
   if (e.code === "KeyE") triggerInteract();

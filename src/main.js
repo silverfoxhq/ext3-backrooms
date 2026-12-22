@@ -2817,7 +2817,8 @@ function update(dt) {
         }
       }
     }
-    for (const b of bo.bikes) {
+    for (let bi = 0; bi < bo.bikes.length; bi++) {
+      const b = bo.bikes[bi];
       b.angle += b.speed * dt;
       b.ox = b.ox || 0;
       b.oy = b.oy || 0;
@@ -2839,7 +2840,7 @@ function update(dt) {
         b.jiggle = 0.62;
         if (b.bellCd <= 0) {
           b.bellCd = 0.45;
-          audio.playBikeBell();
+          audio.playBikeBell(bi);
           spawnParticles(bx, by - 4, ["#ffe866", "#ffffff", b.color], 5, 42);
         }
       }

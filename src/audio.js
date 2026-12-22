@@ -1915,20 +1915,23 @@ export class LiminalAudio {
     });
   }
 
-  playBikeBell() {
+  playBikeBell(bikeIdx = 0) {
+    // Warm melodic pentatonic kalimba/chime notes (each of the 5 bikes plays its own pleasant musical key!)
     if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
-    [0, 0.085].forEach((off) => {
-      [2180, 3240].forEach((f, j) => {
-        const o = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        o.type = "sine";
-        o.frequency.setValueAtTime(f, now + off);
-        g.gain.setValueAtTime(j === 0 ? 0.11 : 0.055, now + off);
-        g.gain.exponentialRampToValueAtTime(0.0008, now + off + 0.16);
-        o.connect(g); g.connect(this.master); g.connect(this.reverb);
-        o.start(now + off); o.stop(now + off + 0.18);
-      });
+    const notes = [523.25, 587.33, 659.25, 783.99, 880.0]; // C5, D5, E5, G5, A5 warm pentatonic!
+    const root = notes[Math.abs(bikeIdx) % notes.length];
+    [root, root * 1.5].forEach((f, j) => {
+      const off = j * 0.045;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = j === 0 ? "triangle" : "sine";
+      o.frequency.setValueAtTime(f, now + off);
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(j === 0 ? 0.16 : 0.08, now + off + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + off + 0.34);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 0.36);
     });
   }
 
@@ -2148,163 +2151,161 @@ export class LiminalAudio {
     const trimmed = slots.slice(0, 14);
 
     if (kind === "deep") {
-      // BIG BLACK GUY: Booming, warm, goofy deep bassy baritone cartoon speech (dual formant + sub)!
+      // BIG BLACK GUY: Loud, unmistakable booming deep cartoon baritone (audible on phone & laptop speakers!)
       trimmed.forEach((sl, i) => {
         const start = now + sl.t;
-        const base = (sl.emph ? 96 : 84) + (i % 3) * 7 + (sl.question ? 14 : 0);
-        const dur = sl.emph ? 0.115 : 0.088;
+        const base = (sl.emph ? 132 : 116) + (i % 3) * 8 + (sl.question ? 16 : 0);
+        const dur = sl.emph ? 0.12 : 0.092;
 
         const osc = this.ctx.createOscillator();
-        const sub = this.ctx.createOscillator();
-        const f1 = this.ctx.createBiquadFilter();
-        const f2 = this.ctx.createBiquadFilter();
+        const body = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        const bump = this.ctx.createBiquadFilter();
         const g = this.ctx.createGain();
 
         osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(base * 1.08, start);
-        osc.frequency.exponentialRampToValueAtTime(base * 0.84, start + dur);
+        osc.frequency.setValueAtTime(base * 1.06, start);
+        osc.frequency.exponentialRampToValueAtTime(base * 0.85, start + dur);
 
-        sub.type = "triangle";
-        sub.frequency.setValueAtTime(base * 0.5, start);
-        sub.frequency.exponentialRampToValueAtTime(base * 0.44, start + dur);
+        body.type = "square";
+        body.frequency.setValueAtTime(base, start);
+        body.frequency.exponentialRampToValueAtTime(base * 0.88, start + dur);
 
-        // Warm baritone vocal formants
-        f1.type = "lowpass";
-        f1.frequency.setValueAtTime(460, start);
-        f1.Q.value = 3.8;
+        // Keep rich baritone vocal harmonics up to 1050Hz so it booms clearly even on tiny iPhone speakers!
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(1050, start);
+        lp.Q.value = 2.0;
 
-        f2.type = "peaking";
-        f2.frequency.value = 260;
-        f2.gain.value = 7;
+        bump.type = "peaking";
+        bump.frequency.value = 240;
+        bump.gain.value = 8;
 
         g.gain.setValueAtTime(0.001, start);
-        g.gain.linearRampToValueAtTime(sl.emph ? 0.36 : 0.30, start + 0.012);
-        g.gain.setValueAtTime(sl.emph ? 0.32 : 0.25, start + dur * 0.65);
+        g.gain.linearRampToValueAtTime(sl.emph ? 0.44 : 0.36, start + 0.01);
+        g.gain.setValueAtTime(sl.emph ? 0.38 : 0.30, start + dur * 0.68);
         g.gain.exponentialRampToValueAtTime(0.001, start + dur);
 
-        osc.connect(f1); sub.connect(f1);
-        f1.connect(f2); f2.connect(g);
+        osc.connect(lp); body.connect(lp);
+        lp.connect(bump); bump.connect(g);
         g.connect(this.master);
-        osc.start(start); sub.start(start);
-        osc.stop(start + dur + 0.01); sub.stop(start + dur + 0.01);
+        osc.start(start); body.start(start);
+        osc.stop(start + dur + 0.01); body.stop(start + dur + 0.01);
       });
     } else if (kind === "monotone") {
-      // SHORT HOODIE KID: Crisp, unmistakable Deltarune / Undertale deadpan flat monotone bleeps!
+      // SHORT HOODIE KID: Bright, crisp, classic Deltarune flat monotone bleeps (540Hz — clearly kid-pitched, NOT deep!)
       trimmed.forEach((sl) => {
         const start = now + sl.t;
-        const dur = 0.056;
+        const dur = 0.052;
         const osc = this.ctx.createOscillator();
-        const bp = this.ctx.createBiquadFilter();
+        const lp = this.ctx.createBiquadFilter();
         const g = this.ctx.createGain();
 
         osc.type = "square";
-        osc.frequency.setValueAtTime(286, start); // deadpan strictly flat pitch!
+        osc.frequency.setValueAtTime(540, start); // bright, deadpan flat Deltarune bleep!
 
-        bp.type = "bandpass";
-        bp.frequency.value = 920;
-        bp.Q.value = 1.6;
+        lp.type = "lowpass";
+        lp.frequency.value = 2400;
 
         g.gain.setValueAtTime(0.001, start);
-        g.gain.linearRampToValueAtTime(0.28, start + 0.005);
-        g.gain.setValueAtTime(0.24, start + dur * 0.72);
+        g.gain.linearRampToValueAtTime(0.24, start + 0.004);
+        g.gain.setValueAtTime(0.20, start + dur * 0.72);
         g.gain.exponentialRampToValueAtTime(0.001, start + dur);
 
-        osc.connect(bp); bp.connect(g); g.connect(this.master);
+        osc.connect(lp); lp.connect(g); g.connect(this.master);
         osc.start(start); osc.stop(start + dur + 0.01);
       });
     } else if (kind === "twangy") {
-      // BUBBA: Cheeky Southern nasal twang with dramatic slide-up/slide-down pitch bend + banjo-twang snap!
+      // BUBBA: Loud, cheeky Southern nasal twang with dramatic pitch scoop + bright banjo-twang snap!
       trimmed.forEach((sl, i) => {
         const start = now + sl.t;
         const dur = sl.emph ? 0.115 : 0.088;
-        const base = 195 + (i % 3) * 22;
+        const base = 275 + (i % 3) * 28;
 
         const osc = this.ctx.createOscillator();
-        const nasal = this.ctx.createBiquadFilter();
-        const peak = this.ctx.createBiquadFilter();
+        const lp = this.ctx.createBiquadFilter();
+        const nasalPeak = this.ctx.createBiquadFilter();
         const g = this.ctx.createGain();
 
         osc.type = "sawtooth";
-        // Classic country drawl pitch scoop: dip -> twangy rise -> drawl down!
-        osc.frequency.setValueAtTime(base * 0.82, start);
-        osc.frequency.exponentialRampToValueAtTime(base * (sl.question ? 1.52 : 1.38), start + dur * 0.45);
-        osc.frequency.exponentialRampToValueAtTime(base * (sl.question ? 1.35 : 0.92), start + dur);
+        // Unmistakable country drawl pitch scoop: dip -> twangy jump -> nasal slide!
+        osc.frequency.setValueAtTime(base * 0.80, start);
+        osc.frequency.exponentialRampToValueAtTime(base * (sl.question ? 1.56 : 1.44), start + dur * 0.42);
+        osc.frequency.exponentialRampToValueAtTime(base * (sl.question ? 1.38 : 0.94), start + dur);
 
-        nasal.type = "bandpass";
-        nasal.frequency.setValueAtTime(1180, start);
-        nasal.frequency.exponentialRampToValueAtTime(1850, start + dur * 0.5);
-        nasal.Q.value = 4.2;
+        // Open lowpass + strong nasal formant peaking (stays FULL volume, never muffled!)
+        lp.type = "lowpass";
+        lp.frequency.value = 2800;
 
-        peak.type = "peaking";
-        peak.frequency.value = 2150;
-        peak.gain.value = 6.5;
+        nasalPeak.type = "peaking";
+        nasalPeak.frequency.setValueAtTime(1450, start);
+        nasalPeak.Q.value = 3.2;
+        nasalPeak.gain.value = 10.5;
 
         g.gain.setValueAtTime(0.001, start);
-        g.gain.linearRampToValueAtTime(sl.emph ? 0.34 : 0.28, start + 0.01);
+        g.gain.linearRampToValueAtTime(sl.emph ? 0.38 : 0.32, start + 0.01);
+        g.gain.setValueAtTime(sl.emph ? 0.30 : 0.25, start + dur * 0.68);
         g.gain.exponentialRampToValueAtTime(0.001, start + dur);
 
-        osc.connect(nasal); nasal.connect(peak); peak.connect(g);
+        osc.connect(lp); lp.connect(nasalPeak); nasalPeak.connect(g);
         g.connect(this.master);
         osc.start(start); osc.stop(start + dur + 0.01);
 
-        // Little plucked twang string accent on the first syllable of each word!
+        // Bright plucked country banjo-twang transient on every word start!
         if (sl.wordStart) {
           const pl = this.ctx.createOscillator();
           const pg = this.ctx.createGain();
           pl.type = "triangle";
           pl.frequency.setValueAtTime(base * 2.0, start);
-          pl.frequency.exponentialRampToValueAtTime(base * 2.4, start + 0.035);
-          pg.gain.setValueAtTime(0.14, start);
-          pg.gain.exponentialRampToValueAtTime(0.001, start + 0.045);
+          pl.frequency.exponentialRampToValueAtTime(base * 2.55, start + 0.04);
+          pg.gain.setValueAtTime(0.22, start);
+          pg.gain.exponentialRampToValueAtTime(0.001, start + 0.055);
           pl.connect(pg); pg.connect(this.master);
-          pl.start(start); pl.stop(start + 0.05);
+          pl.start(start); pl.stop(start + 0.06);
         }
       });
     } else if (kind === "glitch") {
-      // WHITE-STREAK GUY: Stuttering, bit-warped, haunted VHS glitching talk audio!
+      // WHITE-STREAK GUY: Loud, unmistakable stuttering haunted-VHS glitching talk audio!
       trimmed.forEach((sl, i) => {
         const start = now + sl.t;
-        const repeats = i % 3 === 1 ? 2 : 1; // occasional VHS tape-skip stutter!
+        const repeats = i % 3 === 1 ? 2 : 1;
         for (let r = 0; r < repeats; r++) {
           const st = start + r * 0.032;
-          const dur = 0.048;
+          const dur = 0.05;
           const osc = this.ctx.createOscillator();
           const osc2 = this.ctx.createOscillator();
-          const bp = this.ctx.createBiquadFilter();
+          const lp = this.ctx.createBiquadFilter();
           const g = this.ctx.createGain();
 
-          const f1 = 160 + ((i * 271 + r * 193) % 740);
-          const f2 = 120 + ((i * 419 + r * 317) % 1280);
+          const f1 = 210 + ((i * 271 + r * 193) % 740);
+          const f2 = 160 + ((i * 419 + r * 317) % 1200);
           osc.type = "square";
           osc.frequency.setValueAtTime(f1, st);
           osc.frequency.setValueAtTime(f2, st + 0.016);
-          osc.frequency.setValueAtTime(f1 * 0.55, st + 0.032);
+          osc.frequency.setValueAtTime(f1 * 0.6, st + 0.032);
 
           osc2.type = "sawtooth";
-          osc2.frequency.setValueAtTime(f2 * 1.49, st);
+          osc2.frequency.setValueAtTime(f2 * 1.48, st);
 
-          bp.type = "bandpass";
-          bp.frequency.value = 1400 + ((i * 331) % 1600);
-          bp.Q.value = 2.4;
+          lp.type = "lowpass";
+          lp.frequency.value = 3200;
 
-          g.gain.setValueAtTime(0.26, st);
-          g.gain.setValueAtTime(0.08, st + 0.018);
-          g.gain.setValueAtTime(0.24, st + 0.024);
+          g.gain.setValueAtTime(0.28, st);
+          g.gain.setValueAtTime(0.09, st + 0.018);
+          g.gain.setValueAtTime(0.25, st + 0.025);
           g.gain.exponentialRampToValueAtTime(0.001, st + dur);
 
-          osc.connect(bp); osc2.connect(bp); bp.connect(g); g.connect(this.master);
+          osc.connect(lp); osc2.connect(lp); lp.connect(g); g.connect(this.master);
           osc.start(st); osc2.start(st);
           osc.stop(st + dur + 0.01); osc2.stop(st + dur + 0.01);
         }
-        // Crisp tiny VHS static burst every other syllable!
         if (this.pinkBuf && i % 2 === 0) {
           const ns = this.ctx.createBufferSource();
           ns.buffer = this.pinkBuf;
           const hp = this.ctx.createBiquadFilter();
           hp.type = "highpass";
-          hp.frequency.value = 2600;
+          hp.frequency.value = 2400;
           const ng = this.ctx.createGain();
-          ng.gain.setValueAtTime(0.11, start);
+          ng.gain.setValueAtTime(0.14, start);
           ng.gain.exponentialRampToValueAtTime(0.001, start + 0.028);
           ns.connect(hp); hp.connect(ng); ng.connect(this.master);
           ns.start(start, Math.random() * 1.5, 0.032);

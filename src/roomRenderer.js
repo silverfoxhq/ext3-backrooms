@@ -2566,8 +2566,8 @@ export function renderCRTOSD(ctx, state, time) {
       bx += bw + 3;
     }
   }
-  // Compact Floor Bonus Dare Pill (top-center under header when Fever isn't active)
-  if (state.floorDare && !state.floorDare.done && state.mode === "playing" && state.feverTimer <= 0) {
+  // Compact Floor Bonus Dare Pill (top-center under header — hidden inside Bright Oaks Blvd so the back wall sign is 100% unobstructed!)
+  if (state.floorDare && !state.floorDare.done && state.mode === "playing" && state.feverTimer <= 0 && room.specialRoom !== "bright_oaks") {
     const fd = state.floorDare;
     const dareTxt = `★ DARE: ${fd.desc} (${fd.progress}/${fd.goal})`;
     ctx.font = "bold 5.8px monospace";
@@ -3867,38 +3867,57 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
 
   const drawBubble = (bx, by, txt, col = "#fff8c8") => {
     if (!txt) return;
-    ctx.font = "bold 5.5px monospace";
+    ctx.save();
+    ctx.font = "bold 6.4px monospace";
     ctx.textAlign = "center";
-    const tw = ctx.measureText(txt).width + 8;
-    ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
-    ctx.fillRect(Math.round(bx - tw / 2), Math.round(by - 8), Math.round(tw), 8.5);
+    const tw = Math.ceil(ctx.measureText(txt).width) + 12;
+    const clampedX = Math.max(ROOM_OX + tw / 2 + 4, Math.min(ROOM_OX + ROOM_W - tw / 2 - 4, bx));
+    const clampedY = Math.max(ROOM_OY + 16, by);
+    ctx.fillStyle = "rgba(6, 5, 16, 0.94)";
+    ctx.fillRect(Math.round(clampedX - tw / 2), Math.round(clampedY - 10), tw, 11.5);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(Math.round(clampedX - tw / 2) + 0.4, Math.round(clampedY - 9.6), tw - 0.8, 10.7);
     ctx.fillStyle = col;
-    ctx.fillText(txt, Math.round(bx), Math.round(by - 1.8));
+    ctx.fillText(txt, Math.round(clampedX), Math.round(clampedY - 2.2));
+    ctx.restore();
   };
 
-  // White lady with long brown hair — JUST top 1/3 of her head peeking right over the top behind the upper-left house!
+  // White mom with long BLACK hair — clearly recognizable as a person peeking from behind the left side of the upper-left house!
   drawList.push({
     y: ROOM_OY + 46, // sorted BEHIND the upper-left house (y=52)!
     fn: () => {
-      const lx = ROOM_OX + 42;
-      const ly = ROOM_OY + 13; // roof peak of house at (42,42) is y=14 -> top 1/3 of head pokes right over!
+      const lx = ROOM_OX + 27; // shifted left of the roof peak so she clearly reads as a person peeking, not a chimney!
+      const ly = ROOM_OY + 15;
       const peek = Math.sin(time * 1.9) * 0.6;
-      // Long brown hair framing the top 1/3 of her peeking head
-      ctx.fillStyle = "#5c3820";
-      ctx.fillRect(Math.round(lx - 8), Math.round(ly - 8 + peek), 16, 13);
-      // Fair forehead + top 1/3 peeking face
-      ctx.fillStyle = "#f4cfb4";
-      ctx.fillRect(Math.round(lx - 4.8), Math.round(ly - 5.5 + peek), 9.6, 6.5);
-      // Parted brown bangs
-      ctx.fillStyle = "#4a2c16";
-      ctx.fillRect(Math.round(lx - 5.8), Math.round(ly - 8.5 + peek), 11.6, 3.2);
-      // Peeking eyes just barely clearing the roofline!
+      // Rounded silhouette of long JET-BLACK hair (contrasts sharply against brown roof & green grass!)
+      ctx.fillStyle = "#0e1018";
+      ctx.beginPath();
+      ctx.arc(lx, ly - 5 + peek, 7.2, Math.PI, 0);
+      ctx.lineTo(lx + 7.5, ly + 4 + peek);
+      ctx.lineTo(lx - 7.5, ly + 4 + peek);
+      ctx.closePath();
+      ctx.fill();
+      // Subtle highlight sheen on her black hair
+      ctx.fillStyle = "#283044";
+      ctx.fillRect(Math.round(lx - 4.5), Math.round(ly - 10 + peek), 3.5, 1.5);
+      // Fair skin forehead & upper face peeking out clearly
+      ctx.fillStyle = "#f7d5bc";
+      ctx.fillRect(Math.round(lx - 4.5), Math.round(ly - 6.8 + peek), 9, 6.2);
+      // Black bangs swooping cleanly across forehead
+      ctx.fillStyle = "#0e1018";
+      ctx.fillRect(Math.round(lx - 5), Math.round(ly - 8.8 + peek), 10, 2.4);
+      // Expressive peeking eyes looking out over the roof!
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(Math.round(lx - 3.2), Math.round(ly - 3.6 + peek), 2.2, 1.6);
-      ctx.fillRect(Math.round(lx + 1), Math.round(ly - 3.6 + peek), 2.2, 1.6);
-      ctx.fillStyle = "#181a24";
-      ctx.fillRect(Math.round(lx - 2.4), Math.round(ly - 3.3 + peek), 1.1, 1.2);
-      ctx.fillRect(Math.round(lx + 1.8), Math.round(ly - 3.3 + peek), 1.1, 1.2);
+      ctx.fillRect(Math.round(lx - 3.3), Math.round(ly - 4.5 + peek), 2.4, 2);
+      ctx.fillRect(Math.round(lx + 0.9), Math.round(ly - 4.5 + peek), 2.4, 2);
+      ctx.fillStyle = "#182438";
+      ctx.fillRect(Math.round(lx - 2.4), Math.round(ly - 4.1 + peek), 1.2, 1.4);
+      ctx.fillRect(Math.round(lx + 1.7), Math.round(ly - 4.1 + peek), 1.2, 1.4);
+      // Tiny peeking fingers gripping the roofline so she's unmistakably a person!
+      ctx.fillStyle = "#f7d5bc";
+      ctx.fillRect(Math.round(lx - 7.5), Math.round(ly - 1 + peek), 2.4, 2.2);
+      ctx.fillRect(Math.round(lx + 5.2), Math.round(ly - 1 + peek), 2.4, 2.2);
     },
   });
 
@@ -3917,22 +3936,20 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
   drawList.push({
     y: ROOM_OY + 999,
     fn: () => {
-      // 1. "BRIGHT OAKS BLVD" big, crisp green street sign on the BACK-LEFT WALL!
+      // 1. "BRIGHT OAKS BLVD" mounted cleanly flush against the BACK-LEFT WALL, 100% below HUD & unobstructed!
       const sx = ROOM_OX + 114;
-      const sy = ROOM_OY + 22;
-      ctx.fillStyle = "#adb6c4";
-      ctx.fillRect(sx - 1.5, sy + 5, 3, 14);
-      ctx.fillStyle = "rgba(4, 10, 6, 0.86)";
-      ctx.fillRect(sx - 60, sy - 9, 122, 17);
+      const sy = ROOM_OY + 9;
+      ctx.fillStyle = "rgba(4, 10, 6, 0.88)";
+      ctx.fillRect(sx - 60, sy - 7, 122, 16);
       ctx.fillStyle = "#0e7a3b";
-      ctx.fillRect(sx - 61, sy - 10, 122, 16);
+      ctx.fillRect(sx - 61, sy - 8, 122, 15);
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 1.4;
-      ctx.strokeRect(sx - 60, sy - 9, 120, 14);
+      ctx.strokeRect(sx - 60, sy - 7, 120, 13);
       ctx.font = "bold 8.5px monospace";
       ctx.textAlign = "center";
       ctx.fillStyle = "#ffffff";
-      ctx.fillText("BRIGHT OAKS BLVD", sx, sy + 1);
+      ctx.fillText("BRIGHT OAKS BLVD", sx, sy + 2.2);
 
       // 2. "ROUTE 399" highway shield sign on the RIGHT-MIDDLE right next to the RIGHT WALL!
       const hx = ROOM_OX + ROOM_W - 21;
@@ -4374,16 +4391,18 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
       ctx.beginPath();
       ctx.moveTo(fx - 5, fy + 4); ctx.lineTo(fx, fy - 9 - fl * 0.6); ctx.lineTo(fx + 5, fy + 4);
       ctx.closePath(); ctx.fill();
-      // Crisp prompt badge
-      const close = state && Math.hypot(state.player.x - bo.fire.x, state.player.y - bo.fire.y) < 54;
-      const label = bo.phase === "idle" ? (close ? "[E] INSPECT FIRE" : "YARD FIRE") : bo.phase === "kids" ? `GOATS IN ${Math.ceil(bo.timer)}s!` : "BONFIRE";
-      ctx.font = "bold 6px monospace";
-      ctx.textAlign = "center";
-      const tw = ctx.measureText(label).width + 8;
-      ctx.fillStyle = "rgba(12, 6, 8, 0.84)";
-      ctx.fillRect(Math.round(fx - tw / 2), Math.round(fy - 27), Math.round(tw), 8.5);
-      ctx.fillStyle = close ? "#ffe866" : "#ffaa66";
-      ctx.fillText(label, Math.round(fx), Math.round(fy - 20.8));
+      // No static "YARD FIRE" label cluttering the fire! Only show [E] when close or countdown when kids are running!
+      const close = state && Math.hypot(state.player.x - bo.fire.x, state.player.y - bo.fire.y) < 38;
+      const label = bo.phase === "kids" ? `GOATS IN ${Math.ceil(bo.timer)}s!` : (bo.phase === "idle" && close ? "[E] POKE FIRE" : "");
+      if (label) {
+        ctx.font = "bold 6.2px monospace";
+        ctx.textAlign = "center";
+        const tw = ctx.measureText(label).width + 8;
+        ctx.fillStyle = "rgba(12, 6, 8, 0.88)";
+        ctx.fillRect(Math.round(fx - tw / 2), Math.round(fy - 27), Math.round(tw), 9);
+        ctx.fillStyle = "#ffe866";
+        ctx.fillText(label, Math.round(fx), Math.round(fy - 20.5));
+      }
     },
   });
 

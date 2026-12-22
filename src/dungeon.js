@@ -1635,8 +1635,8 @@ function buildBrightOaksRoom(room, rng) {
 
   room.brightOaks = {
     cx: 132,
-    cy: 112,
-    fire: { x: 226, y: 60, triggered: false },
+    cy: 116,
+    fire: { x: 186, y: 68, triggered: false }, // Right on the corner of the cul-de-sac, slightly left of the upper-right house!
     oppositeHouse: { x: 56, y: 162 },
     bikes,
     kids: [],
@@ -1653,7 +1653,7 @@ function buildBrightOaksRoom(room, rng) {
         bubbleTimer: 0,
       },
       fireBoy: {
-        x: 196,
+        x: 214,
         y: 62,
         talkCount: 0,
         duelTimer: 0,

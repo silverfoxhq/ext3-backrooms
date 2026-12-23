@@ -2891,4 +2891,125 @@ export class LiminalAudio {
       o.start(now + off); o.stop(now + off + 1.0);
     });
   }
+
+  // --- GOLDEN FIVE (LV00–LV05) CUSTOM FOLEY SFX ---
+
+  playCrateSmash() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Crisp wooden/box crack + hollow thump + bright loot sparkle!
+    if (this.brownBuf) {
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.brownBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass"; bp.frequency.value = 640; bp.Q.value = 1.4;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.24, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      s.connect(bp); bp.connect(g); g.connect(this.master);
+      s.start(now, Math.random() * 1.4, 0.1);
+    }
+    const pop = this.ctx.createOscillator();
+    const pg = this.ctx.createGain();
+    pop.type = "triangle";
+    pop.frequency.setValueAtTime(220, now);
+    pop.frequency.exponentialRampToValueAtTime(78, now + 0.08);
+    pg.gain.setValueAtTime(0.16, now);
+    pg.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    pop.connect(pg); pg.connect(this.master);
+    pop.start(now); pop.stop(now + 0.1);
+
+    const ch = this.ctx.createOscillator();
+    const cg = this.ctx.createGain();
+    ch.type = "sine";
+    ch.frequency.setValueAtTime(1046.5, now + 0.03);
+    ch.frequency.exponentialRampToValueAtTime(1568, now + 0.11);
+    cg.gain.setValueAtTime(0.055, now + 0.03);
+    cg.gain.exponentialRampToValueAtTime(0.0008, now + 0.14);
+    ch.connect(cg); cg.connect(this.master); cg.connect(this.reverb);
+    ch.start(now + 0.03); ch.stop(now + 0.15);
+  }
+
+  playSteamBlast() {
+    if (!this.started || this.muted || !this.ctx || !this.pinkBuf) return;
+    const now = this.ctx.currentTime;
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.pinkBuf;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = "bandpass";
+    hp.frequency.setValueAtTime(2400, now);
+    hp.frequency.exponentialRampToValueAtTime(980, now + 0.55);
+    hp.Q.value = 0.9;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.28, now + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+    s.connect(hp); hp.connect(g); g.connect(this.master); g.connect(this.reverb);
+    s.start(now, Math.random() * 1.2, 0.65);
+  }
+
+  playTeslaZap() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // High-voltage crackling arc whip!
+    [320, 640, 1280].forEach((hz, i) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(hz, now + i * 0.02);
+      o.frequency.exponentialRampToValueAtTime(hz * 2.4, now + 0.12 + i * 0.02);
+      o.frequency.exponentialRampToValueAtTime(hz * 0.45, now + 0.34);
+      g.gain.setValueAtTime(0.09, now + i * 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.36);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + i * 0.02); o.stop(now + 0.38);
+    });
+  }
+
+  playCopierScan() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Retro 90s photocopier scanner motor sweep + cheerful receipt chime!
+    const o = this.ctx.createOscillator();
+    const lp = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(140, now);
+    o.frequency.linearRampToValueAtTime(290, now + 0.36);
+    o.frequency.linearRampToValueAtTime(160, now + 0.56);
+    lp.type = "bandpass"; lp.frequency.value = 620; lp.Q.value = 2.0;
+    g.gain.setValueAtTime(0.09, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+    o.connect(lp); lp.connect(g); g.connect(this.master);
+    o.start(now); o.stop(now + 0.6);
+
+    [659.25, 987.77].forEach((hz, idx) => {
+      const ch = this.ctx.createOscillator();
+      const cg = this.ctx.createGain();
+      ch.type = "triangle";
+      ch.frequency.setValueAtTime(hz, now + 0.44 + idx * 0.07);
+      cg.gain.setValueAtTime(0.085, now + 0.44 + idx * 0.07);
+      cg.gain.exponentialRampToValueAtTime(0.0008, now + 0.72 + idx * 0.07);
+      ch.connect(cg); cg.connect(this.master); cg.connect(this.reverb);
+      ch.start(now + 0.44 + idx * 0.07); ch.stop(now + 0.74 + idx * 0.07);
+    });
+  }
+
+  playHotelBell() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Shimmering 1920s brass concierge desk bell DING!!
+    const partials = [1318.5, 2637, 3520, 4186];
+    partials.forEach((hz, idx) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(hz, now);
+      const amp = idx === 0 ? 0.14 : idx === 1 ? 0.07 : 0.032;
+      g.gain.setValueAtTime(amp, now);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + (idx === 0 ? 1.45 : 0.75));
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now); o.stop(now + 1.5);
+    });
+  }
 }

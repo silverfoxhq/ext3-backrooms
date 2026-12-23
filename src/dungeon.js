@@ -7,6 +7,7 @@ import { getLevelConfig, THEME_FAMILIES } from "./levels.js";
 import { PAYPHONE_CALLS, PHANTOM_MURALS } from "./overdrive.js";
 import { GARY_DEALS, pickFloorAnomaly } from "./phase2.js";
 import { RELAY_COLORS, pickUpgradeGateForFloor } from "./phase3.js";
+import { CRATE_STYLES } from "./goldenFive.js";
 import { getTerminalStory } from "./story.js";
 
 export const ROOM_COLS = 13;
@@ -817,6 +818,99 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     }
   }
 
+  // GOLDEN FIVE (LV00–LV05): SMASHABLE THEMED CRATES & BESPOKE SIGNATURE LANDMARKS!
+  if (levelConfig.num <= 5) {
+    const crateStyle = CRATE_STYLES[levelConfig.num] || CRATE_STYLES[0];
+    for (const r of gadgetPool) {
+      if (r.role === "exit") continue;
+      // Place 2–3 smashable themed props per room in open corner/side tiles!
+      const spots = [
+        [2, 2],
+        [ROOM_COLS - 3, 2],
+        [2, ROOM_ROWS - 3],
+        [ROOM_COLS - 3, ROOM_ROWS - 3],
+      ];
+      r.supplyCrates = [];
+      let placed = 0;
+      const target = r.role === "start" ? 2 : 3;
+      for (const [cc, cr] of spots) {
+        if (placed >= target) break;
+        if (r.grid[cr] && r.grid[cr][cc] === TILE.FLOOR) {
+          r.supplyCrates.push({
+            x: cc * TILE_SIZE + TILE_SIZE / 2,
+            y: cr * TILE_SIZE + TILE_SIZE / 2,
+            broken: false,
+            style: crateStyle,
+            loot: (placed + levelConfig.num) % 3 === 0 ? "rich" : "coin",
+          });
+          placed++;
+        }
+      }
+      if (levelConfig.num === 4) r.hasRainWindows = true;
+      if (levelConfig.num === 5) r.hasChandelier = true;
+    }
+
+    // LV00: Wall-Mounted Lobby PA Intercom in Room 1!
+    if (levelConfig.num === 0 && startRoom) {
+      startRoom.paIntercom = { x: Math.floor(ROOM_COLS / 2) * TILE_SIZE + TILE_SIZE / 2 + 44, y: 20, count: 0, paid: false };
+    }
+
+    // LV01: M.E.G. Breakroom Camp (Warm Lantern + Mini-Fridge + Lucky Espresso Speed Buff!)
+    if (levelConfig.num === 1) {
+      const campRoom =
+        gadgetPool.find((r) => r.role !== "start" && !r.upgradePedestal && !r.vendingMachine && !r.noveltyProp) ||
+        startRoom;
+      if (campRoom) {
+        campRoom.grid[6][1] = TILE.FLOOR;
+        campRoom.grid[6][2] = TILE.FLOOR;
+        campRoom.megCamp = { x: 42, y: 156, used: false };
+      }
+    }
+
+    // LV02: Pressurized Red Brass Steam Valves (2 rooms — blast monsters across the room + pop Tokens!)
+    if (levelConfig.num === 2) {
+      const valveRooms = gadgetPool.filter((r) => r.role !== "start").slice(0, 2);
+      for (const vr of valveRooms) {
+        vr.grid[2][1] = TILE.FLOOR;
+        vr.steamValve = { x: 38, y: 60, cooldown: 0, blastTimer: 0, uses: 0 };
+      }
+    }
+
+    // LV03: High-Voltage Tesla Arc Coils (2 rooms — stun all monsters in room + 100% Overcharged Light!)
+    if (levelConfig.num === 3) {
+      const coilRooms = gadgetPool.filter((r) => r.role !== "start" && !r.rescueDog).slice(0, 2);
+      for (const cr of coilRooms) {
+        cr.grid[6][ROOM_COLS - 2] = TILE.FLOOR;
+        cr.grid[6][ROOM_COLS - 3] = TILE.FLOOR;
+        cr.teslaCoil = { x: (ROOM_COLS - 2) * TILE_SIZE + 8, y: 156, cooldown: 0, arcTimer: 0, uses: 0 };
+      }
+    }
+
+    // LV04: Haunted Office Photocopier (prints cursed memos & shoots fountains of Arcade Tickets!)
+    if (levelConfig.num === 4) {
+      const copyRoom =
+        gadgetPool.find((r) => r.role !== "start" && !r.upgradePedestal && !r.photoEye && !r.noveltyProp) ||
+        startRoom;
+      if (copyRoom) {
+        copyRoom.grid[5][1] = TILE.FLOOR;
+        copyRoom.grid[5][2] = TILE.FLOOR;
+        copyRoom.copier = { x: 42, y: 132, printsLeft: 3, scanTimer: 0, memoIdx: 0 };
+      }
+    }
+
+    // LV05: Grand Brass Concierge Service Bell (summons phantom room-service cloche & jazz notes!)
+    if (levelConfig.num === 5) {
+      const bellRoom =
+        gadgetPool.find((r) => r.role !== "start" && !r.pressurePuzzle && !r.circuitVault && !r.noveltyProp) ||
+        startRoom;
+      if (bellRoom) {
+        bellRoom.grid[6][4] = TILE.FLOOR;
+        bellRoom.grid[6][5] = TILE.FLOOR;
+        bellRoom.hotelBell = { x: 108, y: 156, dingsLeft: 3, ringTimer: 0 };
+      }
+    }
+  }
+
   // 6. CRT-777 BACKROOMS SLOT CABINET (Risk/Reward 2¢ spins for Mega Jackpots, Duck Storms & Static Imps!)
   const slotRoom =
     gadgetPool.find((r) => r.role === "start" && levelConfig.num === 0) ||
@@ -954,6 +1048,31 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
         y: pr * TILE_SIZE + TILE_SIZE / 2,
         collected: false,
       });
+
+      // GOLDEN FIVE (LV03): Trace Biscuit's glowing tiny pawprints from Room 1 straight to pupRoom!
+      const bfsDirs = [
+        { k: "N", dx: 0, dy: -1 },
+        { k: "S", dx: 0, dy: 1 },
+        { k: "E", dx: 1, dy: 0 },
+        { k: "W", dx: -1, dy: 0 },
+      ];
+      const visited = new Set([keyOf(pupRoom.gx, pupRoom.gy)]);
+      const queue = [pupRoom];
+      while (queue.length > 0) {
+        const cur = queue.shift();
+        for (const d of bfsDirs) {
+          if (!cur.doors[d.k]) continue;
+          const nk = keyOf(cur.gx + d.dx, cur.gy + d.dy);
+          if (visited.has(nk)) continue;
+          const nb = rooms.get(nk);
+          if (!nb) continue;
+          visited.add(nk);
+          // From nb, stepping opposite of d heads toward pupRoom!
+          const opp = d.k === "N" ? "S" : d.k === "S" ? "N" : d.k === "E" ? "W" : "E";
+          nb.pawTrailDir = opp;
+          queue.push(nb);
+        }
+      }
     }
   }
 

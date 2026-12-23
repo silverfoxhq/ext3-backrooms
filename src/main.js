@@ -31,6 +31,7 @@ import {
   updateDailyStreak,
 } from "./phase2.js";
 import { isUpgradeGateSatisfied } from "./phase3.js";
+import { computeFloorGrade, COPIER_MEMOS, LOBBY_PA_LINES } from "./goldenFive.js";
 import {
   AUTOSAVE_KEY,
   buildShareCardText,
@@ -200,6 +201,9 @@ const state = {
   subtitleSpeaker: null,
   subtitleMoveTime: 0,
   dialogPaused: false,
+  espressoTimer: 0,
+  tapeWayfinderDir: null,
+  floorMetrics: { elapsed: 0, damage: 0, crates: 0, maxCombo: 0, secrets: 0, sinceTape: 0 },
   runSummaryOpen: false,
   runStats: { ticketsEarned: 0, strikes: 0, maxCombo: 0, tapes: 0, imps: 0, highestFloor: 0, score: 0 },
   floorDare: null,
@@ -692,6 +696,9 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
   }
 
   syncLevelDialUI(clamped);
+  state.espressoTimer = 0;
+  state.tapeWayfinderDir = null;
+  state.floorMetrics = { elapsed: 0, damage: 0, crates: 0, maxCombo: 0, secrets: 0, sinceTape: 0 };
   audio.setEvaChiptune(false);
   audio.setSiloAmbience(false);
   audio.setTheme(cfg.theme, cfg.musicPitchShift);
@@ -772,6 +779,63 @@ function computeExitWayfinderDir() {
     }
   }
   return null;
+}
+
+function computeNearestTapeDir() {
+  if (!state.dungeon || !state.currentRoom) return null;
+  if (state.tapesCollected >= state.totalTapes) return null;
+  const cur = state.currentRoom;
+  const hasTapeHere = (cur.pickups || []).some((p) => p.type === "tape" && !p.collected);
+  if (hasTapeHere) return null;
+  const rooms = state.dungeon.rooms;
+  const startKey = `${cur.gx},${cur.gy}`;
+  const dirs = [
+    { k: "N", dx: 0, dy: -1 },
+    { k: "S", dx: 0, dy: 1 },
+    { k: "E", dx: 1, dy: 0 },
+    { k: "W", dx: -1, dy: 0 },
+  ];
+  const visited = new Set([startKey]);
+  const q = [{ room: cur, firstDir: null }];
+  while (q.length > 0) {
+    const node = q.shift();
+    if (node.room !== cur && (node.room.pickups || []).some((p) => p.type === "tape" && !p.collected)) {
+      return node.firstDir;
+    }
+    for (const d of dirs) {
+      if (!node.room.doors[d.k]) continue;
+      const nk = `${node.room.gx + d.dx},${node.room.gy + d.dy}`;
+      if (visited.has(nk)) continue;
+      const nb = rooms.get(nk);
+      if (!nb) continue;
+      visited.add(nk);
+      q.push({ room: nb, firstDir: node.firstDir || d.k });
+    }
+  }
+  return null;
+}
+
+function smashSupplyCrate(room, cr) {
+  if (!cr || cr.broken) return;
+  cr.broken = true;
+  audio.playCrateSmash();
+  triggerHaptic("crank");
+  state.hitstop = Math.max(state.hitstop || 0, 0.024);
+  state.shake = Math.max(state.shake || 0, 2.2);
+  const cols = (cr.style && cr.style.shard) || ["#e2bc76", "#ffe848", "#ffffff"];
+  spawnParticles(cr.x, cr.y - 2, cols, 16, 74);
+  if (state.floorMetrics) state.floorMetrics.crates += 1;
+  addCombo(1, cr.x, cr.y);
+  addScore(100, cr.x, cr.y - 6);
+  const coins = cr.loot === "rich" ? 2 : 1;
+  awardTokens(coins, cr.x, cr.y - 10);
+  if (cr.loot === "rich") {
+    awardTickets(2, cr.x + 8, cr.y - 14);
+    if (Math.random() < 0.48) {
+      room.pickups.push({ type: Math.random() < 0.5 ? "almond" : "treat", x: cr.x, y: cr.y, collected: false });
+      spawnPopup(cr.x, cr.y - 16, "SUPPLY DROP!", "#74ff9e");
+    }
+  }
 }
 
 function logStoryEntry(text, speaker) {
@@ -1294,6 +1358,7 @@ function damagePlayer(amount = 1, msg = null) {
   }
 
   pl.hp -= amount;
+  if (state.floorMetrics) state.floorMetrics.damage += amount;
   pl.invuln = 1.5;
   state.visorEmote = { mood: "hurt", timer: 1.1 };
   state.combo.count = 0;
@@ -1344,6 +1409,15 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
     state.pulses.push({ x: ox, y: oy, age: -0.06, life: 0.36, maxR: maxR * 0.78, echo: true });
   }
   spawnParticles(ox, oy - 4, isEcho ? ["#5ceeff", "#ffffff", "#c87cff"] : ["#ff3b14", "#18b4ff", "#ffe842", "#ff2ea8"], hasSoda ? 18 : 10, hasSoda ? 96 : 72);
+
+  // GOLDEN FIVE: Smashable themed supply crates explode into coins & combos on Pulse!
+  if (room.supplyCrates) {
+    for (const cr of room.supplyCrates) {
+      if (!cr.broken && Math.hypot(cr.x - ox, cr.y - oy) < maxR + 14) {
+        smashSupplyCrate(room, cr);
+      }
+    }
+  }
 
   // PHASE 2: Hidden Cracked Secret Wall (shatter with Sonic Amp OR high-speed bowling!)
   if (room.secretWall && !room.secretWall.broken) {
@@ -1788,6 +1862,184 @@ function triggerInteract() {
   }
   const room = state.currentRoom;
   const pl = state.player;
+
+  // 00-G5. GOLDEN FIVE (LV00–LV05) SIGNATURE INTERACTIVE LANDMARKS!
+  if (room.paIntercom && Math.hypot(pl.x - room.paIntercom.x, pl.y - room.paIntercom.y) < 42) {
+    const pa = room.paIntercom;
+    const line = LOBBY_PA_LINES[pa.count % LOBBY_PA_LINES.length];
+    pa.count += 1;
+    audio.playNeighborVoice("glitch", "Attention wanderers.");
+    if (!pa.paid) {
+      pa.paid = true;
+      awardTokens(2, pa.x, pa.y + 12);
+      addScore(150, pa.x, pa.y + 8);
+      if (state.floorMetrics) state.floorMetrics.secrets += 1;
+    }
+    showSubtitle(line, 5.8, true, "hazmat");
+    return;
+  }
+
+  if (room.megCamp && Math.hypot(pl.x - room.megCamp.x, pl.y - room.megCamp.y) < 46) {
+    const camp = room.megCamp;
+    if (!camp.used) {
+      camp.used = true;
+      state.espressoTimer = 20.0;
+      pl.hp = Math.min(pl.maxHp, pl.hp + 1);
+      pl.sanity = 100;
+      awardTokens(3, camp.x, camp.y - 8);
+      awardTickets(6, camp.x + 10, camp.y - 8);
+      addScore(400, camp.x, camp.y);
+      if (state.floorMetrics) state.floorMetrics.secrets += 1;
+      spawnConfettiBurst(24);
+      audio.playDrink();
+      audio.playPickup(true);
+      triggerHaptic("rescue");
+      spawnPopup(camp.x, camp.y - 18, "⚡ ESPRESSO BOOST!!", "#ffe848");
+      showSubtitle("* M.E.G. BREAKROOM CAMP: You slam a hot Lucky Espresso!\n  +20% Speed for 20s, +1 Heart, Full Sanity, +3¢ & +6 ★!", 5.8, true, "hazmat");
+    } else {
+      showSubtitle("* M.E.G. Camp Lantern hums warmly. Empty espresso pot and a sticky note: \"GOOD LUCK ON FLOOR 02!\"", 4.8, true, "hazmat");
+    }
+    return;
+  }
+
+  if (room.steamValve && Math.hypot(pl.x - room.steamValve.x, pl.y - room.steamValve.y) < 44) {
+    const v = room.steamValve;
+    if (v.cooldown > 0) {
+      showSubtitle(`* The Brass Steam Valve is re-pressurizing (${Math.ceil(v.cooldown)}s)...`, 3.2, false);
+      return;
+    }
+    v.cooldown = 7.5;
+    v.blastTimer = 0.8;
+    v.uses += 1;
+    audio.playSteamBlast();
+    triggerHaptic("pulse");
+    state.shake = Math.max(state.shake, 4.5);
+    spawnParticles(v.x, v.y, ["#ffffff", "#d8f4ff", "#ffe866"], 28, 110);
+    let launched = 0;
+    for (const e of room.enemies || []) {
+      if (e.hp <= 0) continue;
+      const d = Math.hypot(e.x - v.x, e.y - v.y);
+      if (d < 130) {
+        const ang = Math.atan2(e.y - v.y, e.x - v.x);
+        e.vx = Math.cos(ang) * 240;
+        e.vy = Math.sin(ang) * 240;
+        e.stunTimer = Math.max(e.stunTimer || 0, 2.2);
+        e.hp -= 1;
+        e.hitFlash = 0.25;
+        launched++;
+      }
+    }
+    if (v.uses <= 2) {
+      awardTokens(2, v.x + 8, v.y + 8);
+      addScore(300 + launched * 150, v.x, v.y);
+      if (state.floorMetrics && v.uses === 1) state.floorMetrics.secrets += 1;
+    }
+    addCombo(1 + launched, v.x, v.y);
+    spawnPopup(v.x, v.y - 16, launched > 0 ? `STEAM KO x${launched}!!` : "STEAM BLAST!!", "#d8f4ff");
+    showSubtitle(
+      launched > 0
+        ? `* PSSSSSHHHH!! Pressurized steam BLASTS ${launched} entity(s) across Pipe Dreams! (+${300 + launched * 150} SCR!)`
+        : "* PSSSSSHHHH!! You crank the red brass valve — a roaring plume of steam clears the room & shakes loose Brass Tokens!",
+      4.4,
+      false
+    );
+    return;
+  }
+
+  if (room.teslaCoil && Math.hypot(pl.x - room.teslaCoil.x, pl.y - room.teslaCoil.y) < 46) {
+    const c = room.teslaCoil;
+    if (c.cooldown > 0) {
+      showSubtitle(`* Tesla Arc Coil recharging capacitors (${Math.ceil(c.cooldown)}s)...`, 3.2, false);
+      return;
+    }
+    c.cooldown = 8.0;
+    c.arcTimer = 0.75;
+    c.uses += 1;
+    pl.battery = 100;
+    pl.overchargeTimer = 10;
+    audio.playTeslaZap();
+    triggerHaptic("vhs");
+    state.flash = 0.4;
+    state.shake = Math.max(state.shake, 4.0);
+    spawnParticles(c.x, c.y - 8, ["#7cf6ff", "#ffffff", "#ffe848"], 30, 105);
+    let zapped = 0;
+    for (const e of room.enemies || []) {
+      if (e.hp <= 0) continue;
+      e.stunTimer = Math.max(e.stunTimer || 0, 3.6);
+      e.hp -= 1;
+      e.hitFlash = 0.32;
+      zapped++;
+    }
+    if (c.uses <= 2) {
+      awardTokens(2, c.x - 8, c.y + 8);
+      addScore(300 + zapped * 150, c.x, c.y);
+      if (state.floorMetrics && c.uses === 1) state.floorMetrics.secrets += 1;
+    }
+    addCombo(1 + zapped, c.x, c.y);
+    spawnPopup(c.x, c.y - 20, zapped > 0 ? `⚡ ZAPPED x${zapped}!!` : "⚡ 100% OVERCHARGE!", "#7cf6ff");
+    showSubtitle(
+      zapped > 0
+        ? `* BZZZ-KRAK!! Chain lightning STUNS ${zapped} entity(s) for 3.6s & Overcharges your Crank Flashlight to 100%!`
+        : "* BZZZ-KRAK!! The Tesla Arc Coil surges — your Crank Flashlight is 100% Overcharged!",
+      4.6,
+      false
+    );
+    return;
+  }
+
+  if (room.copier && Math.hypot(pl.x - room.copier.x, pl.y - room.copier.y) < 46) {
+    const cp = room.copier;
+    if (cp.printsLeft <= 0) {
+      showSubtitle("* HAUNTED PHOTOCOPIER: \"PC LOAD LETTER // OUT OF CYAN TONER.\"", 4.2, true, "hazmat");
+      return;
+    }
+    cp.printsLeft -= 1;
+    cp.scanTimer = 0.75;
+    const memo = COPIER_MEMOS[cp.memoIdx % COPIER_MEMOS.length];
+    cp.memoIdx += 1;
+    audio.playCopierScan();
+    triggerHaptic("pickup");
+    awardTokens(2, cp.x - 8, cp.y - 8);
+    awardTickets(4, cp.x + 8, cp.y - 8);
+    addScore(250, cp.x, cp.y);
+    if (state.floorMetrics && cp.memoIdx === 1) state.floorMetrics.secrets += 1;
+    spawnConfettiBurst(18);
+    spawnPopup(cp.x, cp.y - 18, "+4 ★ +2¢ PRINTED!", "#74ff9e");
+    showSubtitle(`${memo}\n  (+4 Arcade Tickets, +2 Brass Tokens & +250 SCR spit out of the paper tray!)`, 6.0, true, "hazmat");
+    return;
+  }
+
+  if (room.hotelBell && Math.hypot(pl.x - room.hotelBell.x, pl.y - room.hotelBell.y) < 46) {
+    const hb = room.hotelBell;
+    if (hb.dingsLeft <= 0) {
+      showSubtitle("* The brass concierge bell rests silently. Room service has retired for the century.", 4.4, true, "hazmat");
+      return;
+    }
+    hb.dingsLeft -= 1;
+    hb.ringTimer = 1.0;
+    audio.playHotelBell();
+    triggerHaptic("rescue");
+    spawnParticles(hb.x, hb.y - 8, ["#ffe866", "#ff68b8", "#ffffff"], 22, 74);
+    awardTokens(3, hb.x - 8, hb.y - 8);
+    awardTickets(6, hb.x + 8, hb.y - 8);
+    addScore(350, hb.x, hb.y);
+    if (state.floorMetrics && hb.dingsLeft === 2) state.floorMetrics.secrets += 1;
+    if (hb.dingsLeft === 2) {
+      room.pickups.push({ type: "almond", x: hb.x + 18, y: hb.y + 8, collected: false });
+      spawnPopup(hb.x, hb.y - 18, "♪ ROOM SERVICE!!", "#ffe866");
+      showSubtitle("* DING!! A velvet-gloved phantom sets a silver cloche on the counter — ice-cold Almond Water, +3¢ & +6 ★!", 5.8, true, "hazmat");
+    } else if (hb.dingsLeft === 1) {
+      room.pickups.push({ type: "treat", x: hb.x + 18, y: hb.y + 8, collected: false });
+      spawnPopup(hb.x, hb.y - 18, "♪ VIP TREAT!!", "#ffe866");
+      showSubtitle("* DING!! Room service delivers a silver-plated dog biscuit (+3¢ & +6 ★) while 1920s jazz drifts down the hall!", 5.8, true, "hazmat");
+    } else {
+      pl.sanity = 100;
+      spawnConfettiBurst(26);
+      spawnPopup(hb.x, hb.y - 18, "♪ PENTHOUSE TIP!!", "#ff88e8");
+      showSubtitle("* DING!! Final concierge blessing: Full Sanity restored, +3¢ & +6 ★! Enjoy your stay at Terror Hotel.", 5.8, true, "hazmat");
+    }
+    return;
+  }
 
   // 00-P3a. PHASE 3 CIRCUIT RELAY SWITCHES (Multi-Room Floor Puzzle!)
   if (room.circuitRelay && Math.hypot(pl.x - room.circuitRelay.x, pl.y - room.circuitRelay.y) < 44) {
@@ -3277,6 +3529,34 @@ function update(dt) {
   }
   state.cloakTimer = Math.max(0, (state.cloakTimer || 0) - dt);
   state.chronoSlowTimer = Math.max(0, (state.chronoSlowTimer || 0) - dt);
+  state.espressoTimer = Math.max(0, (state.espressoTimer || 0) - dt);
+  if (state.floorMetrics) {
+    state.floorMetrics.elapsed += dt;
+    state.floorMetrics.sinceTape += dt;
+    if (state.combo && state.combo.count > state.floorMetrics.maxCombo) {
+      state.floorMetrics.maxCombo = state.combo.count;
+    }
+    // Gentle Golden VHS Signal Compass on LV00–LV05 after 14s without a tape so players NEVER feel stuck!
+    const flNum = state.dungeon ? state.dungeon.floorNum : 0;
+    if (flNum <= 5 && state.tapesCollected < state.totalTapes && state.floorMetrics.sinceTape >= 14) {
+      state.tapeWayfinderDir = computeNearestTapeDir();
+    } else {
+      state.tapeWayfinderDir = null;
+    }
+  }
+  if (state.currentRoom) {
+    const cr = state.currentRoom;
+    if (cr.steamValve) {
+      cr.steamValve.cooldown = Math.max(0, cr.steamValve.cooldown - dt);
+      cr.steamValve.blastTimer = Math.max(0, cr.steamValve.blastTimer - dt);
+    }
+    if (cr.teslaCoil) {
+      cr.teslaCoil.cooldown = Math.max(0, cr.teslaCoil.cooldown - dt);
+      cr.teslaCoil.arcTimer = Math.max(0, cr.teslaCoil.arcTimer - dt);
+    }
+    if (cr.copier && cr.copier.scanTimer > 0) cr.copier.scanTimer = Math.max(0, cr.copier.scanTimer - dt);
+    if (cr.hotelBell && cr.hotelBell.ringTimer > 0) cr.hotelBell.ringTimer = Math.max(0, cr.hotelBell.ringTimer - dt);
+  }
   if (state.delayedEchoes && state.delayedEchoes.length > 0) {
     for (let i = state.delayedEchoes.length - 1; i >= 0; i--) {
       const de = state.delayedEchoes[i];
@@ -3484,11 +3764,23 @@ function update(dt) {
       const doneLvl = state.dungeon.floorNum;
       const storyText = getTransitionStory(doneLvl);
       logStoryEntry(storyText, "hazmat");
+      const fm = state.floorMetrics || {};
+      const gradeInfo = computeFloorGrade({
+        elapsedSec: fm.elapsed || 60,
+        damageTaken: fm.damage || 0,
+        maxCombo: fm.maxCombo || 0,
+        cratesBroken: fm.crates || 0,
+        secretsFound: fm.secrets || 0,
+      });
+      awardTickets(gradeInfo.bonusTickets);
+      addScore(gradeInfo.bonusScore);
+      spawnConfettiBurst(42);
       state.storyCard = {
-        heading: `EXT3 // TAPE SYNC COMPLETE — ${state.dungeon.levelConfig.code}`,
-        text: storyText,
-        timer: 4.2,
-        maxTimer: 4.2,
+        heading: `EXT3 // ${state.dungeon.levelConfig.code} CLEAR — RANK ${gradeInfo.grade} (${gradeInfo.title})`,
+        text: `${storyText}\n[FLOOR BONUS: +${gradeInfo.bonusTickets} ★ TICKETS • +${gradeInfo.bonusScore} SCR]`,
+        gradeInfo,
+        timer: 4.8,
+        maxTimer: 4.8,
         nextLevel: doneLvl + 1,
       };
       state.tearBoost = 0.9;
@@ -3516,8 +3808,15 @@ function update(dt) {
 
     if (pl.dashTimer > 0) {
       pl.dashTimer -= dt;
-      // Phase Dash sails right over pitfalls & bursts through water!
+      // Phase Dash sails right over pitfalls, bursts through water, & smashes supply crates!
       moveWithCollision(room, pl, pl.dashDx * 255 * dt, pl.dashDy * 255 * dt, 6.5, true);
+      if (room.supplyCrates) {
+        for (const cr of room.supplyCrates) {
+          if (!cr.broken && Math.hypot(cr.x - pl.x, cr.y - pl.y) < 18) {
+            smashSupplyCrate(room, cr);
+          }
+        }
+      }
       const spriteKey =
         pl.dir === "up" ? "playerUp" :
         pl.dir === "left" ? "playerLeft" :
@@ -3541,9 +3840,10 @@ function update(dt) {
       }
       const ffBoost = 1.0 + state.momentum * 0.34;
       const feverBoost = state.feverTimer > 0 ? 1.28 : 1.0;
+      const espressoBoost = state.espressoTimer > 0 ? 1.20 : 1.0;
       const chromaBoost = state.dungeon && state.dungeon.anomaly && state.dungeon.anomaly.id === "neon_overdrive" ? 1.14 : 1.0;
       const waterSpeed = (state.upgrades.grip_cleats || state.vhsMods.carpet_skates) ? 92 : (room.safeWater ? 66 : 52);
-      const speed = (inWaterNow ? waterSpeed : 94) * neonBoost * zoomiesBoost * ffBoost * feverBoost * chromaBoost;
+      const speed = (inWaterNow ? waterSpeed : 94) * neonBoost * zoomiesBoost * ffBoost * feverBoost * espressoBoost * chromaBoost;
       const prevX = pl.x;
       const prevY = pl.y;
       moveWithCollision(room, pl, ix * speed * dt, iy * speed * dt, 6.5, true);
@@ -4401,6 +4701,8 @@ function update(dt) {
         spawnParticles(p.x, p.y, ["#ffe494", "#ff9b42", "#ffffff"], 12, 58);
       } else {
         state.tapesCollected++;
+        if (state.floorMetrics) state.floorMetrics.sinceTape = 0;
+        state.tapeWayfinderDir = null;
         state.runStats.tapes = (state.runStats.tapes || 0) + 1;
         state.exitWayfinderDir = computeExitWayfinderDir();
         if (state.upgrades.chrono_coil) {
@@ -6709,6 +7011,60 @@ if (preview) {
     state.meta.equippedSkin = "eva01";
     state.tutorial.active = false;
     showSubtitle("* OBNOXIOUS ANIME DEN // EVA-01!\n  8-bit 'Cruel Angel's Thesis' blasts automatically inside this room—tap EVA-01 for the 8-bit sync fanfare!", 9.5, true, "eva01");
+  } else if (preview === "meg_camp") {
+    const cRoom = [...state.dungeon.rooms.values()].find((r) => r.megCamp) || state.currentRoom;
+    cRoom.visited = true;
+    state.currentRoom = cRoom;
+    state.player.x = cRoom.megCamp ? cRoom.megCamp.x + 28 : 80;
+    state.player.y = cRoom.megCamp ? cRoom.megCamp.y : 140;
+    state.player.dir = "left";
+    state.tapeWayfinderDir = "E";
+    state.tutorial.active = false;
+    showSubtitle("* LV01 HABITABLE ZONE: M.E.G. Breakroom Camp, smashable Supply Crates & VHS Signal Compass!", 6.5, true, "hazmat");
+  } else if (preview === "steam_valve") {
+    const vRoom = [...state.dungeon.rooms.values()].find((r) => r.steamValve) || state.currentRoom;
+    vRoom.visited = true;
+    state.currentRoom = vRoom;
+    if (vRoom.steamValve) {
+      vRoom.steamValve.blastTimer = 0.5;
+      state.player.x = vRoom.steamValve.x + 28;
+      state.player.y = vRoom.steamValve.y + 8;
+    }
+    state.tutorial.active = false;
+    showSubtitle("* LV02 PIPE DREAMS: Pressurized Red Brass Steam Valves blast monsters across the room + smashable Copper Kegs!", 6.5, true, "hazmat");
+  } else if (preview === "tesla_paw") {
+    const tRoom = [...state.dungeon.rooms.values()].find((r) => r.teslaCoil) || state.currentRoom;
+    tRoom.visited = true;
+    state.currentRoom = tRoom;
+    if (tRoom.teslaCoil) {
+      tRoom.teslaCoil.arcTimer = 0.55;
+      state.player.x = tRoom.teslaCoil.x - 32;
+      state.player.y = tRoom.teslaCoil.y + 8;
+    }
+    state.tutorial.active = false;
+    showSubtitle("* LV03 ELECTRICAL STATION: Tesla Arc Coils stun every entity in the room + Biscuit's glowing pawprint trail!", 6.5, true, "poodle");
+  } else if (preview === "copier_rain") {
+    const cRoom = [...state.dungeon.rooms.values()].find((r) => r.copier) || state.currentRoom;
+    cRoom.visited = true;
+    state.currentRoom = cRoom;
+    if (cRoom.copier) {
+      cRoom.copier.scanTimer = 0.45;
+      state.player.x = cRoom.copier.x + 28;
+      state.player.y = cRoom.copier.y;
+    }
+    state.tutorial.active = false;
+    showSubtitle("* LV04 ABANDONED OFFICE: Animated rainy skyscraper windows + Haunted Photocopier printing Arcade Tickets!", 6.5, true, "hazmat");
+  } else if (preview === "hotel_bell") {
+    const hRoom = [...state.dungeon.rooms.values()].find((r) => r.hotelBell) || state.currentRoom;
+    hRoom.visited = true;
+    state.currentRoom = hRoom;
+    if (hRoom.hotelBell) {
+      hRoom.hotelBell.ringTimer = 0.65;
+      state.player.x = hRoom.hotelBell.x + 28;
+      state.player.y = hRoom.hotelBell.y;
+    }
+    state.tutorial.active = false;
+    showSubtitle("* LV05 TERROR HOTEL: Swaying crystal chandelier pools, Velvet Hatboxes & Brass Concierge Service Bell!", 6.5, true, "hazmat");
   }
 }
 

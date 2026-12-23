@@ -304,6 +304,43 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     drawUpgradeGate(ctx, room.upgradeGate, state, time);
   }
 
+  // GOLDEN FIVE (LV00–LV05): ATMOSPHERIC LIGHTING, BISCUIT PAWPRINTS, SMASHABLE CRATES & SIGNATURE LANDMARKS!
+  if (room.hasRainWindows) {
+    drawRainyOfficeWindows(ctx, time);
+  }
+  if (room.hasChandelier) {
+    drawHotelChandelierPool(ctx, time);
+  }
+  if (room.pawTrailDir && state.dog && !state.dog.rescued) {
+    drawBiscuitPawprints(ctx, room.pawTrailDir, time);
+  }
+  if (room.supplyCrates) {
+    for (const cr of room.supplyCrates) {
+      if (!cr.broken) drawSupplyCrate(ctx, cr, time);
+    }
+  }
+  if (room.paIntercom) {
+    drawLobbyIntercom(ctx, room.paIntercom, state, time);
+  }
+  if (room.megCamp) {
+    drawMegBreakroom(ctx, room.megCamp, state, time);
+  }
+  if (room.steamValve) {
+    drawSteamValve(ctx, room.steamValve, state, time);
+  }
+  if (room.teslaCoil) {
+    drawTeslaCoil(ctx, room.teslaCoil, state, time);
+  }
+  if (room.copier) {
+    drawHauntedCopier(ctx, room.copier, state, time);
+  }
+  if (room.hotelBell) {
+    drawHotelServiceBell(ctx, room.hotelBell, state, time);
+  }
+  if (state.tapeWayfinderDir && state.tapesCollected < state.totalTapes && room.mode === "topdown") {
+    drawTapeCompassArrow(ctx, state.tapeWayfinderDir, time);
+  }
+
   // SIGNAL OVERDRIVE FLOOR GADGETS: Bounce Pads, Confetti, Hidden Ghost Switch & UV Chalk Mural!
   if (room.bouncePads) {
     for (const bp of room.bouncePads) {
@@ -3028,6 +3065,28 @@ function drawStoryCardOverlay(ctx, card, time) {
   ctx.font = "bold 9px monospace";
   ctx.fillStyle = "#ffca48";
   ctx.fillText(card.heading, BASE_W / 2, 98);
+
+  // Balatro-style Floor Clear Grade Stamp (S+ / S / A / B) + Bonus Arcade Tickets!
+  if (card.gradeInfo) {
+    const gi = card.gradeInfo;
+    const gx = BASE_W - 64;
+    const gy = 104;
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.rotate(-0.14 + Math.sin(time * 4) * 0.03);
+    ctx.fillStyle = "rgba(12, 8, 24, 0.92)";
+    ctx.fillRect(-24, -18, 48, 34);
+    ctx.strokeStyle = gi.color;
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(-24, -18, 48, 34);
+    ctx.font = "bold 17px monospace";
+    ctx.fillStyle = gi.color;
+    ctx.fillText(gi.grade, 0, 2);
+    ctx.font = "bold 5.6px monospace";
+    ctx.fillStyle = "#fff8dc";
+    ctx.fillText(`+${gi.bonusTickets}★`, 0, 12);
+    ctx.restore();
+  }
 
   const lines = card.text.split("\n");
   ctx.font = "bold 8.5px monospace";
@@ -6137,5 +6196,346 @@ function drawUpgradeGate(ctx, g, state, time) {
   ctx.fillRect(Math.round(x - tw / 2), y - 22, Math.round(tw), 8);
   ctx.fillStyle = g.opened ? "#88a4b8" : hasReq ? "#ffe848" : g.color;
   ctx.fillText(label, x, y - 16);
+  ctx.restore();
+}
+
+// --- GOLDEN FIVE (LV00–LV05) RENDERERS: ATMOSPHERIC LIGHTING, CRATES & LANDMARKS ---
+
+function drawRainyOfficeWindows(ctx, time) {
+  ctx.save();
+  // Floor-to-ceiling twilight glass panels along the top office wall with animated streaming rain!
+  const flash = Math.sin(time * 0.7) > 0.97 ? 0.35 : 0;
+  for (const wx of [ROOM_OX + 44, ROOM_OX + ROOM_W - 96]) {
+    const wy = ROOM_OY + 2;
+    ctx.fillStyle = flash > 0 ? "rgba(186, 238, 255, 0.55)" : "rgba(22, 46, 62, 0.72)";
+    ctx.fillRect(wx, wy, 52, 16);
+    ctx.strokeStyle = "rgba(166, 228, 232, 0.65)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(wx + 0.5, wy + 0.5, 51, 15);
+    // Streaming raindrops sliding down the glass
+    ctx.fillStyle = "rgba(186, 244, 255, 0.68)";
+    for (let i = 0; i < 8; i++) {
+      const rx = wx + 5 + i * 6;
+      const ry = wy + 1 + ((time * (14 + (i % 3) * 5) + i * 7) % 13);
+      ctx.fillRect(Math.round(rx), Math.round(ry), 1, 3);
+    }
+    // Soft moonlight reflection pool on the office floor below window!
+    ctx.fillStyle = `rgba(130, 224, 238, ${0.09 + flash * 0.16})`;
+    ctx.fillRect(wx + 2, wy + 17, 48, 28);
+  }
+  ctx.restore();
+}
+
+function drawHotelChandelierPool(ctx, time) {
+  ctx.save();
+  // Swaying 1920s crystal chandelier golden diamond spotlight across the crimson velvet ballroom!
+  const cx = ROOM_OX + ROOM_W / 2 + Math.sin(time * 0.95) * 9;
+  const cy = ROOM_OY + ROOM_H / 2 + Math.cos(time * 0.65) * 4;
+  const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 68);
+  g.addColorStop(0, "rgba(255, 224, 132, 0.24)");
+  g.addColorStop(0.5, "rgba(255, 174, 82, 0.09)");
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+  // Subtle twinkling crystal prism glints
+  ctx.fillStyle = "rgba(255, 246, 198, 0.52)";
+  for (let i = 0; i < 6; i++) {
+    const a = time * 0.6 + i * (Math.PI / 3);
+    ctx.fillRect(Math.round(cx + Math.cos(a) * 24), Math.round(cy + Math.sin(a) * 14), 2, 2);
+  }
+  ctx.restore();
+}
+
+function drawBiscuitPawprints(ctx, dir, time) {
+  // Glowing tiny golden poodle pawprints on Floor 03 leading straight to Biscuit's room!
+  ctx.save();
+  const cx = ROOM_OX + ROOM_W / 2;
+  const cy = ROOM_OY + ROOM_H / 2;
+  const dx = dir === "E" ? 1 : dir === "W" ? -1 : 0;
+  const dy = dir === "S" ? 1 : dir === "N" ? -1 : 0;
+  for (let i = 0; i < 4; i++) {
+    const step = 22 + i * 22;
+    const perp = (i % 2 === 0 ? 1 : -1) * 4;
+    const px = Math.round(cx + dx * step + (dy !== 0 ? perp : 0));
+    const py = Math.round(cy + dy * step + (dx !== 0 ? perp : 0));
+    const pulse = 0.42 + 0.45 * Math.sin(time * 4.5 - i * 0.7);
+    ctx.fillStyle = `rgba(255, 226, 128, ${pulse})`;
+    // Tiny paw pad + 3 toe beans!
+    ctx.fillRect(px - 2, py - 1, 4, 3);
+    ctx.fillRect(px - 3, py - 3, 1.5, 1.5);
+    ctx.fillRect(px - 0.5, py - 3.5, 1.5, 1.5);
+    ctx.fillRect(px + 2, py - 3, 1.5, 1.5);
+  }
+  ctx.restore();
+}
+
+function drawSupplyCrate(ctx, cr, time) {
+  const x = Math.round(ROOM_OX + cr.x);
+  const y = Math.round(ROOM_OY + cr.y);
+  const st = cr.style || { body: "#c49a56", lid: "#e2bc76", tape: "#ffe848" };
+  ctx.save();
+  ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
+  ctx.fillRect(x - 7, y + 4, 14, 4);
+  ctx.fillStyle = st.body;
+  ctx.fillRect(x - 7, y - 6, 14, 11);
+  ctx.fillStyle = st.lid;
+  ctx.fillRect(x - 8, y - 8, 16, 4);
+  ctx.fillStyle = st.tape;
+  ctx.fillRect(x - 2, y - 8, 4, 13);
+  // Subtle golden sparkle glint on rich loot crates so players love smashing them!
+  if (cr.loot === "rich" && Math.sin(time * 6 + x) > 0.4) {
+    ctx.fillStyle = "#fff8c8";
+    ctx.fillRect(x + 4, y - 10, 2, 2);
+    ctx.fillRect(x + 3, y - 9, 4, 1);
+  }
+  ctx.restore();
+}
+
+function drawLobbyIntercom(ctx, pa, state, time) {
+  const x = Math.round(ROOM_OX + pa.x);
+  const y = Math.round(ROOM_OY + pa.y);
+  const close = state.player && Math.hypot(state.player.x - pa.x, state.player.y - pa.y) < 42;
+  ctx.save();
+  ctx.fillStyle = "#2c2824";
+  ctx.fillRect(x - 8, y - 7, 16, 12);
+  ctx.strokeStyle = close ? "#ffe848" : "#9c9484";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - 7.5, y - 6.5, 15, 11);
+  // Speaker grille lines
+  ctx.fillStyle = "#58524a";
+  for (let i = 0; i < 3; i++) ctx.fillRect(x - 5, y - 4 + i * 3, 10, 1.5);
+  // Blinking green live LED
+  ctx.fillStyle = Math.floor(time * 3) % 2 === 0 ? "#74ff9e" : "#225836";
+  ctx.fillRect(x + 4, y - 5, 2, 2);
+  if (close) {
+    const label = "[E] PA INTERCOM";
+    ctx.font = "bold 5.4px monospace";
+    ctx.textAlign = "center";
+    const tw = ctx.measureText(label).width + 6;
+    ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
+    ctx.fillRect(Math.round(x - tw / 2), y - 18, Math.round(tw), 8);
+    ctx.fillStyle = "#ffe848";
+    ctx.fillText(label, x, y - 12);
+  }
+  ctx.restore();
+}
+
+function drawMegBreakroom(ctx, camp, state, time) {
+  const x = Math.round(ROOM_OX + camp.x);
+  const y = Math.round(ROOM_OY + camp.y);
+  const close = state.player && Math.hypot(state.player.x - camp.x, state.player.y - camp.y) < 46;
+  ctx.save();
+  // Warm cozy camp lantern glow!
+  const g = ctx.createRadialGradient(x, y - 2, 3, x, y - 2, 32);
+  g.addColorStop(0, `rgba(255, 210, 96, ${0.46 + 0.14 * Math.sin(time * 5)})`);
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - 32, y - 34, 64, 64);
+
+  // Folding M.E.G. supply table + buzzing mini-fridge + steaming espresso thermos!
+  ctx.fillStyle = "#485648";
+  ctx.fillRect(x - 14, y - 6, 28, 12);
+  ctx.strokeStyle = "#d6a438";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - 13.5, y - 5.5, 27, 11);
+  // Camp lantern
+  ctx.fillStyle = "#ffe866";
+  ctx.fillRect(x - 9, y - 12, 5, 6);
+  // Espresso coffee pot
+  ctx.fillStyle = "#c84628";
+  ctx.fillRect(x + 2, y - 11, 7, 6);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(x + 4, y - 14 - Math.round((time * 6) % 3), 2, 2);
+
+  const label = camp.used ? "M.E.G. CAMP ✓" : close ? "[E] LUCKY ESPRESSO!" : "M.E.G. BREAKROOM";
+  ctx.font = "bold 5.4px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
+  ctx.fillRect(Math.round(x - tw / 2), y - 24, Math.round(tw), 8);
+  ctx.fillStyle = camp.used ? "#88a4b8" : "#ffe848";
+  ctx.fillText(label, x, y - 18);
+  ctx.restore();
+}
+
+function drawSteamValve(ctx, v, state, time) {
+  const x = Math.round(ROOM_OX + v.x);
+  const y = Math.round(ROOM_OY + v.y);
+  const close = state.player && Math.hypot(state.player.x - v.x, state.player.y - v.y) < 44;
+  ctx.save();
+  // Active pressurized steam blast cloud!
+  if (v.blastTimer > 0) {
+    const r = 18 + (1 - v.blastTimer / 0.8) * 58;
+    const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+    g.addColorStop(0, "rgba(255, 255, 255, 0.85)");
+    g.addColorStop(0.6, "rgba(210, 240, 255, 0.42)");
+    g.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Brass pipe collar + spinning red handwheel!
+  ctx.fillStyle = "#b87a38";
+  ctx.fillRect(x - 6, y - 6, 12, 12);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(v.blastTimer > 0 ? time * 18 : 0);
+  ctx.strokeStyle = v.cooldown > 0 ? "#885048" : "#ff4238";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+  ctx.moveTo(-7, 0); ctx.lineTo(7, 0);
+  ctx.moveTo(0, -7); ctx.lineTo(0, 7);
+  ctx.stroke();
+  ctx.restore();
+
+  const label = v.cooldown > 0 ? `VENT ${Math.ceil(v.cooldown)}s` : close ? "[E] BLAST STEAM!" : "STEAM VALVE";
+  ctx.font = "bold 5.4px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
+  ctx.fillRect(Math.round(x - tw / 2), y - 20, Math.round(tw), 8);
+  ctx.fillStyle = v.cooldown > 0 ? "#a89894" : "#ff9268";
+  ctx.fillText(label, x, y - 14);
+  ctx.restore();
+}
+
+function drawTeslaCoil(ctx, c, state, time) {
+  const x = Math.round(ROOM_OX + c.x);
+  const y = Math.round(ROOM_OY + c.y);
+  const close = state.player && Math.hypot(state.player.x - c.x, state.player.y - c.y) < 46;
+  ctx.save();
+  // Crackling blue electric aura!
+  const g = ctx.createRadialGradient(x, y - 4, 2, x, y - 4, c.arcTimer > 0 ? 52 : 22);
+  g.addColorStop(0, c.arcTimer > 0 ? "rgba(116, 246, 255, 0.9)" : "rgba(82, 224, 255, 0.42)");
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - 52, y - 56, 104, 104);
+
+  // Steel base + copper winding tower + glowing top torus sphere!
+  ctx.fillStyle = "#2b3e54";
+  ctx.fillRect(x - 8, y + 2, 16, 6);
+  ctx.fillStyle = "#d88a38";
+  ctx.fillRect(x - 4, y - 9, 8, 11);
+  ctx.fillStyle = c.cooldown > 0 ? "#4c7288" : "#7cf6ff";
+  ctx.beginPath();
+  ctx.arc(x, y - 11, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Jagged arcs when active!
+  if (c.arcTimer > 0) {
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 4; i++) {
+      const a = time * 14 + i * 1.57;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 11);
+      ctx.lineTo(x + Math.cos(a) * 26, y - 11 + Math.sin(a) * 18);
+      ctx.lineTo(x + Math.cos(a + 0.3) * 48, y - 11 + Math.sin(a + 0.3) * 34);
+      ctx.stroke();
+    }
+  }
+
+  const label = c.cooldown > 0 ? `CHARGE ${Math.ceil(c.cooldown)}s` : close ? "[E] ARC ZAP!!" : "TESLA COIL";
+  ctx.font = "bold 5.4px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
+  ctx.fillRect(Math.round(x - tw / 2), y - 26, Math.round(tw), 8);
+  ctx.fillStyle = c.cooldown > 0 ? "#88a4b8" : "#7cf6ff";
+  ctx.fillText(label, x, y - 20);
+  ctx.restore();
+}
+
+function drawHauntedCopier(ctx, cp, state, time) {
+  const x = Math.round(ROOM_OX + cp.x);
+  const y = Math.round(ROOM_OY + cp.y);
+  const close = state.player && Math.hypot(state.player.x - cp.x, state.player.y - cp.y) < 46;
+  ctx.save();
+  // Beige 90s office photocopier cabinet + paper tray!
+  ctx.fillStyle = "#c8d0cc";
+  ctx.fillRect(x - 12, y - 10, 24, 18);
+  ctx.fillStyle = "#8a9894";
+  ctx.fillRect(x - 10, y - 1, 20, 7);
+  ctx.fillStyle = "#162428";
+  ctx.fillRect(x - 10, y - 9, 20, 6);
+  // Bright green scanning light bar sweeping when printing!
+  const scanX = cp.scanTimer > 0 ? x - 9 + ((1 - cp.scanTimer / 0.75) * 18) : x - 9 + ((time * 8) % 18);
+  ctx.fillStyle = cp.scanTimer > 0 ? "#5eff88" : "rgba(94, 255, 136, 0.45)";
+  ctx.fillRect(Math.round(scanX), y - 8, 3, 4);
+  // Big green COPY button!
+  ctx.fillStyle = cp.printsLeft > 0 ? "#3eff78" : "#667470";
+  ctx.fillRect(x + 7, y - 12, 4, 3);
+
+  const label = cp.printsLeft <= 0 ? "OUT OF TONER" : close ? `[E] COPY!! (${cp.printsLeft})` : `COPIER (${cp.printsLeft})`;
+  ctx.font = "bold 5.4px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
+  ctx.fillRect(Math.round(x - tw / 2), y - 23, Math.round(tw), 8);
+  ctx.fillStyle = cp.printsLeft <= 0 ? "#88a4b8" : "#74ff9e";
+  ctx.fillText(label, x, y - 17);
+  ctx.restore();
+}
+
+function drawHotelServiceBell(ctx, hb, state, time) {
+  const x = Math.round(ROOM_OX + hb.x);
+  const y = Math.round(ROOM_OY + hb.y);
+  const close = state.player && Math.hypot(state.player.x - hb.x, state.player.y - hb.y) < 46;
+  ctx.save();
+  // Mahogany concierge desk + gleaming golden brass service bell!
+  ctx.fillStyle = "#54221a";
+  ctx.fillRect(x - 14, y - 4, 28, 11);
+  ctx.strokeStyle = "#e6b858";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - 13.5, y - 3.5, 27, 10);
+  // Brass dome bell
+  const bob = hb.ringTimer > 0 ? Math.sin(time * 42) * 1.5 : 0;
+  ctx.fillStyle = "#ffd95c";
+  ctx.beginPath();
+  ctx.arc(x + bob, y - 5, 6, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = "#fff8d6";
+  ctx.fillRect(Math.round(x - 1 + bob), y - 12, 2, 2);
+  // Floating golden jazz notes on ring!
+  if (hb.ringTimer > 0) {
+    ctx.font = "bold 8px monospace";
+    ctx.fillStyle = "#ffe866";
+    ctx.fillText("♪", x - 12, y - 14 - (1 - hb.ringTimer) * 10);
+    ctx.fillText("♫", x + 10, y - 16 - (1 - hb.ringTimer) * 12);
+  }
+
+  const label = hb.dingsLeft <= 0 ? "BELL QUIET" : close ? `[E] DING BELL! (${hb.dingsLeft})` : `CONCIERGE (${hb.dingsLeft})`;
+  ctx.font = "bold 5.4px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
+  ctx.fillRect(Math.round(x - tw / 2), y - 24, Math.round(tw), 8);
+  ctx.fillStyle = hb.dingsLeft <= 0 ? "#a48878" : "#ffe866";
+  ctx.fillText(label, x, y - 18);
+  ctx.restore();
+}
+
+function drawTapeCompassArrow(ctx, dir, time) {
+  // Subtle pulsing golden VHS Signal Compass at the doorway pointing toward nearest VHS tape!
+  ctx.save();
+  const pulse = 0.55 + 0.45 * Math.sin(time * 6.5);
+  const bob = Math.sin(time * 6.5) * 2.5;
+  let x = ROOM_OX + ROOM_W / 2;
+  let y = ROOM_OY + ROOM_H / 2;
+  let txt = "VHS ▲";
+  if (dir === "N") { y = ROOM_OY + 18 + bob; txt = "▲ VHS"; }
+  else if (dir === "S") { y = ROOM_OY + ROOM_H - 12 - bob; txt = "▼ VHS"; }
+  else if (dir === "W") { x = ROOM_OX + 26 + bob; txt = "◄ VHS"; }
+  else if (dir === "E") { x = ROOM_OX + ROOM_W - 26 - bob; txt = "VHS ►"; }
+  ctx.globalAlpha = pulse;
+  ctx.font = "bold 6.2px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(txt).width + 6;
+  ctx.fillStyle = "rgba(10, 8, 22, 0.84)";
+  ctx.fillRect(Math.round(x - tw / 2), Math.round(y - 6), Math.round(tw), 9);
+  ctx.fillStyle = "#ffe848";
+  ctx.fillText(txt, Math.round(x), Math.round(y + 1));
   ctx.restore();
 }

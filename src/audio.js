@@ -2368,4 +2368,117 @@ export class LiminalAudio {
       o.start(now + off); o.stop(now + off + 0.4);
     });
   }
+
+  playBearFart(variant = 0) {
+    // 3 super distinct, hilarious pet-bear fart synths (tuned to cut clearly through phone & laptop speakers!)
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const v = ((variant % 3) + 3) % 3;
+
+    if (v === 0) {
+      // VARIANT 0: Classic Wet Brass Ripper ("BRAAAP!!")
+      const dur = 0.42;
+      const osc = this.ctx.createOscillator();
+      const lfo = this.ctx.createOscillator();
+      const lfoG = this.ctx.createGain();
+      const flt = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(148, now);
+      osc.frequency.exponentialRampToValueAtTime(76, now + dur);
+      lfo.type = "sine";
+      lfo.frequency.setValueAtTime(28, now);
+      lfo.frequency.linearRampToValueAtTime(19, now + dur);
+      lfoG.gain.value = 42;
+      lfo.connect(lfoG); lfoG.connect(osc.frequency);
+      flt.type = "lowpass";
+      flt.frequency.setValueAtTime(980, now);
+      flt.frequency.exponentialRampToValueAtTime(420, now + dur);
+      flt.Q.value = 3.2;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.28, now + 0.025);
+      g.gain.setValueAtTime(0.24, now + dur * 0.65);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(flt); flt.connect(g); g.connect(this.master);
+      osc.start(now); lfo.start(now);
+      osc.stop(now + dur + 0.03); lfo.stop(now + dur + 0.03);
+
+      if (this.pinkBuf) {
+        const ns = this.ctx.createBufferSource();
+        ns.buffer = this.pinkBuf;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = "bandpass"; bp.frequency.value = 620; bp.Q.value = 1.6;
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.18, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.9);
+        ns.connect(bp); bp.connect(ng); ng.connect(this.master);
+        ns.start(now, Math.random() * 1.5, dur);
+      }
+    } else if (v === 1) {
+      // VARIANT 1: Tight High Pinchy Balloon Squeaker ("*pffft-eee!*")
+      const dur = 0.28;
+      const osc = this.ctx.createOscillator();
+      const lfo = this.ctx.createOscillator();
+      const lfoG = this.ctx.createGain();
+      const pk = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(560, now + 0.11);
+      osc.frequency.exponentialRampToValueAtTime(220, now + dur);
+      lfo.type = "triangle";
+      lfo.frequency.value = 42;
+      lfoG.gain.value = 54;
+      lfo.connect(lfoG); lfoG.connect(osc.frequency);
+      pk.type = "bandpass";
+      pk.frequency.setValueAtTime(920, now);
+      pk.Q.value = 2.4;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.24, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(pk); pk.connect(g); g.connect(this.master);
+      osc.start(now); lfo.start(now);
+      osc.stop(now + dur + 0.03); lfo.stop(now + dur + 0.03);
+    } else {
+      // VARIANT 2: Deep Sputtering Tuba Thunder-Rip + Wet Bubble Pop ("PFFFRRRBT!!")
+      const dur = 0.56;
+      [96, 144].forEach((baseHz, idx) => {
+        const osc = this.ctx.createOscillator();
+        const lfo = this.ctx.createOscillator();
+        const lfoG = this.ctx.createGain();
+        const lp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(baseHz, now);
+        osc.frequency.linearRampToValueAtTime(baseHz * 0.72, now + 0.25);
+        osc.frequency.exponentialRampToValueAtTime(baseHz * 0.54, now + dur);
+        lfo.type = "square";
+        lfo.frequency.setValueAtTime(22, now);
+        lfo.frequency.linearRampToValueAtTime(13, now + dur);
+        lfoG.gain.value = idx === 0 ? 28 : 38;
+        lfo.connect(lfoG); lfoG.connect(osc.frequency);
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(760, now);
+        lp.frequency.exponentialRampToValueAtTime(320, now + dur);
+        lp.Q.value = 2.8;
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(idx === 0 ? 0.24 : 0.16, now + 0.03);
+        g.gain.setValueAtTime(idx === 0 ? 0.21 : 0.13, now + dur * 0.7);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(lp); lp.connect(g); g.connect(this.master);
+        osc.start(now); lfo.start(now);
+        osc.stop(now + dur + 0.03); lfo.stop(now + dur + 0.03);
+      });
+      // Comical little wet bubble pop right at the tail!
+      const pop = this.ctx.createOscillator();
+      const pg = this.ctx.createGain();
+      pop.type = "sine";
+      pop.frequency.setValueAtTime(210, now + 0.44);
+      pop.frequency.exponentialRampToValueAtTime(480, now + 0.53);
+      pg.gain.setValueAtTime(0.18, now + 0.44);
+      pg.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+      pop.connect(pg); pg.connect(this.master);
+      pop.start(now + 0.44); pop.stop(now + 0.58);
+    }
+  }
 }

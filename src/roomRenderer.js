@@ -4019,6 +4019,9 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
     const cands = [{ k: "fire", d: Math.hypot(px - bo.fire.x, py - bo.fire.y) }];
     if (nbTmp.fatGuy) cands.push({ k: "fatGuy", d: Math.hypot(px - nbTmp.fatGuy.x, py - nbTmp.fatGuy.y) });
     if (nbTmp.fireBoy) cands.push({ k: "fireBoy", d: Math.hypot(px - nbTmp.fireBoy.x, py - nbTmp.fireBoy.y) });
+    if (nbTmp.fireBoy && typeof nbTmp.fireBoy.bearX === "number") {
+      cands.push({ k: "fireBear", d: Math.hypot(px - nbTmp.fireBoy.bearX, py - nbTmp.fireBoy.bearY) });
+    }
     if (nbTmp.streakGuy && nbTmp.streakGuy.insideTimer <= 0 && nbTmp.streakGuy.guitarTimer <= 0) {
       cands.push({ k: "streakGuy", d: Math.hypot(px - nbTmp.streakGuy.x, py - nbTmp.streakGuy.y) });
     }
@@ -4319,6 +4322,79 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
       else if (close) drawBubble(x, y - 23, "[E] TALK", "#7cf6ff");
     },
   });
+
+  // HOODIE KID'S CHUNKY PET BEAR right next to him at the fire house (ONLY farts with 3 distinct fart sounds!)
+  if (typeof fb.bearX === "number") {
+    drawList.push({
+      y: ROOM_OY + fb.bearY + 6,
+      fn: () => {
+        const bx = ROOM_OX + fb.bearX;
+        const by = ROOM_OY + fb.bearY;
+        const farting = (fb.bearFartTimer || 0) > 0;
+        const wiggle = farting ? Math.sin(time * 42) * 1.4 : 0;
+        const bob = farting ? -1.4 : Math.sin(time * 2.2 + 1.5) * 0.4;
+        const closeBear = closestInteract === "fireBear";
+
+        // Animated green comic fart cloud puffing right behind the bear!
+        if (farting) {
+          const p = Math.min(1, fb.bearFartTimer / 1.45);
+          const puffX = bx + 11 + (1 - p) * 10;
+          const puffY = by - 1 - (1 - p) * 6;
+          ctx.save();
+          ctx.globalAlpha = Math.min(0.88, p * 1.15);
+          ctx.fillStyle = "#8cff58";
+          ctx.beginPath();
+          ctx.arc(puffX, puffY, Math.max(2, 4.5 + (1 - p) * 3.5), 0, Math.PI * 2);
+          ctx.arc(puffX + 4, puffY - 3, Math.max(1.5, 3.2 + (1 - p) * 2.5), 0, Math.PI * 2);
+          ctx.arc(puffX - 2, puffY - 4, Math.max(1.5, 2.8 + (1 - p) * 2), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#d8ff88";
+          ctx.beginPath();
+          ctx.arc(puffX + 1, puffY - 1.5, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Ground shadow
+        ctx.fillStyle = "rgba(8, 10, 12, 0.40)";
+        ctx.fillRect(Math.round(bx - 8), Math.round(by + 4), 16, 3.5);
+
+        // Stubby bear paws
+        ctx.fillStyle = "#4c2c18";
+        ctx.fillRect(Math.round(bx - 6.5 + wiggle), Math.round(by + 1), 3.5, 4);
+        ctx.fillRect(Math.round(bx + 3 + wiggle), Math.round(by + 1), 3.5, 4);
+
+        // Chunky furry brown bear body + lighter tan belly + cute red collar!
+        ctx.fillStyle = "#6e4226";
+        ctx.fillRect(Math.round(bx - 7.5 + wiggle), Math.round(by - 8 + bob), 15, 10);
+        ctx.fillStyle = "#b88a5e";
+        ctx.fillRect(Math.round(bx - 4 + wiggle), Math.round(by - 5.5 + bob), 8, 6.5);
+        ctx.fillStyle = "#e03848"; // pet collar!
+        ctx.fillRect(Math.round(bx - 6 + wiggle), Math.round(by - 8.5 + bob), 12, 1.8);
+        ctx.fillStyle = "#ffe848"; // tiny gold collar tag
+        ctx.fillRect(Math.round(bx - 1 + wiggle), Math.round(by - 7.4 + bob), 2, 2);
+
+        // Round furry bear head + iconic round bear ears + tan snout & black button nose!
+        ctx.fillStyle = "#5a341c";
+        ctx.beginPath();
+        ctx.arc(bx - 5 + wiggle, by - 14.5 + bob, 2.5, 0, Math.PI * 2);
+        ctx.arc(bx + 5 + wiggle, by - 14.5 + bob, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#7a4a2a";
+        ctx.fillRect(Math.round(bx - 6 + wiggle), Math.round(by - 15 + bob), 12, 7.5);
+        ctx.fillStyle = "#cfa476"; // snout
+        ctx.fillRect(Math.round(bx - 3 + wiggle), Math.round(by - 11 + bob), 6, 3.5);
+        ctx.fillStyle = "#181210"; // nose & beady eyes
+        ctx.fillRect(Math.round(bx - 1.2 + wiggle), Math.round(by - 10.8 + bob), 2.4, 1.5);
+        ctx.fillRect(Math.round(bx - 3.8 + wiggle), Math.round(by - 13.2 + bob), 1.4, 1.4);
+        ctx.fillRect(Math.round(bx + 2.4 + wiggle), Math.round(by - 13.2 + bob), 1.4, 1.4);
+
+        // Place the bear's bubble cleanly below his paws so it NEVER covers Mom with Parrot or the Hoodie Kid!
+        if (fb.bearBubbleTimer > 0) drawBubble(bx + 2, by + 18, fb.bearBubble, "#a8ff78");
+        else if (closeBear) drawBubble(bx + 2, by + 18, "[E] PET BEAR", "#7cf6ff");
+      },
+    });
+  }
 
   // NEIGHBOR 3 (Lower-Left House): White Guy with Blue Eyes & White Streak in Black Hair
   // -> Walks inside for 5s -> Comes back with Bowl of Cereal -> "PhD in life" -> LEAPS ON ROOF WITH GUITAR + MUSIC NOTES!

@@ -1662,6 +1662,9 @@ function triggerInteract() {
     if (nb) {
       if (nb.fatGuy) targets.push({ kind: "fatGuy", d: Math.hypot(pl.x - nb.fatGuy.x, pl.y - nb.fatGuy.y) });
       if (nb.fireBoy) targets.push({ kind: "fireBoy", d: Math.hypot(pl.x - nb.fireBoy.x, pl.y - nb.fireBoy.y) });
+      if (nb.fireBoy && typeof nb.fireBoy.bearX === "number") {
+        targets.push({ kind: "fireBear", d: Math.hypot(pl.x - nb.fireBoy.bearX, pl.y - nb.fireBoy.bearY) });
+      }
       if (nb.streakGuy && nb.streakGuy.insideTimer <= 0) {
         targets.push({ kind: "streakGuy", d: Math.hypot(pl.x - nb.streakGuy.x, pl.y - nb.streakGuy.y) });
       }
@@ -1743,6 +1746,29 @@ function triggerInteract() {
           spawnParticles(fb.x + 8, fb.y + 4, ["#ffe848", "#5ceeff", "#ff68c8", "#ffffff"], 28, 96);
           spawnPopup(fb.x, fb.y - 22, "CARD SLAM!!", "#ffe848");
           showSubtitle("* Hoodie Kid: \"THE HEART OF THE CARDS!!\"\n  He whips out a Duel Disk, drops into a swinging stance, and SLAMS a card straight into the ground!", 5.6, false);
+        }
+        return;
+      }
+
+      if (closest.kind === "fireBear") {
+        const fb = nb.fireBoy;
+        const variant = (fb.bearFartCount || 0) % 3;
+        fb.bearFartCount = (fb.bearFartCount || 0) + 1;
+        fb.bearFartTimer = 1.45;
+        fb.bearBubbleTimer = 3.2;
+        audio.playBearFart(variant);
+        triggerHaptic("pulse");
+        state.shake = Math.max(state.shake, variant === 2 ? 3.4 : 2.2);
+        spawnParticles(fb.bearX + 8, fb.bearY, ["#8cff58", "#c8ff68", "#68b848", "#d8f078"], variant === 2 ? 18 : 12, 42);
+        if (variant === 0) {
+          fb.bearBubble = "BRAAAP!! 💨";
+          showSubtitle("* The Hoodie Kid's pet bear stares straight into your soul and rips a massive BRAAAP!!", 4.2, false);
+        } else if (variant === 1) {
+          fb.bearBubble = "*pffft-eee!*";
+          showSubtitle("* The pet bear leans slightly on one paw and lets out a tight, squeaky *pffft-eee!*", 4.2, false);
+        } else {
+          fb.bearBubble = "PFFFRRRBT!! 💨";
+          showSubtitle("* The pet bear rumbles like a tuba and lets out an earth-shaking PFFFRRRBT!!", 4.4, false);
         }
         return;
       }
@@ -2956,6 +2982,13 @@ function update(dt) {
         fb.bubbleTimer = Math.max(0, (fb.bubbleTimer || 0) - dt);
         fb.duelTimer = Math.max(0, (fb.duelTimer || 0) - dt);
         fb.slamImpact = Math.max(0, (fb.slamImpact || 0) - dt * 1.4);
+        fb.bearBubbleTimer = Math.max(0, (fb.bearBubbleTimer || 0) - dt);
+        if (fb.bearFartTimer > 0) {
+          fb.bearFartTimer = Math.max(0, fb.bearFartTimer - dt);
+          if (fb.bearFartTimer > 0.5 && Math.random() < 0.25) {
+            spawnParticles(fb.bearX + 8, fb.bearY - 2, ["#8cff58", "#c8ff68"], 1, 20);
+          }
+        }
       }
       if (sg) {
         sg.bubbleTimer = Math.max(0, (sg.bubbleTimer || 0) - dt);
@@ -4380,13 +4413,15 @@ function syncTouchUI() {
       const dFire = Math.hypot(pl.x - bo.fire.x, pl.y - bo.fire.y);
       const dFat = nb?.fatGuy ? Math.hypot(pl.x - nb.fatGuy.x, pl.y - nb.fatGuy.y) : 999;
       const dBoy = nb?.fireBoy ? Math.hypot(pl.x - nb.fireBoy.x, pl.y - nb.fireBoy.y) : 999;
+      const dBear = nb?.fireBoy && typeof nb.fireBoy.bearX === "number" ? Math.hypot(pl.x - nb.fireBoy.bearX, pl.y - nb.fireBoy.bearY) : 999;
       const dStr = nb?.streakGuy && nb.streakGuy.insideTimer <= 0 ? Math.hypot(pl.x - nb.streakGuy.x, pl.y - nb.streakGuy.y) : 999;
       const dStrDog = nb?.streakGuy && typeof nb.streakGuy.dogX === "number" ? Math.hypot(pl.x - nb.streakGuy.dogX, pl.y - nb.streakGuy.dogY) : 999;
       const dBl = nb?.blondGuy && nb.blondGuy.phase === "idle" ? Math.min(Math.hypot(pl.x - nb.blondGuy.x, pl.y - nb.blondGuy.y), Math.hypot(pl.x - nb.blondGuy.dogX, pl.y - nb.blondGuy.dogY)) : 999;
-      const best = Math.min(dFire, dFat, dBoy, dStr, dStrDog, dBl);
+      const best = Math.min(dFire, dFat, dBoy, dBear, dStr, dStrDog, dBl);
       if (best < 48) {
         ready = true;
         if (best === dFire) { main = "FIRE!"; sub = "INSPECT"; }
+        else if (best === dBear) { main = "BEAR!"; sub = "PET BEAR"; }
         else if (best === dStrDog) { main = "PET ♥"; sub = "GOOD BOY"; }
         else { main = "TALK!"; sub = "NEIGHBOR"; }
         return true;
@@ -5351,6 +5386,9 @@ if (preview) {
         boRoom.brightOaks.neighbors.streakGuy.bubbleTimer = 6.0;
         boRoom.brightOaks.neighbors.streakGuy.dogBubble = "♥ GOOD BOY!";
         boRoom.brightOaks.neighbors.streakGuy.dogBubbleTimer = 6.0;
+        boRoom.brightOaks.neighbors.fireBoy.bearFartTimer = 1.25;
+        boRoom.brightOaks.neighbors.fireBoy.bearBubble = "BRAAAP!! 💨";
+        boRoom.brightOaks.neighbors.fireBoy.bearBubbleTimer = 6.0;
       }
       showSubtitle("BRIGHT OAKS BOULEVARD — Walk onto Route 399 and head DOWN for the Exit TV!", 10, false);
     }

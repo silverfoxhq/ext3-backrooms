@@ -1776,6 +1776,12 @@ function buildBrightOaksRoom(room, rng) {
       fireBoy: {
         x: 214,
         y: 62,
+        bearX: 242,
+        bearY: 74,
+        bearFartCount: 0,
+        bearFartTimer: 0,
+        bearBubble: "",
+        bearBubbleTimer: 0,
         talkCount: 0,
         duelTimer: 0,
         slamImpact: 0,

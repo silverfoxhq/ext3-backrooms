@@ -6,6 +6,7 @@
 import { getLevelConfig, THEME_FAMILIES } from "./levels.js";
 import { PAYPHONE_CALLS, PHANTOM_MURALS } from "./overdrive.js";
 import { GARY_DEALS, pickFloorAnomaly } from "./phase2.js";
+import { RELAY_COLORS, pickUpgradeGateForFloor } from "./phase3.js";
 import { getTerminalStory } from "./story.js";
 
 export const ROOM_COLS = 13;
@@ -700,6 +701,122 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     startRoom.lobbyNote = { x: 64, y: 42 };
   }
 
+  // PHASE 3: METROIDVANIA UPGRADE GATE ("Come back with X!" — LV01+ teasers & LV04/LV08/LV12/LV15 unlocks!)
+  const gateDef = pickUpgradeGateForFloor(levelConfig.num);
+  if (gateDef) {
+    const gateRoom =
+      gadgetPool.find((r) => r.role !== "start" && !r.upgradePedestal && !r.rescueDog && !r.crackedVault && !r.gary) ||
+      gadgetPool.find((r) => r.role !== "start") ||
+      gadgetPool[0];
+    if (gateRoom) {
+      const gc = ROOM_COLS - 2;
+      const gr = ROOM_ROWS - 2;
+      gateRoom.grid[gr][gc] = TILE.FLOOR;
+      gateRoom.upgradeGate = {
+        ...gateDef,
+        x: gc * TILE_SIZE + TILE_SIZE / 2,
+        y: gr * TILE_SIZE + TILE_SIZE / 2,
+        opened: false,
+      };
+    }
+  }
+
+  // PHASE 3: MULTI-ROOM CIRCUIT RELAY VAULT PUZZLE (LV03+: flip 2–3 relays across rooms to crack Vault!)
+  let circuitPuzzle = null;
+  if (levelConfig.num >= 3 && gadgetPool.length >= 3) {
+    const relayTotal = levelConfig.num >= 7 ? 3 : 2;
+    const circuitRooms = gadgetPool.filter((r) => r.role !== "start" && !r.upgradePedestal && !r.rescueDog);
+    const pool = circuitRooms.length >= relayTotal + 1 ? circuitRooms : gadgetPool;
+    const vaultRoom = pool[0];
+    if (vaultRoom) {
+      const vc = Math.floor(ROOM_COLS / 2);
+      const vr = 1;
+      vaultRoom.grid[vr][vc] = TILE.FLOOR;
+      circuitPuzzle = {
+        total: Math.min(relayTotal, Math.max(1, pool.length - 1)),
+        activated: 0,
+        vaultOpened: false,
+        colors: [],
+      };
+      vaultRoom.circuitVault = {
+        x: vc * TILE_SIZE + TILE_SIZE / 2,
+        y: vr * TILE_SIZE + TILE_SIZE / 2 + 4,
+        opened: false,
+      };
+      for (let i = 0; i < circuitPuzzle.total; i++) {
+        const rr = pool[(i + 1) % pool.length];
+        if (!rr || rr === vaultRoom) continue;
+        const col = RELAY_COLORS[i % RELAY_COLORS.length];
+        const rc = i % 2 === 0 ? 1 : ROOM_COLS - 2;
+        const rrow = ROOM_ROWS - 2;
+        rr.grid[rrow][rc] = TILE.FLOOR;
+        rr.circuitRelay = {
+          index: i,
+          colorId: col.id,
+          colorName: col.name,
+          hex: col.hex,
+          x: rc * TILE_SIZE + TILE_SIZE / 2,
+          y: rrow * TILE_SIZE + TILE_SIZE / 2,
+          activated: false,
+        };
+        circuitPuzzle.colors.push(col.hex);
+      }
+      circuitPuzzle.total = Math.max(1, circuitPuzzle.colors.length);
+    }
+  }
+
+  // PHASE 3: PHOTO-SENSOR OPTICAL EYE PUZZLE (LV04+: shine Crank Flashlight straight into the eye!)
+  if (levelConfig.num >= 4) {
+    const eyeRoom =
+      gadgetPool.find((r) => r.role !== "start" && !r.circuitVault && !r.upgradePedestal && !r.rescueDog) ||
+      gadgetPool[0];
+    if (eyeRoom) {
+      const ec = 2;
+      const er = 1;
+      eyeRoom.grid[er][ec] = TILE.FLOOR;
+      eyeRoom.photoEye = {
+        x: ec * TILE_SIZE + TILE_SIZE / 2,
+        y: er * TILE_SIZE + TILE_SIZE / 2,
+        charge: 0,
+        solved: false,
+      };
+    }
+  }
+
+  // PHASE 3: WEIGHTED CHAIR PRESSURE PLATE PUZZLE (LV05+: Pulse a rolling chair onto the floor plate!)
+  if (levelConfig.num >= 5) {
+    const plateRoom =
+      gadgetPool.find((r) => r.role !== "start" && !r.circuitVault && !r.photoEye && !r.upgradePedestal && !r.rescueDog) ||
+      gadgetPool.find((r) => r.role !== "start") ||
+      gadgetPool[0];
+    if (plateRoom) {
+      const pc = Math.floor(ROOM_COLS / 2) + 2;
+      const pr = Math.floor(ROOM_ROWS / 2);
+      plateRoom.grid[pr][pc] = TILE.FLOOR;
+      plateRoom.grid[pr][pc - 2] = TILE.FLOOR;
+      plateRoom.grid[pr][pc + 1] = TILE.FLOOR;
+      plateRoom.pressurePuzzle = {
+        plateX: pc * TILE_SIZE + TILE_SIZE / 2,
+        plateY: pr * TILE_SIZE + TILE_SIZE / 2,
+        boxX: (pc + 1) * TILE_SIZE + TILE_SIZE / 2 + 4,
+        boxY: pr * TILE_SIZE + TILE_SIZE / 2,
+        pressed: false,
+        solved: false,
+      };
+      // Guarantee a shoveable rolling office chair right next to the pressure plate!
+      plateRoom.chairs = plateRoom.chairs || [];
+      plateRoom.chairs.push({
+        x: (pc - 2) * TILE_SIZE + TILE_SIZE / 2,
+        y: pr * TILE_SIZE + TILE_SIZE / 2,
+        vx: 0,
+        vy: 0,
+        spin: 0,
+        strikes: 0,
+        color: "#5ceeff",
+      });
+    }
+  }
+
   // 6. CRT-777 BACKROOMS SLOT CABINET (Risk/Reward 2¢ spins for Mega Jackpots, Duck Storms & Static Imps!)
   const slotRoom =
     gadgetPool.find((r) => r.role === "start" && levelConfig.num === 0) ||
@@ -923,6 +1040,7 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     floorNum: levelConfig.num,
     levelConfig,
     anomaly,
+    circuitPuzzle,
     rooms,
     apex,
     apexes,

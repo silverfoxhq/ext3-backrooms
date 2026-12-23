@@ -287,6 +287,23 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     });
   }
 
+  // PHASE 3 PUZZLES & METROIDVANIA UPGRADE GATES!
+  if (room.pressurePuzzle) {
+    drawPressurePuzzle(ctx, room.pressurePuzzle, state, time);
+  }
+  if (room.photoEye) {
+    drawPhotoEye(ctx, room.photoEye, state, time);
+  }
+  if (room.circuitRelay) {
+    drawCircuitRelay(ctx, room.circuitRelay, state, time);
+  }
+  if (room.circuitVault) {
+    drawCircuitVault(ctx, room.circuitVault, state, time);
+  }
+  if (room.upgradeGate) {
+    drawUpgradeGate(ctx, room.upgradeGate, state, time);
+  }
+
   // SIGNAL OVERDRIVE FLOOR GADGETS: Bounce Pads, Confetti, Hidden Ghost Switch & UV Chalk Mural!
   if (room.bouncePads) {
     for (const bp of room.bouncePads) {
@@ -5884,5 +5901,241 @@ function drawStaticImp(ctx, ix, iy, imp, time) {
   ctx.fillRect(Math.round(ix - tw / 2), Math.round(iy - 25), Math.round(tw), 8);
   ctx.fillStyle = "#ffe848";
   ctx.fillText(tag, Math.round(ix), Math.round(iy - 19));
+  ctx.restore();
+}
+
+// --- PHASE 3 RENDERERS: CIRCUIT VAULT, RELAYS, PHOTO EYE, PRESSURE PLATE & UPGRADE GATES ---
+
+function drawCircuitVault(ctx, v, state, time) {
+  const x = Math.round(ROOM_OX + v.x);
+  const y = Math.round(ROOM_OY + v.y);
+  const cp = state.dungeon && state.dungeon.circuitPuzzle;
+  const total = cp ? cp.total : 2;
+  const active = cp ? cp.activated : 0;
+  const ready = active >= total;
+  const close = state.player && Math.hypot(state.player.x - v.x, state.player.y - v.y) < 44;
+
+  ctx.save();
+  // Ambient glow when unlocked!
+  if (ready && !v.opened) {
+    const g = ctx.createRadialGradient(x, y, 2, x, y, 26);
+    g.addColorStop(0, `rgba(92, 238, 255, ${0.55 + 0.25 * Math.sin(time * 6)})`);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 26, y - 26, 52, 52);
+  }
+  // Vault chassis
+  ctx.fillStyle = v.opened ? "#18242c" : "#222a3a";
+  ctx.fillRect(x - 13, y - 12, 26, 20);
+  ctx.strokeStyle = v.opened ? "#4c6274" : ready ? "#ffe848" : "#5ceeff";
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(x - 12.5, y - 11.5, 25, 19);
+
+  // Color-coded Relay Diodes across top of vault!
+  const cols = (cp && cp.colors) || ["#5ceeff", "#ffe848"];
+  for (let i = 0; i < total; i++) {
+    const dx = x - ((total - 1) * 7) / 2 + i * 7;
+    const lit = i < active || v.opened;
+    ctx.fillStyle = lit ? cols[i % cols.length] : "#161a24";
+    ctx.fillRect(Math.round(dx - 2), y - 8, 4, 4);
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
+    ctx.lineWidth = 0.6;
+    ctx.strokeRect(Math.round(dx - 2), y - 8, 4, 4);
+  }
+
+  // Vault door seam / opened interior
+  ctx.fillStyle = v.opened ? "#0b111a" : ready ? "#5ceeff" : "#3a4458";
+  ctx.fillRect(x - 6, y - 1, 12, 7);
+
+  const label = v.opened ? "VAULT OPENED" : ready ? (close ? "[E] OPEN VAULT!" : "VAULT READY!") : `RELAYS ${active}/${total}`;
+  ctx.font = "bold 5.6px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
+  ctx.fillRect(Math.round(x - tw / 2), y - 23, Math.round(tw), 8);
+  ctx.fillStyle = v.opened ? "#88a4b8" : ready ? "#ffe848" : "#7cf6ff";
+  ctx.fillText(label, x, y - 17);
+  ctx.restore();
+}
+
+function drawCircuitRelay(ctx, r, state, time) {
+  const x = Math.round(ROOM_OX + r.x);
+  const y = Math.round(ROOM_OY + r.y);
+  const close = state.player && Math.hypot(state.player.x - r.x, state.player.y - r.y) < 42;
+  const pulse = 0.65 + 0.35 * Math.sin(time * 5.2);
+
+  ctx.save();
+  const g = ctx.createRadialGradient(x, y - 2, 2, x, y - 2, 20);
+  g.addColorStop(0, r.activated ? "rgba(116, 255, 158, 0.52)" : `${r.hex}66`);
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - 20, y - 22, 40, 40);
+
+  // Pedestal base + switch lever
+  ctx.fillStyle = "#1b2030";
+  ctx.fillRect(x - 8, y - 8, 16, 14);
+  ctx.strokeStyle = r.activated ? "#74ff9e" : r.hex;
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(x - 7.5, y - 7.5, 15, 13);
+
+  // Glowing relay crystal/switch
+  ctx.fillStyle = r.activated ? "#74ff9e" : r.hex;
+  ctx.globalAlpha = r.activated ? 1 : pulse;
+  ctx.fillRect(x - 3, y - 12, 6, 7);
+  ctx.globalAlpha = 1;
+
+  const label = r.activated ? "RELAY ON ✓" : close ? `[E] FLIP ${r.colorName}` : `${r.colorName} RELAY`;
+  ctx.font = "bold 5.4px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
+  ctx.fillRect(Math.round(x - tw / 2), y - 23, Math.round(tw), 8);
+  ctx.fillStyle = r.activated ? "#74ff9e" : close ? "#ffe848" : r.hex;
+  ctx.fillText(label, x, y - 17);
+  ctx.restore();
+}
+
+function drawPhotoEye(ctx, eye, state, time) {
+  const x = Math.round(ROOM_OX + eye.x);
+  const y = Math.round(ROOM_OY + eye.y);
+  const pct = Math.max(0, Math.min(1, eye.charge || 0));
+
+  ctx.save();
+  // Optical sensor housing
+  ctx.fillStyle = "#1c1f2e";
+  ctx.fillRect(x - 10, y - 10, 20, 16);
+  ctx.strokeStyle = eye.solved ? "#74ff9e" : pct > 0.05 ? "#ffe848" : "#68e8ff";
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(x - 9.5, y - 9.5, 19, 15);
+
+  // Glowing CRT Eye lens
+  ctx.fillStyle = eye.solved ? "#74ff9e" : pct > 0.05 ? "#ffe848" : "#244864";
+  ctx.beginPath();
+  ctx.arc(x, y - 2, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#0c101c";
+  ctx.beginPath();
+  ctx.arc(x, y - 2, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Live optical charge meter bar!
+  if (!eye.solved && pct > 0.02) {
+    ctx.fillStyle = "#101420";
+    ctx.fillRect(x - 10, y + 8, 20, 3.5);
+    ctx.fillStyle = "#ffe848";
+    ctx.fillRect(x - 9.5, y + 8.5, Math.round(19 * pct), 2.5);
+  }
+
+  const label = eye.solved ? "EYE OPEN ✓" : pct > 0.05 ? `CHARGING ${Math.round(pct * 100)}%` : "SHINE [F] EYE";
+  ctx.font = "bold 5.4px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
+  ctx.fillRect(Math.round(x - tw / 2), y - 21, Math.round(tw), 8);
+  ctx.fillStyle = eye.solved ? "#74ff9e" : "#ffe866";
+  ctx.fillText(label, x, y - 15);
+  ctx.restore();
+}
+
+function drawPressurePuzzle(ctx, p, state, time) {
+  const px = Math.round(ROOM_OX + p.plateX);
+  const py = Math.round(ROOM_OY + p.plateY);
+  const bx = Math.round(ROOM_OX + p.boxX);
+  const by = Math.round(ROOM_OY + p.boxY);
+
+  ctx.save();
+  // Wire connecting plate -> lockbox
+  ctx.strokeStyle = p.solved ? "#74ff9e" : p.pressed ? "#ffe848" : "rgba(92, 238, 255, 0.55)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(px + 8, py);
+  ctx.lineTo(bx - 8, by);
+  ctx.stroke();
+
+  // Floor Pressure Plate
+  ctx.fillStyle = p.solved ? "#245c38" : p.pressed ? "#786218" : "#242c40";
+  ctx.fillRect(px - 10, py - 10, 20, 20);
+  ctx.strokeStyle = p.solved ? "#74ff9e" : p.pressed ? "#ffe848" : "#5ceeff";
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(px - 9.5, py - 9.5, 19, 19);
+  ctx.fillStyle = p.solved ? "#74ff9e" : "#5ceeff";
+  ctx.fillRect(px - 4, py - 4, 8, 8);
+
+  // Connected Sealed Lockbox
+  ctx.fillStyle = p.solved ? "#1b2c24" : "#2b2038";
+  ctx.fillRect(bx - 9, by - 9, 18, 16);
+  ctx.strokeStyle = p.solved ? "#74ff9e" : "#ff68c8";
+  ctx.lineWidth = 1.3;
+  ctx.strokeRect(bx - 8.5, by - 8.5, 17, 15);
+  ctx.fillStyle = p.solved ? "#74ff9e" : "#ffe848";
+  ctx.fillRect(bx - 2, by - 2, 4, 4);
+
+  const label = p.solved ? "SOLVED ✓" : "SHOVE CHAIR -> PLATE";
+  ctx.font = "bold 5.2px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
+  ctx.fillRect(Math.round(px - tw / 2), py - 21, Math.round(tw), 8);
+  ctx.fillStyle = p.solved ? "#74ff9e" : "#ffe866";
+  ctx.fillText(label, px, py - 15);
+  ctx.restore();
+}
+
+function drawUpgradeGate(ctx, g, state, time) {
+  const x = Math.round(ROOM_OX + g.x);
+  const y = Math.round(ROOM_OY + g.y);
+  const close = state.player && Math.hypot(state.player.x - g.x, state.player.y - g.y) < 42;
+  const hasReq =
+    (g.reqUpgrade && state.upgrades && state.upgrades[g.reqUpgrade]) ||
+    (g.reqAltUpgrade && state.upgrades && state.upgrades[g.reqAltUpgrade]);
+
+  ctx.save();
+  if (!g.opened) {
+    const grd = ctx.createRadialGradient(x, y, 2, x, y, 22);
+    grd.addColorStop(0, `${g.color}66`);
+    grd.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = grd;
+    ctx.fillRect(x - 22, y - 22, 44, 44);
+  }
+  ctx.fillStyle = g.opened ? "#181d26" : "#1c162c";
+  ctx.fillRect(x - 11, y - 11, 22, 20);
+  ctx.strokeStyle = g.opened ? "#546274" : hasReq ? "#ffe848" : g.color;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x - 10.5, y - 10.5, 21, 19);
+
+  // Distinct visual motif per Upgrade Gate type!
+  if (!g.opened) {
+    ctx.fillStyle = g.color;
+    if (g.id === "uv_seal") {
+      // Shimmering UV rune diamonds
+      const a = 0.55 + 0.45 * Math.sin(time * 5);
+      ctx.globalAlpha = a;
+      ctx.fillRect(x - 5, y - 4, 3, 3);
+      ctx.fillRect(x + 2, y - 4, 3, 3);
+      ctx.fillRect(x - 1.5, y + 1, 3, 3);
+      ctx.globalAlpha = 1;
+    } else if (g.id === "grip_cage") {
+      // Oil-slick diagonal stripes
+      ctx.fillRect(x - 7, y - 5, 14, 2);
+      ctx.fillRect(x - 7, y, 14, 2);
+      ctx.fillRect(x - 7, y + 5, 14, 2);
+    } else {
+      // Flickering laser security bars
+      const blink = Math.floor(time * 8) % 2 === 0;
+      ctx.fillStyle = blink ? "#ff4268" : "#5ceeff";
+      ctx.fillRect(x - 7, y - 6, 2, 12);
+      ctx.fillRect(x - 1, y - 6, 2, 12);
+      ctx.fillRect(x + 5, y - 6, 2, 12);
+    }
+  }
+
+  const label = g.opened ? "UNLOCKED ✓" : hasReq ? `[E] OPEN ${g.badge}!` : `🔒 ${g.badge}`;
+  ctx.font = "bold 5.4px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
+  ctx.fillRect(Math.round(x - tw / 2), y - 22, Math.round(tw), 8);
+  ctx.fillStyle = g.opened ? "#88a4b8" : hasReq ? "#ffe848" : g.color;
+  ctx.fillText(label, x, y - 16);
   ctx.restore();
 }

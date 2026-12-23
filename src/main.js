@@ -30,6 +30,7 @@ import {
   isSkinUnlocked,
   updateDailyStreak,
 } from "./phase2.js";
+import { isUpgradeGateSatisfied } from "./phase3.js";
 import {
   AUTOSAVE_KEY,
   buildShareCardText,
@@ -198,6 +199,7 @@ const state = {
   ergo: loadErgo(),
   subtitleSpeaker: null,
   subtitleMoveTime: 0,
+  dialogPaused: false,
   runSummaryOpen: false,
   runStats: { ticketsEarned: 0, strikes: 0, maxCombo: 0, tapes: 0, imps: 0, highestFloor: 0, score: 0 },
   floorDare: null,
@@ -690,8 +692,10 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
   }
 
   syncLevelDialUI(clamped);
+  audio.setEvaChiptune(false);
+  audio.setSiloAmbience(false);
   audio.setTheme(cfg.theme, cfg.musicPitchShift);
-  showSubtitle(cfg.whisper, 5.8, true);
+  showSubtitle(cfg.whisper, 5.8, false);
 }
 
 function triggerHaptic(kind) {
@@ -715,6 +719,7 @@ function dismissSubtitle() {
   state.subtitle = "";
   state.subtitleTimer = 0;
   state.subtitleSticky = false;
+  state.dialogPaused = false;
   syncDialogUI();
 }
 
@@ -802,16 +807,29 @@ function logStoryEntry(text, speaker) {
   if (state.storyLog.length > 40) state.storyLog.pop();
 }
 
-function showSubtitle(text, duration = 3.4, sticky = null, speaker = null) {
+function showSubtitle(text, duration = 3.4, sticky = false, speaker = null) {
   state.subtitle = String(text || "");
   state.subtitleSpeaker = speaker || detectSpeaker(state.subtitle);
   logStoryEntry(state.subtitle, state.subtitleSpeaker);
-  // ZERO CHASE CLUTTER: Messages NEVER lock you into tapping while running away!
-  // Short alerts clear in ~3.0-3.6s; longer story notes stay ~5.0s if standing still,
-  // auto-clear the instant you sprint away or danger approaches, and are ALWAYS saved in 📜 STORY LOG!
-  const isLongStory = state.subtitle.includes("\n") || duration >= 5.5;
-  state.subtitleSticky = false;
-  state.subtitleTimer = isLongStory ? Math.min(5.2, Math.max(3.8, duration * 0.72)) : Math.min(3.5, Math.max(2.4, duration * 0.65));
+  const isSafeRoom = Boolean(
+    state.currentRoom &&
+    (state.currentRoom.specialRoom === "bright_oaks" || state.currentRoom.specialRoom === "anime_shrine")
+  );
+  if (sticky === true) {
+    // Deliberate Easter Egg / NPC / Lore / Puzzle read:
+    // - In combat/normal rooms: PAUSES ACTION completely until you tap or press [E]/[SPACE]/[ENTER]!
+    // - In safe sanctuary rooms (Bright Oaks / Anime Den): stays comfortably readable (~10s or tap to dismiss)
+    //   while letting the hilarious visual animations keep playing live in front of you!
+    state.subtitleSticky = true;
+    state.dialogPaused = !isSafeRoom && state.mode === "playing";
+    state.subtitleTimer = state.dialogPaused ? 0 : Math.max(9.5, duration * 1.55);
+  } else {
+    // Non-blocking combat / pickup alerts: auto-clear smoothly when sprinting or chased!
+    const isLongStory = state.subtitle.includes("\n") || duration >= 5.5;
+    state.subtitleSticky = false;
+    state.dialogPaused = false;
+    state.subtitleTimer = isLongStory ? Math.min(5.2, Math.max(3.8, duration * 0.72)) : Math.min(3.5, Math.max(2.4, duration * 0.65));
+  }
   state.subtitleAge = 0;
   state.subtitleMoveTime = 0;
   state.subtitleOrigin = state.player ? { x: state.player.x, y: state.player.y } : null;
@@ -835,12 +853,17 @@ function syncDialogUI(deckBottomCssPx = null) {
     crtDialogTextEl.textContent = state.subtitle;
     lastDialogText = state.subtitle;
   }
-  if (state.subtitleSticky !== lastDialogSticky) {
+  const desiredHint = state.dialogPaused
+    ? "⏸ ACTION PAUSED • TAP / [E] / SPACE TO CONTINUE"
+    : state.subtitleSticky
+    ? "SAFE ROOM • TAP / [E] TO DISMISS (SAVED IN 📜 LOG)"
+    : "AUTO-CLEARS ON RUN • SAVED IN 📜 LOG";
+  if (state.subtitleSticky !== lastDialogSticky || crtDialogHintEl.textContent !== desiredHint) {
     crtDialogEl.classList.toggle("sticky", state.subtitleSticky);
-    crtDialogHintEl.textContent = "AUTO-CLEARS ON RUN • SAVED IN 📜 LOG";
+    crtDialogHintEl.textContent = desiredHint;
     lastDialogSticky = state.subtitleSticky;
   }
-  crtDialogEl.classList.toggle("moving-fade", Boolean(state.player && state.player.moving));
+  crtDialogEl.classList.toggle("moving-fade", Boolean(!state.subtitleSticky && !state.dialogPaused && state.player && state.player.moving));
   if (touchInput.active && typeof deckBottomCssPx === "number") {
     const bStr = `${Math.max(120, Math.round(deckBottomCssPx))}px`;
     if (bStr !== lastDialogBottom) {
@@ -1758,21 +1781,116 @@ function triggerDogTreat() {
 
 function triggerInteract() {
   if (state.mode !== "playing" || state.paused || state.transition || state.storyCard || state.vhsDraft) return;
+  // If an interactive dialog is currently pausing the action, pressing [E] / READ smoothly resumes!
+  if (state.dialogPaused && state.subtitle) {
+    if ((state.subtitleAge || 0) >= 0.22) dismissSubtitle();
+    return;
+  }
   const room = state.currentRoom;
   const pl = state.player;
+
+  // 00-P3a. PHASE 3 CIRCUIT RELAY SWITCHES (Multi-Room Floor Puzzle!)
+  if (room.circuitRelay && Math.hypot(pl.x - room.circuitRelay.x, pl.y - room.circuitRelay.y) < 44) {
+    const r = room.circuitRelay;
+    const cp = state.dungeon && state.dungeon.circuitPuzzle;
+    if (!r.activated) {
+      r.activated = true;
+      if (cp) cp.activated = Math.min(cp.total, (cp.activated || 0) + 1);
+      const act = cp ? cp.activated : 1;
+      const tot = cp ? cp.total : 2;
+      audio.playPuzzleSwitch(act, tot);
+      triggerHaptic("pickup");
+      addScore(350, r.x, r.y);
+      spawnParticles(r.x, r.y - 4, [r.hex, "#ffe848", "#ffffff"], 22, 76);
+      spawnPopup(r.x, r.y - 16, `RELAY ${act}/${tot} ON!`, r.hex);
+      if (act >= tot) {
+        audio.playPuzzleSolved();
+        spawnConfettiBurst(24);
+        showSubtitle(`* ${r.colorName} RELAY ONLINE (${act}/${tot})!!\n  ALL CIRCUIT RELAYS POWERED! Head back to the Circuit Vault on this floor to claim your Bootleg VHS Draft & loot!`, 6.5, true);
+      } else {
+        showSubtitle(`* ${r.colorName} RELAY ONLINE (${act}/${tot})!\n  Find the remaining ${tot - act} color-coded relay(s) on this floor to unlock the Circuit Vault!`, 5.5, true);
+      }
+    } else {
+      showSubtitle(`* The ${r.colorName} Circuit Relay is humming steadily at full power.`, 4.0, true);
+    }
+    return;
+  }
+
+  // 00-P3b. PHASE 3 MULTI-ROOM CIRCUIT VAULT!
+  if (room.circuitVault && Math.hypot(pl.x - room.circuitVault.x, pl.y - room.circuitVault.y) < 46) {
+    const v = room.circuitVault;
+    const cp = state.dungeon && state.dungeon.circuitPuzzle;
+    const act = cp ? cp.activated : 0;
+    const tot = cp ? cp.total : 2;
+    if (v.opened) {
+      showSubtitle("* The Circuit Vault stands open and empty. Signal relays humming cleanly.", 4.0, true);
+      return;
+    }
+    if (act < tot) {
+      audio.playHit(false);
+      showSubtitle(`* CIRCUIT VAULT LOCKED (${act}/${tot} Relays Powered).\n  Explore other rooms on this floor to flip all ${tot} glowing Circuit Relays, then return here for a Bootleg VHS Draft & jackpot!`, 6.0, true);
+      return;
+    }
+    v.opened = true;
+    if (cp) cp.vaultOpened = true;
+    pl.sanity = 100;
+    awardTokens(5, v.x - 10, v.y);
+    awardTickets(12, v.x + 10, v.y);
+    addScore(800, v.x, v.y);
+    spawnConfettiBurst(38);
+    audio.playPuzzleSolved();
+    triggerHaptic("rescue");
+    spawnPopup(v.x, v.y - 18, "CIRCUIT VAULT OPEN!!", "#ffe848");
+    showSubtitle("* CIRCUIT VAULT UNLOCKED!! (+800 SCR, +12 ★, +5¢ & Full Sanity!) Splicing bonus Bootleg VHS Draft...", 5.2, false);
+    openVhsDraft(null, "vending");
+    return;
+  }
+
+  // 00-P3c. PHASE 3 METROIDVANIA UPGRADE GATE ("Come back with X!")
+  if (room.upgradeGate && Math.hypot(pl.x - room.upgradeGate.x, pl.y - room.upgradeGate.y) < 46) {
+    const g = room.upgradeGate;
+    if (g.opened) {
+      showSubtitle(`* ${g.badge} Cache already raided! Nice Metroidvania backtracking.`, 4.0, true);
+      return;
+    }
+    if (!isUpgradeGateSatisfied(g, state.upgrades)) {
+      audio.playHit(false);
+      spawnPopup(g.x, g.y - 16, `NEED ${g.badge}!`, g.color);
+      showSubtitle(g.hint, 6.5, true);
+      return;
+    }
+    g.opened = true;
+    pl.hp = Math.min(pl.maxHp, pl.hp + 1);
+    pl.sanity = 100;
+    awardTokens(g.tokens || 6, g.x - 10, g.y);
+    awardTickets(g.tickets || 15, g.x + 10, g.y);
+    addScore(g.score || 900, g.x, g.y);
+    spawnConfettiBurst(40);
+    audio.playPuzzleSolved();
+    triggerHaptic("rescue");
+    spawnParticles(g.x, g.y - 4, [g.color, "#ffe848", "#ffffff"], 28, 86);
+    spawnPopup(g.x, g.y - 20, `${g.badge} CRACKED!!`, "#ffe848");
+    if (g.draft) {
+      showSubtitle(g.openText, 5.2, false);
+      openVhsDraft(null, "vending");
+    } else {
+      showSubtitle(g.openText, 6.0, true);
+    }
+    return;
+  }
 
   // 00-P2a. TRAVELING MERCHANT — GARY FROM FACILITIES!
   if (room.gary && Math.hypot(pl.x - room.gary.x, pl.y - room.gary.y) < 48) {
     const g = room.gary;
     if (g.traded) {
       audio.playNeighborVoice("monotone", "All out of deals.");
-      showSubtitle("* GARY FROM FACILITIES: \"All out of deals on this floor, pal. Catch ya two hallways down.\"", 3.6, false, "gary");
+      showSubtitle("* GARY FROM FACILITIES: \"All out of deals on this floor, pal. Catch ya two hallways down.\"", 3.6, true, "gary");
       return;
     }
     if (!g.talked) {
       g.talked = true;
       audio.playNeighborVoice("monotone", "Welcome! Wanna make a deal?");
-      showSubtitle(`${getGaryGreeting(state)}\n${g.deal.desc}\n(Press [E] again to accept: ${g.deal.label})`, 5.4, false, "gary");
+      showSubtitle(`${getGaryGreeting(state)}\n${g.deal.desc}\n(Press [E] again to accept: ${g.deal.label})`, 5.4, true, "gary");
       return;
     }
     // Execute Gary's Devil's Bargain Deal!
@@ -1848,7 +1966,7 @@ function triggerInteract() {
   // 00-P2c. EVOLVING LOBBY STICKY NOTE (Milo's cross-run message!)
   if (room.lobbyNote && Math.hypot(pl.x - room.lobbyNote.x, pl.y - room.lobbyNote.y) < 44) {
     audio.playPickup(false);
-    showSubtitle(getEvolvingLobbyNote(state.meta), 5.2, false, "hazmat");
+    showSubtitle(getEvolvingLobbyNote(state.meta), 6.2, true, "hazmat");
     return;
   }
 
@@ -1995,17 +2113,19 @@ function triggerInteract() {
       return;
     }
     if (dShrine < 56) {
+      audio.playEvaFanfare();
+      audio.setEvaChiptune(true, true);
       audio.playAnimeSparkle();
       triggerHaptic("rescue");
       state.visorEmote = { mood: "overdrive", timer: 2.2 };
       spawnParticles(sh.shrineX, sh.shrineY - 8, ["#ff68d8", "#48ff68", "#ffe848", "#5ceeff", "#ffffff"], 28, 92);
-      spawnPopup(sh.shrineX, sh.shrineY - 22, "SUGOI!! ★ EVA-01", "#ff78e8");
+      spawnPopup(sh.shrineX, sh.shrineY - 22, "♪ 8-BIT EVA-01!! ★", "#ff78e8");
       if (!sh.inspected) {
         sh.inspected = true;
         pl.sanity = Math.min(100, pl.sanity + 15);
         awardTokens(3, sh.shrineX - 10, sh.shrineY);
         awardTickets(10, sh.shrineX + 10, sh.shrineY);
-        showSubtitle("* OBNOXIOUS ANIME DEN // EVA-01!\n  Wall-to-wall neon waifu scrolls, a 6-ft purple-and-lime Evangelion cutout, and 'Cruel Angel's Thesis' echoing from nowhere. (+15 Sanity, +3¢, +10 ★!)", 6.8, true);
+        showSubtitle("* OBNOXIOUS ANIME DEN // EVA-01!\n  Wall-to-wall neon waifu scrolls, a 6-ft purple-and-lime Evangelion cutout, and 8-bit 'Cruel Angel's Thesis' blasting from nowhere! (+15 Sanity, +3¢, +10 ★!)", 6.8, true);
       } else {
         const quips = [
           "* A glowing waifu scroll sparkles intensely. \"Notice me, Hazmat-senpai!! ♥\"",
@@ -2014,7 +2134,7 @@ function triggerInteract() {
           "* Someone left a stack of bootleg 1997 Anime VHS tapes labeled 'NOT EVEN SUBBED — GOOD LUCK.'",
         ];
         sh.quipIdx = ((sh.quipIdx || 0) + 1) % quips.length;
-        showSubtitle(quips[sh.quipIdx], 4.8, false);
+        showSubtitle(quips[sh.quipIdx], 5.6, true);
       }
       return;
     }
@@ -2080,14 +2200,14 @@ function triggerInteract() {
           setTimeout(() => audio.playKnifeShing(), 360);
           triggerHaptic("pulse");
           spawnParticles(fg.x, fg.y - 10, ["#ffffff", "#d8e6f4"], 8, 52);
-          showSubtitle("* Neighbor: \"I'll cut you!\"", 4.2, false);
+          showSubtitle("* Neighbor: \"I'll cut you!\"", 5.5, true);
         } else if (step === 1) {
           fg.bubble = "HEY, HEY, HEY!";
           fg.bubbleTimer = 3.2;
           audio.playNeighborVoice("deep", "Hey, hey, hey!");
           setTimeout(() => audio.playJollyHey(), 320);
           triggerHaptic("pickup");
-          showSubtitle("* Neighbor: \"Hey, hey, hey!\"", 4.2, false);
+          showSubtitle("* Neighbor: \"Hey, hey, hey!\"", 5.5, true);
         } else {
           fg.bubble = "GREEN LANTERN'S LIGHT!!";
           fg.bubbleTimer = 4.4;
@@ -2098,7 +2218,7 @@ function triggerInteract() {
           state.shake = Math.max(state.shake, 3.0);
           spawnParticles(fg.x, fg.y - 14, ["#2eff7a", "#9effbe", "#ffffff"], 26, 86);
           spawnPopup(fg.x, fg.y - 24, "GREEN LANTERN!!", "#3eff88");
-          showSubtitle("* Neighbor: \"Beware my power — GREEN LANTERN'S LIGHT!!\"\n  A bright emerald ring glows on his hand and a green mask snaps across his face as he floats into the air!", 5.8, false);
+          showSubtitle("* Neighbor: \"Beware my power — GREEN LANTERN'S LIGHT!!\"\n  A bright emerald ring glows on his hand and a green mask snaps across his face as he floats into the air!", 6.5, true);
         }
         return;
       }
@@ -2111,13 +2231,13 @@ function triggerInteract() {
           fb.bubble = "WHERE IS BUBBA?";
           fb.bubbleTimer = 3.2;
           audio.playNeighborVoice("monotone", "Where is Bubba?");
-          showSubtitle("* Hoodie Kid: \"Where is Bubba?\"", 4.2, false);
+          showSubtitle("* Hoodie Kid: \"Where is Bubba?\"", 5.5, true);
         } else if (step === 1) {
           fb.bubble = "GOATS IN THE WOODS...";
           fb.bubbleTimer = 3.4;
           audio.playNeighborVoice("monotone", "Careful, there's goats in the woods.");
           setTimeout(() => audio.playGoatBleat(), 480);
-          showSubtitle("* Hoodie Kid: \"Careful, there's goats in the woods...\"", 4.6, false);
+          showSubtitle("* Hoodie Kid: \"Careful, there's goats in the woods...\"", 5.5, true);
         } else {
           fb.bubble = "THE HEART OF THE CARDS!!";
           fb.bubbleTimer = 3.8;
@@ -2130,7 +2250,7 @@ function triggerInteract() {
           state.pulses.push({ x: fb.x + 8, y: fb.y + 4, age: 0, life: 0.42, maxR: 54, echo: true });
           spawnParticles(fb.x + 8, fb.y + 4, ["#ffe848", "#5ceeff", "#ff68c8", "#ffffff"], 28, 96);
           spawnPopup(fb.x, fb.y - 22, "CARD SLAM!!", "#ffe848");
-          showSubtitle("* Hoodie Kid: \"THE HEART OF THE CARDS!!\"\n  He whips out a Duel Disk, drops into a swinging stance, and SLAMS a card straight into the ground!", 5.6, false);
+          showSubtitle("* Hoodie Kid: \"THE HEART OF THE CARDS!!\"\n  He whips out a Duel Disk, drops into a swinging stance, and SLAMS a card straight into the ground!", 6.2, true);
         }
         return;
       }
@@ -2153,13 +2273,13 @@ function triggerInteract() {
         spawnParticles(fb.bearX + 8, fb.bearY, ["#8cff58", "#c8ff68", "#68b848", "#d8f078"], variant === 2 ? 18 : 12, 42);
         if (variant === 0) {
           fb.bearBubble = "BRAAAP!! 💨";
-          showSubtitle("* The Hoodie Kid's pet bear stares straight into your soul and rips a massive BRAAAP!!", 4.2, false);
+          showSubtitle("* The Hoodie Kid's pet bear stares straight into your soul and rips a massive BRAAAP!!", 5.5, true);
         } else if (variant === 1) {
           fb.bearBubble = "*pffft-eee!*";
-          showSubtitle("* The pet bear leans slightly on one paw and lets out a tight, squeaky *pffft-eee!*", 4.2, false);
+          showSubtitle("* The pet bear leans slightly on one paw and lets out a tight, squeaky *pffft-eee!*", 5.5, true);
         } else {
           fb.bearBubble = "PFFFRRRBT!! 💨";
-          showSubtitle("* The pet bear rumbles like a tuba and lets out an earth-shaking PFFFRRRBT!!", 4.4, false);
+          showSubtitle("* The pet bear rumbles like a tuba and lets out an earth-shaking PFFFRRRBT!!", 5.5, true);
         }
         return;
       }
@@ -2176,13 +2296,13 @@ function triggerInteract() {
           audio.playNeighborVoice("glitch", "I'm gonna have a bowl of cereal.");
           setTimeout(() => audio.playDoorStep(), 460);
           spawnParticles(sg.x, sg.y, ["#d8e4f0", "#ffffff"], 8, 36);
-          showSubtitle("* White-Streak Guy: \"I'm gonna have a bowl of cereal.\"\n  He steps inside his house... (Wait 5 seconds!)", 5.2, false);
+          showSubtitle("* White-Streak Guy: \"I'm gonna have a bowl of cereal.\"\n  He steps inside his house... (Wait 5 seconds!)", 5.8, true);
         } else if (step === 1) {
           sg.bubble = "PhD IN LIFE.";
           sg.bubbleTimer = 3.4;
           audio.playNeighborVoice("glitch", "I got my PhD in life.");
           setTimeout(() => audio.playWisdomChord(), 420);
-          showSubtitle("* White-Streak Guy: \"I got my PhD in life.\"", 4.4, false);
+          showSubtitle("* White-Streak Guy: \"I got my PhD in life.\"", 5.5, true);
         } else {
           sg.bubble = "♪ ROOFTOP SOLO!! ♫";
           sg.bubbleTimer = 5.0;
@@ -2193,7 +2313,7 @@ function triggerInteract() {
           setTimeout(() => audio.playGuitarRiff(), 320);
           triggerHaptic("pickup");
           spawnParticles(46, 152, ["#ffe848", "#5ceeff", "#ff74c4"], 16, 68);
-          showSubtitle("* He pulls out a guitar and LEAPS right onto the roof of his house, shredding a sunny Bright Oaks solo! ♪♫", 5.4, false);
+          showSubtitle("* He pulls out a guitar and LEAPS right onto the roof of his house, shredding a sunny Bright Oaks solo! ♪♫", 6.2, true);
         }
         return;
       }
@@ -2208,7 +2328,7 @@ function triggerInteract() {
         triggerHaptic("pickup");
         spawnParticles(sg.dogX, sg.dogY - 6, ["#ff74b8", "#ffe866", "#ffffff"], 12, 50);
         spawnPopup(sg.dogX, sg.dogY - 12, "GOOD BOY! ♥", "#ff88c8");
-        showSubtitle("* You pet the golden retriever: \"Good boy!\" (+4 Sanity — his tail is wagging at lightspeed!)", 4.2, false);
+        showSubtitle("* You pet the golden retriever: \"Good boy!\" (+4 Sanity — his tail is wagging at lightspeed!)", 5.5, true);
         return;
       }
 
@@ -2220,12 +2340,12 @@ function triggerInteract() {
           bg.bubble = "WANNA PLAY GAMES?";
           bg.bubbleTimer = 3.2;
           audio.playNeighborVoice("twangy", "Wanna come hang out and play video games?");
-          showSubtitle("* Blond Guy: \"Wanna come hang out and play video games?\"", 4.2, false);
+          showSubtitle("* Blond Guy: \"Wanna come hang out and play video games?\"", 5.5, true);
         } else if (step === 1) {
           bg.bubble = "I'M FIRST PLAYER!";
           bg.bubbleTimer = 3.2;
           audio.playNeighborVoice("twangy", "I'm first player!");
-          showSubtitle("* Blond Guy: \"I'm first player!\"", 4.2, false);
+          showSubtitle("* Blond Guy: \"I'm first player!\"", 5.5, true);
         } else {
           // 3rd talk: "I gotta pee!" -> steps UP into open grass -> pees TOWARD player's direction -> looks startled & hops backward -> "I'm Bubba." (!) -> visibly wets pants & cries -> sprints inside for 10s!
           bg.bubble = "I GOTTA PEE!";
@@ -2371,7 +2491,7 @@ function triggerInteract() {
         else if (egg.reward === "treats2") { state.dog.treats += 2; if (state.dog.rescued) { state.dog.bubbleText = "YIP!! ♥"; state.dog.bubbleTimer = 2.6; audio.playDogBark(true); } }
         else if (egg.reward === "battery") { pl.battery = 100; pl.overchargeTimer = 10; }
       }
-      showSubtitle(egg.text, 5.4);
+      showSubtitle(egg.text, 6.0, true);
       return;
     }
   }
@@ -2457,7 +2577,7 @@ function triggerInteract() {
     const d = Math.hypot(pl.x - room.terminal.x, pl.y - room.terminal.y);
     if (d < 42) {
       room.terminal.read = true;
-      showSubtitle(room.terminal.text, 5.8);
+      showSubtitle(room.terminal.text, 6.2, true);
       state.tearBoost = Math.max(state.tearBoost, 0.42);
       audio.playPickup(false);
       return;
@@ -2646,6 +2766,8 @@ function checkDoorTransitions() {
   state.particles = [];
   state.trails = [];
   state.tearBoost = Math.max(state.tearBoost, prevMode !== nextRoom.mode ? 0.92 : 0.72);
+  audio.setEvaChiptune(nextRoom.specialRoom === "anime_shrine");
+  audio.setSiloAmbience(nextRoom.mode === "sidescroll");
   audio.playTransition();
   completeTutorialStep("explore");
   dismissSubtitle();
@@ -2894,7 +3016,7 @@ function updateSideScrollMovement(dt, room, pl) {
       pl.coyoteTimer = 0;
       pl.jumpsLeft = state.upgrades.spring_boots ? 1 : 0;
       pl.jumpBufferTimer = 0;
-      audio.playJump(false);
+      audio.playJump(false, true);
       triggerHaptic("dash");
       spawnParticles(pl.x, pl.y + 6, ["#e8f2ff", "#ffca48", "#8ef6ff"], 8, 52);
     } else if (pl.grounded || pl.coyoteTimer > 0) {
@@ -2935,7 +3057,7 @@ function updateSideScrollMovement(dt, room, pl) {
     if (moveY !== 0 && ix === 0) {
       const lx = touchingLadder.x + touchingLadder.w / 2;
       pl.x += (lx - pl.x) * Math.min(1, dt * 10);
-      audio.playLadderStep();
+      audio.playLadderStep(moveY);
     }
     pl.grounded = false;
     pl.jumpsLeft = state.upgrades.spring_boots ? 2 : 1;
@@ -2947,7 +3069,7 @@ function updateSideScrollMovement(dt, room, pl) {
     pl.leapVx = (pl.leapVx || 0) * Math.max(0, 1 - dt * 6.5);
     pl.moving = ix !== 0;
     if (ix !== 0 && pl.grounded) {
-      audio.playStep(inWater);
+      audio.playMetalStep(inWater);
       if (inWater && pl.rippleCd <= 0) {
         pl.rippleCd = 0.24;
         room.ripples.push({ x: pl.x, y: pl.y + 6, r: 3, age: 0, life: 0.72 });
@@ -2959,6 +3081,7 @@ function updateSideScrollMovement(dt, room, pl) {
     pl.y += pl.vy * dt;
     const newBottom = pl.y + 8;
     const wasGrounded = pl.grounded;
+    const impactVy = pl.vy;
     pl.grounded = false;
 
     for (const plat of room.platforms || []) {
@@ -2973,6 +3096,9 @@ function updateSideScrollMovement(dt, room, pl) {
         pl.grounded = true;
         pl.coyoteTimer = 0.12;
         pl.jumpsLeft = state.upgrades.spring_boots ? 2 : 1;
+        if (!wasGrounded && impactVy > 65) {
+          audio.playMetalLand(impactVy, inWater);
+        }
         break;
       }
     }
@@ -3074,11 +3200,13 @@ function update(dt) {
   state.tearBoost = Math.max(0, state.tearBoost - dt * 1.45);
   state.flash = Math.max(0, state.flash - dt * 3.2);
   state.shake = Math.max(0, (state.shake || 0) - dt * 22);
-  if (state.subtitleTimer > 0 && !state.paused) {
+  if (state.subtitle && !state.paused) {
     state.subtitleAge = (state.subtitleAge || 0) + dt;
+  }
+  if (state.subtitleTimer > 0 && !state.paused && !state.dialogPaused) {
     state.subtitleTimer = Math.max(0, state.subtitleTimer - dt);
-    // Smart Chase & Movement Auto-Clear: NEVER distract the player when running away!
-    if (state.mode === "playing" && state.player && state.currentRoom) {
+    // Smart Chase & Movement Auto-Clear: ONLY applies to non-sticky alerts (never cuts off sticky Easter egg reads!)
+    if (!state.subtitleSticky && state.mode === "playing" && state.player && state.currentRoom) {
       const pl = state.player;
       if (pl.moving) state.subtitleMoveTime = (state.subtitleMoveTime || 0) + dt;
       else state.subtitleMoveTime = Math.max(0, (state.subtitleMoveTime || 0) - dt * 1.5);
@@ -3121,7 +3249,7 @@ function update(dt) {
   }
   syncDialogUI();
 
-  if (state.mode !== "playing" || state.paused || state.vhsDraft || state.shopOpen || state.wardrobeOpen || state.runSummaryOpen || state.mapOpen || state.archiveOpen || (state.intro && state.intro.active)) return;
+  if (state.mode !== "playing" || state.paused || state.dialogPaused || state.vhsDraft || state.shopOpen || state.wardrobeOpen || state.runSummaryOpen || state.mapOpen || state.archiveOpen || (state.intro && state.intro.active)) return;
   if (state.hitstop > 0) {
     state.hitstop = Math.max(0, state.hitstop - dt);
     return;
@@ -4386,6 +4514,57 @@ function update(dt) {
     }
   }
 
+  // PHASE 3: PHOTO-SENSOR OPTICAL EYE PUZZLE (LV04+: shine Crank Flashlight straight into the eye!)
+  if (room.photoEye && !room.photoEye.solved) {
+    const eye = room.photoEye;
+    if (isInBeam(eye.x, eye.y)) {
+      eye.charge = Math.min(1, (eye.charge || 0) + dt * 0.92);
+      if (Math.random() < 0.35) spawnParticles(eye.x, eye.y, ["#ffe848", "#5ceeff", "#ffffff"], 1, 24);
+      if (eye.charge >= 1) {
+        eye.solved = true;
+        pl.battery = 100;
+        pl.overchargeTimer = 10;
+        awardTokens(4, eye.x - 8, eye.y + 8);
+        awardTickets(8, eye.x + 8, eye.y + 8);
+        addScore(600, eye.x, eye.y);
+        spawnConfettiBurst(28);
+        audio.playPuzzleSolved();
+        triggerHaptic("rescue");
+        spawnPopup(eye.x, eye.y - 16, "OPTICAL EYE OPEN!!", "#74ff9e");
+        showSubtitle("* OPTICAL SENSOR TRIGGERED!! Your Crank Flashlight unlocked the wall cache (+600 SCR, +8 ★, +4¢ & 100% Overcharged Light!)", 5.8, true);
+      }
+    } else {
+      eye.charge = Math.max(0, (eye.charge || 0) - dt * 0.38);
+    }
+  }
+
+  // PHASE 3: WEIGHTED CHAIR PRESSURE PLATE PUZZLE (LV05+: Pulse a rolling chair onto the floor plate!)
+  if (room.pressurePuzzle && !room.pressurePuzzle.solved) {
+    const pp = room.pressurePuzzle;
+    const chairs = room.chairs || [];
+    const onChair = chairs.find((c) => Math.hypot(c.x - pp.plateX, c.y - pp.plateY) < 20);
+    const onPlayer = Math.hypot(pl.x - pp.plateX, pl.y - pp.plateY) < 18;
+    pp.pressed = Boolean(onChair || onPlayer);
+    if (onChair) {
+      onChair.x = pp.plateX;
+      onChair.y = pp.plateY;
+      onChair.vx = 0;
+      onChair.vy = 0;
+      pp.solved = true;
+      awardTokens(4, pp.boxX - 8, pp.boxY);
+      awardTickets(10, pp.boxX + 8, pp.boxY);
+      addScore(500, pp.boxX, pp.boxY);
+      room.pickups.push({ type: "almond", x: pp.boxX, y: pp.boxY + 18, collected: false });
+      room.pickups.push({ type: "treat", x: pp.boxX + 14, y: pp.boxY + 18, collected: false });
+      spawnConfettiBurst(30);
+      audio.playPuzzleSolved();
+      triggerHaptic("rescue");
+      spawnParticles(pp.boxX, pp.boxY, ["#74ff9e", "#ffe848", "#ff68c8", "#ffffff"], 26, 84);
+      spawnPopup(pp.boxX, pp.boxY - 18, "PLATE PUZZLE SOLVED!!", "#74ff9e");
+      showSubtitle("* CLICK!! The weighted office chair locked the floor plate down and popped open the Sealed Lockbox! (+500 SCR, +10 ★, +4¢, Almond Water & Treat!)", 6.0, true);
+    }
+  }
+
   // Update Small Monsters (including Silo catwalk patrol, Flashlight Blindness, Rubber Duck Lures, & Ghost-Channel Steal!)
   const roomDuck = room.toys && room.toys.find((t) => t.kind === "duck" && t.lureTimer > 0);
   let closestPhantom = 999;
@@ -5190,6 +5369,7 @@ const btnArchiveClose = document.getElementById("btn-archive-close");
 const btnTitleIntro = document.getElementById("btn-title-intro");
 const btnTitleWardrobe = document.getElementById("btn-title-wardrobe");
 const btnPauseWardrobe = document.getElementById("btn-pause-wardrobe");
+const btnPauseIntro = document.getElementById("btn-pause-intro");
 const wardrobeOverlay = document.getElementById("wardrobe-overlay");
 const wardrobeGridEl = document.getElementById("wardrobe-grid");
 const wardrobeSubEl = document.getElementById("wardrobe-sub");
@@ -5413,11 +5593,12 @@ function applyErgonomics() {
 
 function launchFromTitle(mode = "continue", skipIntroCheck = false) {
   audio.unlock();
-  // First-time players automatically get the Undertale-style Opening Story before Floor 00!
-  let introSeen = true;
+  // First-time players (and returning players who haven't seen the v2 animated story yet)
+  // automatically get the Undertale-style Opening Story before dropping into the Backrooms!
+  let introSeen = false;
   try { introSeen = localStorage.getItem(INTRO_SEEN_KEY) === "1"; } catch {}
-  if (!skipIntroCheck && !introSeen && mode === "continue" && !loadAutoResume() && !(state.checkpoint && state.checkpoint.level >= 3)) {
-    startOpeningIntro(() => launchFromTitle("continue", true));
+  if (!skipIntroCheck && !introSeen && mode !== "daily") {
+    startOpeningIntro(() => launchFromTitle(mode, true));
     return;
   }
   state.mode = "playing";
@@ -5460,6 +5641,7 @@ if (btnTitleArchive) btnTitleArchive.addEventListener("click", () => { audio.unl
 if (btnTitleIntro) btnTitleIntro.addEventListener("click", () => { audio.unlock(); startOpeningIntro(null); });
 if (btnTitleWardrobe) btnTitleWardrobe.addEventListener("click", () => { audio.unlock(); openWardrobe(); });
 if (btnPauseWardrobe) btnPauseWardrobe.addEventListener("click", () => { audio.unlock(); openWardrobe(); });
+if (btnPauseIntro) btnPauseIntro.addEventListener("click", () => { audio.unlock(); setPaused(false); startOpeningIntro(null, 0); });
 if (btnWardrobeClose) btnWardrobeClose.addEventListener("click", () => closeWardrobe());
 if (btnIntroSkip) btnIntroSkip.addEventListener("click", (e) => { e.stopPropagation(); audio.unlock(); finishOpeningIntro(); });
 if (introOverlay) introOverlay.addEventListener("click", () => { audio.unlock(); advanceOpeningIntro(); });
@@ -5662,6 +5844,13 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (state.paused || state.mapOpen || state.archiveOpen || state.shopOpen) return;
+  if (state.dialogPaused && state.subtitle) {
+    if (["Space", "Enter", "KeyE", "Escape"].includes(e.code)) {
+      e.preventDefault();
+      if ((state.subtitleAge || 0) >= 0.22) dismissSubtitle();
+    }
+    return;
+  }
   if (state.mode === "title") {
     if (e.code === "Space" || e.code === "Enter") launchFromTitle("continue");
     return;
@@ -5719,6 +5908,10 @@ glCanvas.addEventListener("pointerdown", (e) => {
   }
   if (state.storyCard) {
     state.storyCard.timer = 0.01;
+    return;
+  }
+  if (state.dialogPaused && state.subtitle) {
+    if ((state.subtitleAge || 0) >= 0.22) dismissSubtitle();
     return;
   }
   if (state.mode === "gameover" || state.mode === "victory") {
@@ -6489,6 +6682,33 @@ if (preview) {
     spawnConfettiBurst(24);
     state.tutorial.active = false;
     showSubtitle("* EVA-01 Suit equipped! Evening fireflies & Retro Jukebox spinning on Bright Oaks Blvd!", 10, false, "eva01");
+  } else if (preview === "dialog_pause") {
+    const eggRoom = [...state.dungeon.rooms.values()].find((r) => r.easterEgg || r.gary) || state.currentRoom;
+    eggRoom.visited = true;
+    state.currentRoom = eggRoom;
+    state.tutorial.active = false;
+    showSubtitle("* EASTER EGG INSPECTED!\n  Action is safely paused while you read—enemies, Big Bads, and sanity drain freeze until you tap or press [E]!", 6.5, true, "gary");
+  } else if (preview === "puzzle_lv05") {
+    const pRoom = [...state.dungeon.rooms.values()].find((r) => r.pressurePuzzle || r.circuitVault || r.upgradeGate) || state.currentRoom;
+    pRoom.visited = true;
+    state.currentRoom = pRoom;
+    if (pRoom.pressurePuzzle) {
+      state.player.x = pRoom.pressurePuzzle.plateX - 42;
+      state.player.y = pRoom.pressurePuzzle.plateY;
+      state.player.dir = "right";
+    }
+    state.tutorial.active = false;
+    showSubtitle("* PHASE 3 PUZZLES (LV05): Shove rolling chairs onto Pressure Plates, shine [F] into Optical Eyes, & flip Multi-Room Circuit Relays!", 6.5, true, "hazmat");
+  } else if (preview === "anime_eva") {
+    const anRoom = [...state.dungeon.rooms.values()].find((r) => r.specialRoom === "anime_shrine") || state.currentRoom;
+    anRoom.visited = true;
+    state.currentRoom = anRoom;
+    state.player.x = anRoom.animeShrine ? anRoom.animeShrine.shrineX : 156;
+    state.player.y = anRoom.animeShrine ? anRoom.animeShrine.shrineY + 26 : 120;
+    state.player.dir = "up";
+    state.meta.equippedSkin = "eva01";
+    state.tutorial.active = false;
+    showSubtitle("* OBNOXIOUS ANIME DEN // EVA-01!\n  8-bit 'Cruel Angel's Thesis' blasts automatically inside this room—tap EVA-01 for the 8-bit sync fanfare!", 9.5, true, "eva01");
   }
 }
 

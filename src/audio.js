@@ -303,7 +303,10 @@ export class LiminalAudio {
     this.apexDanger = false;
     this.activeBigBad = null;
     this.motionSilence = false;
+    this.evaChiptune = false;
+    this.inSilo = false;
     this.lastApexStepAt = 0;
+    this.lastLandAt = 0;
 
     this.lastStepAt = 0;
     this.lastScrapeAt = 0;
@@ -448,6 +451,25 @@ export class LiminalAudio {
     }
   }
 
+  setEvaChiptune(active = false, forceRestart = false) {
+    const next = Boolean(active);
+    const changed = this.evaChiptune !== next;
+    this.evaChiptune = next;
+    if (!this.started) return;
+    if (changed || forceRestart) {
+      this._applyAmbientProfile();
+      this._restartSequencer();
+    }
+  }
+
+  setSiloAmbience(active = false) {
+    const next = Boolean(active);
+    if (this.inSilo === next) return;
+    this.inSilo = next;
+    if (!this.started) return;
+    this._applyAmbientProfile();
+  }
+
   _startAmbientEngine() {
     const ctx = this.ctx;
     // Continuous filtered pink/brown noise environmental bed
@@ -504,6 +526,25 @@ export class LiminalAudio {
     if (!this.ctx || !this.ambientFilter) return;
     const prof = MUSIC_PROFILES[this.currentTheme] || MUSIC_PROFILES[THEME_FAMILIES.LOBBY];
     const now = this.ctx.currentTime;
+    if (this.evaChiptune) {
+      // Crisp arcade/console dry presence for 8-bit Evangelion chiptune!
+      this.reverbGain.gain.setTargetAtTime(0.18, now, 0.2);
+      this.ambientGain.gain.setTargetAtTime(0.015, now, 0.2);
+      this.humGain.gain.setTargetAtTime(0.002, now, 0.2);
+      return;
+    }
+    if (this.inSilo) {
+      // Subtle vertical-shaft industrial ventilation hum + echoing cavernous reverb!
+      this.reverbGain.gain.setTargetAtTime(Math.max(prof.reverbWet, 0.64), now, 0.25);
+      this.ambientFilter.type = "bandpass";
+      this.ambientFilter.frequency.setTargetAtTime(240, now, 0.25);
+      this.ambientFilter.Q.setTargetAtTime(1.1, now, 0.25);
+      this.ambientGain.gain.setTargetAtTime(0.088, now, 0.25);
+      this.ambientLfo.frequency.setTargetAtTime(0.24, now, 0.25);
+      this.ambientLfoGain.gain.setTargetAtTime(55, now, 0.25);
+      this.humGain.gain.setTargetAtTime(0.026, now, 0.25);
+      return;
+    }
     this.reverbGain.gain.setTargetAtTime(prof.reverbWet, now, 0.35);
 
     const a = prof.ambientType;
@@ -553,9 +594,61 @@ export class LiminalAudio {
   }
 
   _triggerAmbientFoley() {
-    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running" || this.evaChiptune) return;
     const prof = MUSIC_PROFILES[this.currentTheme] || MUSIC_PROFILES[THEME_FAMILIES.LOBBY];
     const now = this.ctx.currentTime;
+
+    // Subtle echoing Silo vertical-shaft ambience (distant pipe clink, soft water drip, gentle vent gust!)
+    if (this.inSilo) {
+      const r = Math.random();
+      if (r < 0.44) {
+        // Distant hollow metallic pipe ping echoing up the shaft
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        const hz = [440, 523.25, 622.25, 740][Math.floor(Math.random() * 4)];
+        o.type = "triangle";
+        o.frequency.setValueAtTime(hz, now);
+        o.frequency.exponentialRampToValueAtTime(hz * 0.92, now + 0.24);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.022, now + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + 0.28);
+        o.connect(g);
+        g.connect(this.reverb);
+        o.start(now);
+        o.stop(now + 0.3);
+      } else if (r < 0.78) {
+        // Soft echoing silo water droplet
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        const b = 760 + Math.random() * 520;
+        o.type = "sine";
+        o.frequency.setValueAtTime(b, now);
+        o.frequency.exponentialRampToValueAtTime(b * 1.55, now + 0.055);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.026, now + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + 0.12);
+        o.connect(g);
+        g.connect(this.reverb);
+        o.start(now);
+        o.stop(now + 0.14);
+      } else {
+        // Soft distant HVAC air sigh
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.pinkBuf;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.value = 920;
+        bp.Q.value = 1.6;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.024, now + 0.18);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 0.75);
+        src.connect(bp); bp.connect(g); g.connect(this.reverb);
+        src.start(now, Math.random() * 1.5, 0.8);
+      }
+      return;
+    }
+
     const a = prof.ambientType;
 
     if ((a === "water_pools" || a === "ocean") && Math.random() < 0.72) {
@@ -625,11 +718,141 @@ export class LiminalAudio {
     const prof = MUSIC_PROFILES[this.currentTheme] || MUSIC_PROFILES[THEME_FAMILIES.LOBBY];
     this.stepIdx = 0;
     this.chordIdx = 0;
+    if (this.evaChiptune) {
+      // Energetic 8-bit NES chiptune tempo for the Secret Anime / EVA-01 Den!
+      this.musicTimer = setInterval(() => this._playEvaChiptuneStep(), 168);
+      this._playEvaChiptuneStep();
+      return;
+    }
     const chaseStepMs = this.apexDanger
       ? (this.activeBigBad === "partyhost" ? 210 : this.activeBigBad === "voidwarden" ? 260 : 225)
       : prof.stepMs;
     this._playPadChord();
     this.musicTimer = setInterval(() => this._playMusicStep(), chaseStepMs);
+  }
+
+  _playEvaChiptuneStep() {
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    // Iconic 8-bit chiptune arrangement of "A Cruel Angel's Thesis" (C minor, 64-step NES loop!)
+    const C5 = 523.25, Eb5 = 622.25, F5 = 698.46, G5 = 783.99, Ab5 = 830.61, Bb5 = 932.33, C6 = 1046.50;
+    const D5 = 587.33, Bb4 = 466.16;
+    const lead = [
+      // Phrase 1: "Zankoku na tenshi no you ni..."
+      C5,  0,   Eb5, 0,   F5,  0,   Eb5, F5,
+      F5,  F5,  Bb5, Ab5, G5,  F5,  G5,  0,
+      // Phrase 2: "Shounen yo shinwa ni nare..."
+      G5,  0,   Bb5, 0,   C6,  0,   F5,  Eb5,
+      Bb5, Bb5, G5,  Bb5, Bb5, C6,  0,   0,
+      // Phrase 3: Soaring answer riff
+      C5,  0,   Eb5, 0,   F5,  0,   Eb5, F5,
+      F5,  F5,  Bb5, Ab5, G5,  F5,  G5,  0,
+      // Phrase 4: Dramatic turnaround into loop!
+      Eb5, 0,   F5,  0,   G5,  Ab5, G5,  F5,
+      Eb5, D5,  C5,  Bb4, C5,  0,   0,   0,
+    ];
+    // Driving 8-bit triangle bassline (Cm -> Fm -> Bb -> Eb -> Ab -> Fm -> G -> Cm)
+    const C3 = 130.81, F3 = 174.61, Bb2 = 116.54, Eb3 = 155.56, Ab2 = 103.83, G2 = 98.00;
+    const bassRoots = [C3, F3, Bb2, Eb3, Ab2, F3, G2, C3];
+
+    const i = this.stepIdx % lead.length;
+    this.stepIdx++;
+
+    // 1. NES Square Lead + Harmony Sparkle
+    const note = lead[i];
+    if (note > 0) {
+      const o = this.ctx.createOscillator();
+      const lp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      o.type = "square";
+      o.frequency.setValueAtTime(note, now);
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(2800, now);
+      const isHeld = lead[(i + 1) % lead.length] === 0;
+      const dur = isHeld ? 0.27 : 0.14;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.072, now + 0.008);
+      g.gain.setValueAtTime(0.062, now + dur * 0.65);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+      o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now); o.stop(now + dur + 0.02);
+
+      // Subtle octave-down pulse harmony on strong beats
+      if (i % 4 === 0) {
+        const h = this.ctx.createOscillator();
+        const hg = this.ctx.createGain();
+        h.type = "square";
+        h.frequency.setValueAtTime(note * 0.5, now);
+        hg.gain.setValueAtTime(0.026, now);
+        hg.gain.exponentialRampToValueAtTime(0.0008, now + 0.15);
+        h.connect(lp); // share warm NES filter
+        h.connect(hg); hg.connect(this.master);
+        h.start(now); h.stop(now + 0.16);
+      }
+    }
+
+    // 2. Bouncy 8-bit Octaved Triangle Bass
+    const root = bassRoots[Math.floor(i / 8) % bassRoots.length];
+    const bFreq = i % 2 === 0 ? root : root * 2.0;
+    const bo = this.ctx.createOscillator();
+    const bg = this.ctx.createGain();
+    bo.type = "triangle";
+    bo.frequency.setValueAtTime(bFreq, now);
+    bg.gain.setValueAtTime(0.11, now);
+    bg.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    bo.connect(bg); bg.connect(this.master);
+    bo.start(now); bo.stop(now + 0.14);
+
+    // 3. Punchy 8-bit Kick & Crisp Noise Hi-Hat/Snare
+    if (i % 4 === 0) {
+      const k = this.ctx.createOscillator();
+      const kg = this.ctx.createGain();
+      k.type = "sine";
+      k.frequency.setValueAtTime(135, now);
+      k.frequency.exponentialRampToValueAtTime(42, now + 0.07);
+      kg.gain.setValueAtTime(0.13, now);
+      kg.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      k.connect(kg); kg.connect(this.master);
+      k.start(now); k.stop(now + 0.09);
+    } else if (i % 4 === 2 && this.pinkBuf) {
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.pinkBuf;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = "highpass"; hp.frequency.value = 1800;
+      const sg = this.ctx.createGain();
+      sg.gain.setValueAtTime(0.065, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      s.connect(hp); hp.connect(sg); sg.connect(this.master);
+      s.start(now, Math.random() * 1.5, 0.08);
+    } else if (i % 2 === 1 && this.pinkBuf) {
+      const hh = this.ctx.createBufferSource();
+      hh.buffer = this.pinkBuf;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = "highpass"; hp.frequency.value = 5200;
+      const hg = this.ctx.createGain();
+      hg.gain.setValueAtTime(0.028, now);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+      hh.connect(hp); hp.connect(hg); hg.connect(this.master);
+      hh.start(now, Math.random() * 1.5, 0.035);
+    }
+  }
+
+  playEvaFanfare() {
+    // Explosive 8-bit Evangelion sync chord burst when inspecting the EVA-01 Standee!
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const notes = [523.25, 622.25, 698.46, 932.33, 1046.5];
+    notes.forEach((hz, idx) => {
+      const t = now + idx * 0.055;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "square";
+      o.frequency.setValueAtTime(hz, t);
+      g.gain.setValueAtTime(0.08, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(t); o.stop(t + 0.26);
+    });
   }
 
   _playPadChord() {
@@ -1340,40 +1563,186 @@ export class LiminalAudio {
     src.start(now, Math.random() * 2, 0.2);
   }
 
-  playJump(isDouble = false) {
+  playJump(isDouble = false, fromLadder = false) {
     if (!this.started || this.muted) return;
     const now = this.ctx.currentTime;
+    // 1. Punchy boot launch / spring synth sweep
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = isDouble ? "sine" : "triangle";
-    osc.frequency.setValueAtTime(isDouble ? 240 : 185, now);
-    osc.frequency.exponentialRampToValueAtTime(isDouble ? 680 : 420, now + (isDouble ? 0.16 : 0.11));
-    gain.gain.setValueAtTime(isDouble ? 0.14 : 0.10, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + (isDouble ? 0.18 : 0.13));
+    osc.frequency.setValueAtTime(isDouble ? 260 : (fromLadder ? 215 : 175), now);
+    osc.frequency.exponentialRampToValueAtTime(isDouble ? 740 : 450, now + (isDouble ? 0.16 : 0.11));
+    gain.gain.setValueAtTime(isDouble ? 0.15 : 0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (isDouble ? 0.19 : 0.13));
     osc.connect(gain);
     gain.connect(this.master);
-    if (isDouble) gain.connect(this.reverb);
+    gain.connect(this.reverb);
     osc.start(now);
-    osc.stop(now + 0.19);
+    osc.stop(now + 0.2);
+
+    // 2. Crisp air-whoosh / catwalk push-off foley!
+    if (this.pinkBuf) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.pinkBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(isDouble ? 1600 : 880, now);
+      bp.frequency.exponentialRampToValueAtTime(isDouble ? 3000 : 1700, now + 0.09);
+      bp.Q.value = 1.6;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(isDouble ? 0.09 : 0.065, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      src.connect(bp); bp.connect(ng); ng.connect(this.master);
+      src.start(now, Math.random() * 1.5, 0.11);
+    }
+    if (isDouble) {
+      // Spring Boots bright harmonic double-jump chime!
+      const ch = this.ctx.createOscillator();
+      const cg = this.ctx.createGain();
+      ch.type = "triangle";
+      ch.frequency.setValueAtTime(880, now + 0.03);
+      ch.frequency.exponentialRampToValueAtTime(1320, now + 0.14);
+      cg.gain.setValueAtTime(0.065, now + 0.03);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      ch.connect(cg); cg.connect(this.master); cg.connect(this.reverb);
+      ch.start(now + 0.03); ch.stop(now + 0.17);
+    }
   }
 
-  playLadderStep() {
+  playMetalStep(inWater = false) {
+    if (!this.started || this.muted) return;
+    if (inWater) {
+      this.playStep(true, 1.0);
+      return;
+    }
+    const now = this.ctx.currentTime;
+    if (now - this.lastStepAt < 0.19) return;
+    this.lastStepAt = now;
+    // Layer 1: Crisp metallic steel grating ping (resonant dual harmonics!)
+    const base = 1080 + Math.random() * 240;
+    [base, base * 1.47].forEach((hz, idx) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = idx === 0 ? "triangle" : "sine";
+      o.frequency.setValueAtTime(hz, now);
+      o.frequency.exponentialRampToValueAtTime(hz * 0.72, now + 0.055);
+      g.gain.setValueAtTime(idx === 0 ? 0.055 : 0.028, now);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.068);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now); o.stop(now + 0.075);
+    });
+    // Layer 2: Soft rubber-boot impact on catwalk plate
+    if (this.brownBuf) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.brownBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(520 + Math.random() * 140, now);
+      bp.Q.value = 1.8;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.085, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      src.connect(bp); bp.connect(ng); ng.connect(this.master);
+      src.start(now, Math.random() * 1.5, 0.065);
+    }
+  }
+
+  playMetalLand(impactSpeed = 160, inWater = false) {
     if (!this.started || this.muted) return;
     const now = this.ctx.currentTime;
-    if (now - this.lastStepAt < 0.16) return;
+    if (now - this.lastLandAt < 0.12) return;
+    this.lastLandAt = now;
+    if (inWater) {
+      this.playStep(true, 0.85);
+      return;
+    }
+    const power = Math.max(0.45, Math.min(1.25, impactSpeed / 220));
+    // Deep metallic catwalk thud + subtle echoing grate rattle!
+    const thud = this.ctx.createOscillator();
+    const tg = this.ctx.createGain();
+    thud.type = "sine";
+    thud.frequency.setValueAtTime(145, now);
+    thud.frequency.exponentialRampToValueAtTime(52, now + 0.09);
+    tg.gain.setValueAtTime(0.16 * power, now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    thud.connect(tg); tg.connect(this.master); tg.connect(this.reverb);
+    thud.start(now); thud.stop(now + 0.12);
+
+    const clank = this.ctx.createOscillator();
+    const cg = this.ctx.createGain();
+    clank.type = "triangle";
+    clank.frequency.setValueAtTime(840 + Math.random() * 180, now);
+    clank.frequency.exponentialRampToValueAtTime(340, now + 0.085);
+    cg.gain.setValueAtTime(0.075 * power, now);
+    cg.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    clank.connect(cg); cg.connect(this.master); cg.connect(this.reverb);
+    clank.start(now); clank.stop(now + 0.11);
+  }
+
+  playLadderStep(dir = 0) {
+    if (!this.started || this.muted) return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastStepAt < 0.15) return;
     this.lastStepAt = now;
-    // Crisp hollow metallic rung tap!
+    // Crisp hollow metallic ladder rung clack + steel resonance!
+    const pitchBoost = dir < 0 ? 1.08 : dir > 0 ? 0.94 : 1.0;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = "triangle";
-    osc.frequency.setValueAtTime(520 + Math.random() * 80, now);
-    osc.frequency.exponentialRampToValueAtTime(240, now + 0.045);
-    gain.gain.setValueAtTime(0.06, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    osc.frequency.setValueAtTime((580 + Math.random() * 90) * pitchBoost, now);
+    osc.frequency.exponentialRampToValueAtTime(250 * pitchBoost, now + 0.055);
+    gain.gain.setValueAtTime(0.085, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.068);
     osc.connect(gain);
+    gain.connect(this.master);
     gain.connect(this.reverb);
     osc.start(now);
-    osc.stop(now + 0.06);
+    osc.stop(now + 0.075);
+
+    // Subtle metallic overtone ping
+    const ping = this.ctx.createOscillator();
+    const pg = this.ctx.createGain();
+    ping.type = "sine";
+    ping.frequency.setValueAtTime((1420 + Math.random() * 180) * pitchBoost, now);
+    pg.gain.setValueAtTime(0.032, now);
+    pg.gain.exponentialRampToValueAtTime(0.0008, now + 0.045);
+    ping.connect(pg); pg.connect(this.reverb);
+    ping.start(now); ping.stop(now + 0.05);
+  }
+
+  playPuzzleSwitch(step = 1, total = 2) {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const base = 392 * Math.pow(1.18, Math.min(4, step - 1));
+    [base, base * 1.25, base * 1.5].forEach((hz, idx) => {
+      const t = now + idx * 0.065;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(hz, t);
+      g.gain.setValueAtTime(0.095, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(t); o.stop(t + 0.26);
+    });
+  }
+
+  playPuzzleSolved() {
+    // Classic Animal Well / Zelda secret-solved ascending chime cascade!
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const seq = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    seq.forEach((hz, idx) => {
+      const t = now + idx * 0.075;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = idx === seq.length - 1 ? "sine" : "triangle";
+      o.frequency.setValueAtTime(hz, t);
+      g.gain.setValueAtTime(0.11, t);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + (idx === seq.length - 1 ? 0.65 : 0.25));
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(t); o.stop(t + 0.68);
+    });
   }
 
   playVHSInsert(slotNum = 1) {

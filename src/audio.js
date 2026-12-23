@@ -2481,4 +2481,45 @@ export class LiminalAudio {
       pop.start(now + 0.44); pop.stop(now + 0.58);
     }
   }
+
+  playIntroBlip() {
+    // Soft nostalgic Undertale-style typewriter tick!
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(340 + (Math.random() - 0.5) * 28, now);
+    g.gain.setValueAtTime(0.055, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+    o.connect(g); g.connect(this.master);
+    o.start(now); o.stop(now + 0.04);
+  }
+
+  playIntroChord(slideIdx = 0) {
+    // Warm nostalgic music-box arpeggio (Undertale "Once Upon a Time" vibe!)
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const progressions = [
+      [261.63, 392.0, 523.25, 493.88, 392.0],
+      [220.0, 329.63, 440.0, 392.0, 329.63],
+      [196.0, 293.66, 392.0, 349.23, 293.66],
+      [261.63, 329.63, 392.0, 523.25, 659.25],
+      [293.66, 349.23, 440.0, 523.25, 587.33],
+      [261.63, 392.0, 523.25, 659.25, 783.99],
+    ];
+    const notes = progressions[slideIdx % progressions.length];
+    notes.forEach((hz, i) => {
+      const off = i * 0.16;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = i === 0 ? "triangle" : "sine";
+      o.frequency.setValueAtTime(hz, now + off);
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(0.11, now + off + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + off + 0.95);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + off); o.stop(now + off + 1.0);
+    });
+  }
 }

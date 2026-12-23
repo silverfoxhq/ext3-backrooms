@@ -41,6 +41,21 @@
                 <button id="btn-title-shop" type="button" class="title-btn">★ ARCADE SHOP</button>
                 <button id="btn-title-archive" type="button" class="title-btn">📼 VHS ARCHIVE</button>
               </div>
+              <button id="btn-title-intro" type="button" class="title-btn title-btn-intro">🎬 WATCH OPENING STORY</button>
+            </div>
+          </div>
+        </div>
+        <div id="intro-overlay" class="hidden" role="dialog" aria-label="EXT3 Opening Story">
+          <div class="intro-box">
+            <div class="intro-top">
+              <span id="intro-tag" class="intro-tag">BRIGHT OAKS BLVD // NOV 1994</span>
+              <button id="btn-intro-skip" type="button" class="intro-skip-btn">SKIP INTRO &gt;&gt;</button>
+            </div>
+            <canvas id="intro-canvas" width="384" height="184"></canvas>
+            <div id="intro-text" class="intro-text"></div>
+            <div class="intro-foot">
+              <span id="intro-dots" class="intro-dots">● ○ ○ ○ ○ ○</span>
+              <span id="intro-hint" class="intro-hint">TAP / SPACE FOR NEXT ▶</span>
             </div>
           </div>
         </div>
@@ -77,6 +92,7 @@
               <button type="button" class="arch-tab active" data-arch-tab="secrets">SECRETS &amp; FLOORS</button>
               <button type="button" class="arch-tab" data-arch-tab="mods">VHS MODS &amp; FUSIONS</button>
               <button type="button" class="arch-tab" data-arch-tab="ach">ACHIEVEMENTS</button>
+              <button type="button" class="arch-tab" data-arch-tab="log">📜 STORY LOG</button>
             </div>
             <div id="archive-grid" class="archive-grid"></div>
           </div>
@@ -159,7 +175,8 @@
 
             <div class="pause-footer">
               <button id="btn-pause-shop" type="button" class="primary-btn">★ ARCADE SHOP</button>
-              <button id="btn-pause-archive" type="button" class="checkpoint-btn">📼 VHS ARCHIVE</button>
+              <button id="btn-pause-log" type="button" class="checkpoint-btn">📜 STORY LOG</button>
+              <button id="btn-pause-archive" type="button">📼 VHS ARCHIVE</button>
               <button id="btn-pause-map" type="button">FLOOR MAP [M]</button>
               <button id="btn-pause-checkpoint" type="button" class="checkpoint-btn hidden">LAST CHECKPOINT</button>
               <button id="btn-pause-restart" type="button" class="danger-btn">RESTART GAME (LV00)</button>

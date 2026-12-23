@@ -226,7 +226,7 @@ export function renderFloorBlueprint(canvas, state, time = 0) {
   }
 }
 
-export function renderArchiveGrid(gridEl, progressEl, meta, tab = "secrets") {
+export function renderArchiveGrid(gridEl, progressEl, meta, tab = "secrets", storyLog = []) {
   if (!gridEl) return;
   const arc = (meta && meta.archive) || { secrets: {}, mods: {}, fusions: {}, eggs: {} };
   const secMap = arc.secrets || {};
@@ -243,10 +243,38 @@ export function renderArchiveGrid(gridEl, progressEl, meta, tab = "secrets") {
     ARCHIVE_SECRETS.length + VHS_MODS.length + TAPE_FUSIONS.length + Object.keys(ACHIEVEMENTS).length;
 
   if (progressEl) {
-    progressEl.textContent = `ARCHIVE COMPLETION: ${totalDiscovered}/${totalPossible} • BEST FLOOR: LV${String((meta && meta.bestFloor) || 0).padStart(2, "0")}`;
+    progressEl.textContent =
+      tab === "log"
+        ? `RECENT TAPE & STORY TRANSCRIPT (${storyLog.length} SAVED — NOTHING IS EVER MISSED WHILE RUNNING!)`
+        : `ARCHIVE COMPLETION: ${totalDiscovered}/${totalPossible} • BEST FLOOR: LV${String((meta && meta.bestFloor) || 0).padStart(2, "0")}`;
   }
 
   gridEl.innerHTML = "";
+  if (tab === "log") {
+    const wrap = document.createElement("div");
+    wrap.className = "arch-log-list";
+    if (!storyLog || storyLog.length === 0) {
+      wrap.innerHTML = `<div class="arch-card"><div class="arch-card-head"><span>NO TRANSCRIPTS YET</span><span>LV00</span></div><div class="arch-card-desc">Explore rooms, inspect terminals, answer payphones, and talk to neighbors—every story beat automatically saves here so you can read safely anytime!</div></div>`;
+    } else {
+      for (const item of storyLog) {
+        const div = document.createElement("div");
+        div.className = "arch-card unlocked";
+        const head = document.createElement("div");
+        head.className = "arch-card-head";
+        head.innerHTML = `<span>${item.speakerLabel || "CHANNEL EXT3"}</span><span>${item.floorTag || "LV00"}</span>`;
+        const desc = document.createElement("div");
+        desc.className = "arch-card-desc";
+        desc.style.whiteSpace = "pre-wrap";
+        desc.textContent = item.text;
+        div.appendChild(head);
+        div.appendChild(desc);
+        wrap.appendChild(div);
+      }
+    }
+    gridEl.appendChild(wrap);
+    return;
+  }
+
   const addCard = (title, tag, desc, unlocked) => {
     const div = document.createElement("div");
     div.className = `arch-card ${unlocked ? "unlocked" : "locked"}`;

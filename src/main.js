@@ -20,6 +20,7 @@ import { BASE_H, BASE_W, renderCRTOSD, renderPortraitCRTOSD, renderRoomLayer, RO
 import { SpriteBank } from "./sprites.js";
 import { getTransitionStory, MYSTERIOUS_TREAT_LINES, POODLE_RESCUE_STORY } from "./story.js";
 import { detectSpeaker, drawDialogPortrait } from "./portraits.js";
+import { drawIntroScene, INTRO_SEEN_KEY, INTRO_SLIDES } from "./intro.js";
 import {
   AUTOSAVE_KEY,
   buildShareCardText,
@@ -179,9 +180,12 @@ const state = {
   mapOpen: false,
   archiveOpen: false,
   archiveTab: "secrets",
+  intro: { active: false, slideIdx: 0, charPos: 0, blipCd: 0, onComplete: null },
+  storyLog: [],
   dailyDate: null,
   ergo: loadErgo(),
   subtitleSpeaker: null,
+  subtitleMoveTime: 0,
   runSummaryOpen: false,
   runStats: { ticketsEarned: 0, strikes: 0, maxCombo: 0, tapes: 0, imps: 0, highestFloor: 0 },
   floorDare: null,
@@ -753,17 +757,51 @@ function computeExitWayfinderDir() {
   return null;
 }
 
-function showSubtitle(text, duration = 6.8, sticky = null, speaker = null) {
+function logStoryEntry(text, speaker) {
+  const clean = String(text || "").trim();
+  if (!clean || clean.length < 14) return;
+  if (state.storyLog.length > 0 && state.storyLog[0].text === clean) return;
+  const fl = state.dungeon ? `LV${String(state.dungeon.floorNum).padStart(2, "0")}` : "LV00";
+  const rm = state.currentRoom ? state.currentRoom.id : "";
+  const labels = {
+    fatGuy: "BRIGHT OAKS NEIGHBOR",
+    fireBoy: "HOODIE KID",
+    bear: "PET BEAR",
+    streakGuy: "WHITE-STREAK GUY",
+    blondGuy: "BUBBA",
+    goldenDog: "GOLDEN RETRIEVER",
+    poodle: "BISCUIT (POODLE)",
+    payphone: "ROTARY PAYPHONE",
+    eva01: "ANIME DEN // EVA-01",
+    mimic: "THE MIMIC",
+    partyhost: "PARTYGOER =)",
+    voidwarden: "SIGNAL LOCKDOWN",
+    bacteria: "THE BACTERIA",
+    slots: "CRT-777 SLOTS",
+    vending: "ALMOND-MATIC 9000",
+    brightoaks: "BRIGHT OAKS BLVD",
+    hazmat: "ARCHIVE TRANSCRIPT",
+  };
+  state.storyLog.unshift({
+    text: clean,
+    floorTag: rm ? `${fl} // ${rm}` : fl,
+    speakerLabel: labels[speaker] || "ARCHIVE TRANSCRIPT",
+  });
+  if (state.storyLog.length > 40) state.storyLog.pop();
+}
+
+function showSubtitle(text, duration = 3.4, sticky = null, speaker = null) {
   state.subtitle = String(text || "");
   state.subtitleSpeaker = speaker || detectSpeaker(state.subtitle);
-  // Auto-pin narrative / terminal / multi-line / Deltarune (* ...) messages so players NEVER miss text!
-  const shouldStick =
-    typeof sticky === "boolean"
-      ? sticky
-      : (duration >= 5.0 || state.subtitle.includes("\n") || state.subtitle.trim().startsWith("*"));
-  state.subtitleSticky = shouldStick;
-  state.subtitleTimer = shouldStick ? 9999 : Math.max(duration, 6.2);
+  logStoryEntry(state.subtitle, state.subtitleSpeaker);
+  // ZERO CHASE CLUTTER: Messages NEVER lock you into tapping while running away!
+  // Short alerts clear in ~3.0-3.6s; longer story notes stay ~5.0s if standing still,
+  // auto-clear the instant you sprint away or danger approaches, and are ALWAYS saved in 📜 STORY LOG!
+  const isLongStory = state.subtitle.includes("\n") || duration >= 5.5;
+  state.subtitleSticky = false;
+  state.subtitleTimer = isLongStory ? Math.min(5.2, Math.max(3.8, duration * 0.72)) : Math.min(3.5, Math.max(2.4, duration * 0.65));
   state.subtitleAge = 0;
+  state.subtitleMoveTime = 0;
   state.subtitleOrigin = state.player ? { x: state.player.x, y: state.player.y } : null;
   syncDialogUI();
 }
@@ -787,9 +825,10 @@ function syncDialogUI(deckBottomCssPx = null) {
   }
   if (state.subtitleSticky !== lastDialogSticky) {
     crtDialogEl.classList.toggle("sticky", state.subtitleSticky);
-    crtDialogHintEl.textContent = state.subtitleSticky ? "TAP TO CONTINUE ×" : "TAP TO DISMISS ×";
+    crtDialogHintEl.textContent = "AUTO-CLEARS ON RUN • SAVED IN 📜 LOG";
     lastDialogSticky = state.subtitleSticky;
   }
+  crtDialogEl.classList.toggle("moving-fade", Boolean(state.player && state.player.moving));
   if (touchInput.active && typeof deckBottomCssPx === "number") {
     const bStr = `${Math.max(120, Math.round(deckBottomCssPx))}px`;
     if (bStr !== lastDialogBottom) {
@@ -2850,14 +2889,44 @@ function update(dt) {
   state.tearBoost = Math.max(0, state.tearBoost - dt * 1.45);
   state.flash = Math.max(0, state.flash - dt * 3.2);
   state.shake = Math.max(0, (state.shake || 0) - dt * 22);
-  if (state.subtitleTimer > 0 && !state.subtitleSticky && !state.paused) {
-    state.subtitleTimer = Math.max(0, state.subtitleTimer - dt);
-  }
-  // GOTY QoL: Smart auto-dismiss sticky dialog once you walk far away (>78px) after reading it!
-  if (state.subtitleSticky && !state.paused && state.mode === "playing" && state.player && state.subtitleOrigin) {
+  if (state.subtitleTimer > 0 && !state.paused) {
     state.subtitleAge = (state.subtitleAge || 0) + dt;
-    if (state.subtitleAge > 2.2 && Math.hypot(state.player.x - state.subtitleOrigin.x, state.player.y - state.subtitleOrigin.y) > 78) {
-      dismissSubtitle();
+    state.subtitleTimer = Math.max(0, state.subtitleTimer - dt);
+    // Smart Chase & Movement Auto-Clear: NEVER distract the player when running away!
+    if (state.mode === "playing" && state.player && state.currentRoom) {
+      const pl = state.player;
+      if (pl.moving) state.subtitleMoveTime = (state.subtitleMoveTime || 0) + dt;
+      else state.subtitleMoveTime = Math.max(0, (state.subtitleMoveTime || 0) - dt * 1.5);
+
+      const movedFar = state.subtitleOrigin && Math.hypot(pl.x - state.subtitleOrigin.x, pl.y - state.subtitleOrigin.y) > 36;
+      const roomKey = `${state.currentRoom.gx},${state.currentRoom.gy}`;
+      const apexes = (state.dungeon && (state.dungeon.apexes || (state.dungeon.apex ? [state.dungeon.apex] : []))) || [];
+      const bigBadNear = apexes.some((a) => a.roomKey === roomKey && Math.hypot(a.x - pl.x, a.y - pl.y) < 110);
+      const mobNear = (state.currentRoom.enemies || []).some((e) => e.hp > 0 && Math.hypot(e.x - pl.x, e.y - pl.y) < 76);
+
+      if ((bigBadNear || mobNear) && pl.moving && state.subtitleAge > 0.65) {
+        state.subtitleTimer = Math.min(state.subtitleTimer, 0.25);
+      } else if ((movedFar && state.subtitleAge > 0.85) || (state.subtitleMoveTime > 0.85 && state.subtitleAge > 1.15)) {
+        dismissSubtitle();
+      }
+    }
+  }
+  // Undertale-style Opening Story Intro typewriter tick!
+  if (state.intro && state.intro.active) {
+    const slide = INTRO_SLIDES[state.intro.slideIdx] || INTRO_SLIDES[0];
+    if (state.intro.charPos < slide.text.length) {
+      const prev = Math.floor(state.intro.charPos);
+      state.intro.charPos = Math.min(slide.text.length, state.intro.charPos + dt * 36);
+      const cur = Math.floor(state.intro.charPos);
+      state.intro.blipCd = Math.max(0, (state.intro.blipCd || 0) - dt);
+      if (cur > prev && state.intro.blipCd <= 0) {
+        const ch = slide.text[cur - 1];
+        if (ch && ch !== " " && ch !== "\n") {
+          audio.playIntroBlip();
+          state.intro.blipCd = 0.055;
+        }
+      }
+      if (introTextEl) introTextEl.textContent = slide.text.slice(0, cur);
     }
   }
   if (state.achievementToast) {
@@ -2866,7 +2935,7 @@ function update(dt) {
   }
   syncDialogUI();
 
-  if (state.mode !== "playing" || state.paused || state.vhsDraft || state.shopOpen || state.runSummaryOpen || state.mapOpen || state.archiveOpen) return;
+  if (state.mode !== "playing" || state.paused || state.vhsDraft || state.shopOpen || state.runSummaryOpen || state.mapOpen || state.archiveOpen || (state.intro && state.intro.active)) return;
   if (state.hitstop > 0) {
     state.hitstop = Math.max(0, state.hitstop - dt);
     return;
@@ -3096,6 +3165,7 @@ function update(dt) {
     if (ep.ritualTimer <= 0) {
       const doneLvl = state.dungeon.floorNum;
       const storyText = getTransitionStory(doneLvl);
+      logStoryEntry(storyText, "hazmat");
       state.storyCard = {
         heading: `EXT3 // TAPE SYNC COMPLETE — ${state.dungeon.levelConfig.code}`,
         text: storyText,
@@ -4511,6 +4581,9 @@ function render(time) {
   if (state.mapOpen) {
     renderFloorBlueprint(document.getElementById("floor-map-canvas"), state, time);
   }
+  if (state.intro && state.intro.active) {
+    drawIntroScene(introCanvasEl, state.intro.slideIdx, time);
+  }
 }
 
 // --- Input, Pause Menu, CRT Tuner & Native iOS Multi-Touch Controller ---
@@ -4898,14 +4971,23 @@ const archiveOverlay = document.getElementById("archive-overlay");
 const archiveGridEl = document.getElementById("archive-grid");
 const archiveProgressEl = document.getElementById("archive-progress");
 const btnPauseArchive = document.getElementById("btn-pause-archive");
+const btnPauseLog = document.getElementById("btn-pause-log");
 const btnArchiveClose = document.getElementById("btn-archive-close");
+const btnTitleIntro = document.getElementById("btn-title-intro");
+const introOverlay = document.getElementById("intro-overlay");
+const introCanvasEl = document.getElementById("intro-canvas");
+const introTagEl = document.getElementById("intro-tag");
+const introTextEl = document.getElementById("intro-text");
+const introDotsEl = document.getElementById("intro-dots");
+const introHintEl = document.getElementById("intro-hint");
+const btnIntroSkip = document.getElementById("btn-intro-skip");
 const btnSummaryShare = document.getElementById("btn-summary-share");
 const btnPauseLeftHand = document.getElementById("btn-pause-lefthand");
 const btnPauseBtnSize = document.getElementById("btn-pause-btnsize");
 
 function syncTitleOverlayUI() {
   if (!titleOverlay) return;
-  const show = state.mode === "title" && !state.shopOpen && !state.archiveOpen && !state.mapOpen;
+  const show = state.mode === "title" && !state.shopOpen && !state.archiveOpen && !state.mapOpen && !(state.intro && state.intro.active);
   titleOverlay.classList.toggle("hidden", !show);
   if (!show) return;
   const auto = loadAutoResume();
@@ -4954,12 +5036,62 @@ function toggleFloorMap() {
   else openFloorMap();
 }
 
-function openArchive() {
+function openArchive(defaultTab = null) {
+  if (defaultTab) state.archiveTab = defaultTab;
   state.archiveOpen = true;
   if (state.paused) setPaused(false);
   if (archiveOverlay) archiveOverlay.classList.remove("hidden");
+  document.querySelectorAll("[data-arch-tab]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-arch-tab") === state.archiveTab));
   syncTitleOverlayUI();
-  renderArchiveGrid(archiveGridEl, archiveProgressEl, state.meta, state.archiveTab || "secrets");
+  renderArchiveGrid(archiveGridEl, archiveProgressEl, state.meta, state.archiveTab || "secrets", state.storyLog);
+}
+
+function syncIntroSlideUI() {
+  const slide = INTRO_SLIDES[state.intro.slideIdx] || INTRO_SLIDES[0];
+  if (introTagEl) introTagEl.textContent = slide.tag;
+  if (introTextEl) introTextEl.textContent = slide.text.slice(0, Math.floor(state.intro.charPos));
+  if (introDotsEl) {
+    introDotsEl.textContent = INTRO_SLIDES.map((_, i) => (i === state.intro.slideIdx ? "●" : "○")).join(" ");
+  }
+  if (introHintEl) {
+    introHintEl.textContent = state.intro.slideIdx >= INTRO_SLIDES.length - 1 ? "TAP / SPACE TO ENTER LEVEL 00 ▶" : "TAP / SPACE FOR NEXT ▶";
+  }
+}
+
+function startOpeningIntro(onComplete = null, startSlide = 0) {
+  state.intro = { active: true, slideIdx: startSlide, charPos: 0, blipCd: 0, onComplete };
+  if (introOverlay) introOverlay.classList.remove("hidden");
+  syncTitleOverlayUI();
+  syncIntroSlideUI();
+  drawIntroScene(introCanvasEl, startSlide, performance.now() / 1000);
+  audio.playIntroChord(startSlide);
+}
+
+function finishOpeningIntro() {
+  const cb = state.intro && state.intro.onComplete;
+  state.intro = { active: false, slideIdx: 0, charPos: 0, blipCd: 0, onComplete: null };
+  if (introOverlay) introOverlay.classList.add("hidden");
+  try { localStorage.setItem(INTRO_SEEN_KEY, "1"); } catch {}
+  syncTitleOverlayUI();
+  if (typeof cb === "function") cb();
+}
+
+function advanceOpeningIntro() {
+  if (!state.intro || !state.intro.active) return;
+  const slide = INTRO_SLIDES[state.intro.slideIdx] || INTRO_SLIDES[0];
+  if (state.intro.charPos < slide.text.length - 1) {
+    state.intro.charPos = slide.text.length;
+    if (introTextEl) introTextEl.textContent = slide.text;
+    return;
+  }
+  if (state.intro.slideIdx < INTRO_SLIDES.length - 1) {
+    state.intro.slideIdx += 1;
+    state.intro.charPos = 0;
+    syncIntroSlideUI();
+    audio.playIntroChord(state.intro.slideIdx);
+  } else {
+    finishOpeningIntro();
+  }
 }
 
 function closeArchive() {
@@ -4980,8 +5112,15 @@ function applyErgonomics() {
   }
 }
 
-function launchFromTitle(mode = "continue") {
+function launchFromTitle(mode = "continue", skipIntroCheck = false) {
   audio.unlock();
+  // First-time players automatically get the Undertale-style Opening Story before Floor 00!
+  let introSeen = true;
+  try { introSeen = localStorage.getItem(INTRO_SEEN_KEY) === "1"; } catch {}
+  if (!skipIntroCheck && !introSeen && mode === "continue" && !loadAutoResume() && !(state.checkpoint && state.checkpoint.level >= 3)) {
+    startOpeningIntro(() => launchFromTitle("continue", true));
+    return;
+  }
   state.mode = "playing";
   state.tearBoost = 0.65;
   syncTitleOverlayUI();
@@ -5016,6 +5155,9 @@ if (btnTitleNew) btnTitleNew.addEventListener("click", () => launchFromTitle("ne
 if (btnTitleDaily) btnTitleDaily.addEventListener("click", () => launchFromTitle("daily"));
 if (btnTitleShop) btnTitleShop.addEventListener("click", () => { audio.unlock(); openArcadeShop(); syncTitleOverlayUI(); });
 if (btnTitleArchive) btnTitleArchive.addEventListener("click", () => { audio.unlock(); openArchive(); });
+if (btnTitleIntro) btnTitleIntro.addEventListener("click", () => { audio.unlock(); startOpeningIntro(null); });
+if (btnIntroSkip) btnIntroSkip.addEventListener("click", (e) => { e.stopPropagation(); audio.unlock(); finishOpeningIntro(); });
+if (introOverlay) introOverlay.addEventListener("click", () => { audio.unlock(); advanceOpeningIntro(); });
 
 if (btnMinimapHit) btnMinimapHit.addEventListener("click", (e) => { e.stopPropagation(); audio.unlock(); toggleFloorMap(); });
 if (btnBezelMap) btnBezelMap.addEventListener("click", () => { audio.unlock(); toggleFloorMap(); });
@@ -5024,13 +5166,14 @@ if (tBtnMap) tBtnMap.addEventListener("click", () => { audio.unlock(); toggleFlo
 if (btnMapClose) btnMapClose.addEventListener("click", () => closeFloorMap());
 if (floorMapOverlay) floorMapOverlay.addEventListener("click", (e) => { if (e.target === floorMapOverlay) closeFloorMap(); });
 
-if (btnPauseArchive) btnPauseArchive.addEventListener("click", () => { audio.unlock(); openArchive(); });
+if (btnPauseArchive) btnPauseArchive.addEventListener("click", () => { audio.unlock(); openArchive("secrets"); });
+if (btnPauseLog) btnPauseLog.addEventListener("click", () => { audio.unlock(); openArchive("log"); });
 if (btnArchiveClose) btnArchiveClose.addEventListener("click", () => closeArchive());
 document.querySelectorAll("[data-arch-tab]").forEach((btn) => {
   btn.addEventListener("click", () => {
     state.archiveTab = btn.getAttribute("data-arch-tab") || "secrets";
     document.querySelectorAll("[data-arch-tab]").forEach((b) => b.classList.toggle("active", b === btn));
-    renderArchiveGrid(archiveGridEl, archiveProgressEl, state.meta, state.archiveTab);
+    renderArchiveGrid(archiveGridEl, archiveProgressEl, state.meta, state.archiveTab, state.storyLog);
   });
 });
 
@@ -5188,6 +5331,11 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Tab") {
     e.preventDefault();
     toggleTuner();
+    return;
+  }
+  if (state.intro && state.intro.active) {
+    if (e.code === "Escape") finishOpeningIntro();
+    else if (e.code === "Space" || e.code === "Enter" || e.code === "KeyE") { e.preventDefault(); advanceOpeningIntro(); }
     return;
   }
   if (e.code === "Escape" || e.code === "KeyP") {
@@ -5990,6 +6138,19 @@ if (preview) {
     state.dog.bubbleTimer = 6;
     state.tutorial.active = false;
     showSubtitle("* Your miniature poodle put on an EVA-01 horn headband inside the Secret Anime Den!", 10, false, "poodle");
+  } else if (preview === "intro" || preview === "intro_pup") {
+    state.mode = "title";
+    state.tutorial.active = false;
+    const idx = preview === "intro_pup" ? 4 : 0;
+    startOpeningIntro(null, idx);
+    state.intro.charPos = INTRO_SLIDES[idx].text.length;
+    syncIntroSlideUI();
+  } else if (preview === "storylog") {
+    state.tutorial.active = false;
+    logStoryEntry("VHS TRACK 01: \"Wait—did you just walk through Bright Oaks Boulevard?!\"", "hazmat");
+    logStoryEntry("* MILO'S LOG #01: My dog Biscuit bolted into Floor 03. Keep any mysterious treats you find!", "poodle");
+    logStoryEntry("* The Hoodie Kid's pet bear stares straight into your soul and rips a massive BRAAAP!!", "bear");
+    openArchive("log");
   }
 }
 

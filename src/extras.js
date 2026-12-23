@@ -55,14 +55,18 @@ export function getDailySeedInfo() {
 export function buildShareCardText(state) {
   const floor = state.dungeon ? state.dungeon.floorNum : 0;
   const best = (state.meta && state.meta.bestFloor) || floor;
+  const score = (state.runStats && state.runStats.score) || 0;
   const peak = (state.runStats && state.runStats.maxCombo) || 0;
   const strikes = (state.runStats && state.runStats.strikes) || 0;
   const imps = (state.runStats && state.runStats.imps) || 0;
-  const modeTag = state.dailyDate ? `⚡ DAILY SEED (${state.dailyDate})` : "📼 STANDARD ARCHIVE RUN";
+  const streak = (state.meta && state.meta.dailyStreak) || 0;
+  const modeTag = state.dailyDate
+    ? `⚡ DAILY SEED (${state.dailyDate})${streak > 0 ? ` • 🔥 ${streak}-DAY STREAK` : ""}`
+    : "📼 STANDARD ARCHIVE RUN";
   const status = state.mode === "victory" ? "🏆 ESCAPED LEVEL 99!" : `📺 REACHED LV${String(floor).padStart(2, "0")}`;
   return [
     `EXT3 // BACKROOMS 99`,
-    `${status} (Best: LV${String(best).padStart(2, "0")})`,
+    `${status} (Best: LV${String(best).padStart(2, "0")}) • SCORE: ${score.toLocaleString()}`,
     `${modeTag}`,
     `🔥 Peak Combo: ${peak} • 🎳 Strikes: ${strikes} • 👾 Imps: ${imps}`,
     `Play free on phone or desktop: https://silverfoxhq.github.io/ext3-backrooms/`,

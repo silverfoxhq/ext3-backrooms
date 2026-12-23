@@ -5,6 +5,7 @@
 export function detectSpeaker(text) {
   const s = String(text || "");
   if (!s) return null;
+  if (/GARY FROM FACILITIES|Facilities asked|unopened Async Trauma/i.test(s)) return "gary";
   if (/Neighbor:|GREEN LANTERN/i.test(s)) return "fatGuy";
   if (/Hoodie Kid|HEART OF THE CARDS|Duel Disk/i.test(s)) return "fireBoy";
   if (/pet bear|BRAAAP|pffft-eee|PFFFRRRBT/i.test(s)) return "bear";
@@ -46,7 +47,25 @@ export function drawDialogPortrait(canvas, speaker, time = 0) {
   ctx.save();
   ctx.translate(W / 2, H / 2 + 2 + bob);
 
-  if (speaker === "fatGuy") {
+  if (speaker === "gary") {
+    // Gary from Facilities: crooked yellow hard hat + coffee thermos grin!
+    ctx.fillStyle = "#3a4c6e";
+    ctx.fillRect(-13, 6, 26, 12);
+    ctx.fillStyle = "#f4cfb4";
+    ctx.fillRect(-9, -9, 18, 16);
+    // Crooked yellow hard hat!
+    ctx.save();
+    ctx.rotate(-0.14);
+    ctx.fillStyle = "#ffe238";
+    ctx.fillRect(-11, -15, 22, 7);
+    ctx.fillRect(-13, -9, 26, 2.5);
+    ctx.restore();
+    ctx.fillStyle = "#181d26";
+    ctx.fillRect(-5.5, -3.5, 2.8, 2.5);
+    ctx.fillRect(2.7, -3.5, 2.8, 2.5);
+    ctx.fillStyle = "#6e4226"; // bushy mustache
+    ctx.fillRect(-6, 1, 12, 2.5);
+  } else if (speaker === "fatGuy") {
     // Big wide Black guy portrait
     ctx.fillStyle = "#c83842";
     ctx.fillRect(-14, 6, 28, 12);

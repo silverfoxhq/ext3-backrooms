@@ -6,6 +6,7 @@
 import { ROOM_COLS, ROOM_ROWS, TILE, TILE_SIZE } from "./dungeon.js";
 import { THEME_FAMILIES } from "./levels.js";
 import { getComboRank, VHS_MODS } from "./overdrive.js";
+import { getEquippedSkin } from "./phase2.js";
 
 export const BASE_W = 384;
 export const BASE_H = 288;
@@ -265,6 +266,24 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     drawList.push({
       y: ROOM_OY + spPos.y + 8,
       fn: () => drawSavePointCRT(ctx, ROOM_OX + spPos.x, ROOM_OY + spPos.y, spPos, state, time),
+    });
+  }
+
+  // PHASE 2 PROPS: Hidden Cracked Secret Wall, Service Elevator, Traveling Merchant Gary, & Evolving Lobby!
+  if (room.secretWall) {
+    drawSecretWall(ctx, room.secretWall, state, time);
+  }
+  if (room.serviceLift) {
+    drawServiceLift(ctx, room.serviceLift, state, time);
+  }
+  if (room.isEvolvingLobby) {
+    drawEvolvingLobby(ctx, room, state, time);
+  }
+  if (room.gary) {
+    const g = room.gary;
+    drawList.push({
+      y: ROOM_OY + g.y + 8,
+      fn: () => drawGaryMerchant(ctx, ROOM_OX + g.x, ROOM_OY + g.y, g, state, time),
     });
   }
 
@@ -622,9 +641,21 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
           ctx.fillText("SLOW: WATER", Math.round(px), Math.round(py - 30));
         }
 
+        // Real-time mirrored water reflection when wading in Poolrooms or Navarre Beach water!
+        if (state.player.inWater) {
+          ctx.save();
+          ctx.globalAlpha = 0.26;
+          ctx.translate(Math.round(px), Math.round(py + 12));
+          ctx.scale(1, -0.52);
+          ctx.drawImage(sp, Math.round(-sp.width / 2 + Math.sin(time * 8) * 1.1), Math.round(-sp.height + 10));
+          ctx.restore();
+        }
+
         ctx.save();
         if (pl.invuln > 0 && Math.floor(time * 18) % 2 === 0) ctx.globalAlpha = 0.45;
         else if (state.cloakTimer > 0) ctx.globalAlpha = 0.36;
+        const eqSkin = getEquippedSkin(state.meta);
+        if (eqSkin && eqSkin.filter && eqSkin.filter !== "none") ctx.filter = eqSkin.filter;
         const pScale = (state.perspective && state.perspective.playerScale) || 1.0;
         if (Math.abs(pScale - 1.0) > 0.02) {
           ctx.translate(Math.round(px), Math.round(py + 10));
@@ -633,6 +664,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         } else {
           ctx.drawImage(sp, Math.round(px - sp.width / 2), Math.round(py - sp.height + 10 + walkBob));
         }
+        ctx.filter = "none";
         if (state.bubbleShieldReady) {
           ctx.strokeStyle = "rgba(102, 246, 255, 0.85)";
           ctx.lineWidth = 1.4;
@@ -734,8 +766,47 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     }
   }
 
-  // 7. Theme-Specific Whimsy Atmosphere (sunbeams, petals, steam jets, sparks, lighthouse beam, motion day/night!)
+  // 7. Theme-Specific Whimsy Atmosphere (sunbeams, petals, steam jets, fireflies, neon rain, anomaly glaze!)
   drawWhimsyAtmosphere(ctx, room, pal, theme, state, time);
+
+  // PHASE 2 LIVING WEATHER & ANOMALY ATMOSPHERE (Fireflies on Bright Oaks/Suburbs, Neon Rain on Concrete Jungle, VHS Anomaly Glaze!)
+  if (state && state.dungeon && state.dungeon.anomaly && state.dungeon.anomaly.tint && !room.isDark) {
+    ctx.fillStyle = state.dungeon.anomaly.tint;
+    ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+  }
+  if (room.specialRoom === "bright_oaks" || theme === THEME_FAMILIES.SUBURBS) {
+    ctx.save();
+    for (let f = 0; f < 14; f++) {
+      const fx = ROOM_OX + ((f * 53 + Math.sin(time * 0.7 + f * 1.9) * 24 + ROOM_W) % ROOM_W);
+      const fy = ROOM_OY + ((f * 37 + Math.cos(time * 0.9 + f * 1.3) * 18 + ROOM_H) % ROOM_H);
+      const glow = 0.25 + 0.75 * Math.max(0, Math.sin(time * 3.4 + f * 2.1));
+      ctx.fillStyle = `rgba(255, 242, 118, ${glow * 0.85})`;
+      ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
+      ctx.fillStyle = `rgba(255, 224, 72, ${glow * 0.22})`;
+      ctx.beginPath(); ctx.arc(fx + 1, fy + 1, 5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  } else if (cfg && (cfg.num === 11 || cfg.floorStyle === "neon_city")) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(104, 246, 255, 0.36)";
+    ctx.lineWidth = 1;
+    for (let r = 0; r < 22; r++) {
+      const rx = ROOM_OX + ((r * 37 + time * 26) % ROOM_W);
+      const ry = ROOM_OY + ((r * 29 + time * 165) % ROOM_H);
+      ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 2.5, ry + 7); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // Balatro-Style Rainbow Jackpot & Boss Clear Confetti Burst!
+  if (state && state.confettiBurst && state.confettiBurst.length > 0) {
+    ctx.save();
+    for (const c of state.confettiBurst) {
+      ctx.globalAlpha = Math.max(0, 1 - c.age / c.life);
+      ctx.fillStyle = c.color;
+      ctx.fillRect(Math.round(ROOM_OX + c.x), Math.round(ROOM_OY + c.y), c.size, c.size * 0.65);
+    }
+    ctx.restore();
+  }
 
   // Subtle living floating dust motes & ceiling light shimmer in every room!
   ctx.save();
@@ -2669,11 +2740,22 @@ export function renderCRTOSD(ctx, state, time) {
   ctx.fillRect(BASE_W - 156, 11, 58, 12);
   ctx.fillStyle = "#ffd84d";
   ctx.fillText(`¢${state.tokens || 0} ★${(state.meta && state.meta.tickets) || 0}`, BASE_W - 101, 20);
-  if (comboRank.mult >= 2) {
-    ctx.fillStyle = "rgba(8, 6, 18, 0.86)";
-    ctx.fillRect(BASE_W - 156, 25, 58, 11);
-    ctx.fillStyle = comboRank.color;
-    ctx.fillText(state.feverTimer > 0 ? "FEVER x5!" : `x${comboRank.mult} HOT!`, BASE_W - 101, 33);
+  // Live Arcade Score + Floor Anomaly Pill!
+  const scoreVal = (state.runStats && state.runStats.score) || 0;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.84)";
+  ctx.fillRect(BASE_W - 156, 24, 58, 10);
+  ctx.font = "bold 5.8px monospace";
+  ctx.fillStyle = comboRank.mult >= 2 ? comboRank.color : "#8cf6ff";
+  ctx.fillText(comboRank.mult >= 2 ? `x${comboRank.mult} ${scoreVal}` : `SCR ${scoreVal}`, BASE_W - 101, 31.2);
+  if (state.dungeon && state.dungeon.anomaly && room.specialRoom !== "bright_oaks" && room.specialRoom !== "anime_shrine") {
+    const an = state.dungeon.anomaly;
+    ctx.textAlign = "left";
+    ctx.font = "bold 5.5px monospace";
+    const aw = Math.ceil(ctx.measureText(an.code).width) + 8;
+    ctx.fillStyle = "rgba(8, 6, 18, 0.84)";
+    ctx.fillRect(20, 36, aw, 8.5);
+    ctx.fillStyle = an.color;
+    ctx.fillText(an.code, 24, 42.3);
   }
   const ownedCodes = VHS_MODS.filter((m) => state.vhsMods && state.vhsMods[m.id]).slice(0, 4);
   if (ownedCodes.length > 0) {
@@ -4064,6 +4146,7 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
     const py = state.player.y;
     const nbTmp = bo.neighbors || {};
     const cands = [{ k: "fire", d: Math.hypot(px - bo.fire.x, py - bo.fire.y) }];
+    if (bo.jukebox) cands.push({ k: "jukebox", d: Math.hypot(px - bo.jukebox.x, py - bo.jukebox.y) });
     if (nbTmp.fatGuy) cands.push({ k: "fatGuy", d: Math.hypot(px - nbTmp.fatGuy.x, py - nbTmp.fatGuy.y) });
     if (nbTmp.fireBoy) cands.push({ k: "fireBoy", d: Math.hypot(px - nbTmp.fireBoy.x, py - nbTmp.fireBoy.y) });
     if (nbTmp.fireBoy && typeof nbTmp.fireBoy.bearX === "number") {
@@ -4734,6 +4817,36 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
       ctx.fillRect(dx - 9.2, dy - 2.8, 1.5, 1.8);
     },
   });
+
+  // RETRO VCR JUKEBOX right between the two lower houses on Bright Oaks Blvd (remix the track!)
+  if (bo.jukebox) {
+    const jb = bo.jukebox;
+    drawList.push({
+      y: ROOM_OY + jb.y + 8,
+      fn: () => {
+        const jx = ROOM_OX + jb.x;
+        const jy = ROOM_OY + jb.y;
+        const closeJb = closestInteract === "jukebox";
+        ctx.fillStyle = "rgba(8, 10, 14, 0.42)";
+        ctx.fillRect(jx - 9, jy + 4, 18, 4);
+        // Glowing neon retro jukebox arch!
+        ctx.fillStyle = "#481c46";
+        ctx.fillRect(jx - 8, jy - 12, 16, 17);
+        ctx.beginPath(); ctx.arc(jx, jy - 12, 8, Math.PI, 0); ctx.fill();
+        ctx.strokeStyle = Math.floor(time * 4) % 2 === 0 ? "#ff68d8" : "#5ceeff";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(jx, jy - 12, 7.2, Math.PI, 0); ctx.lineTo(jx + 7.2, jy + 4); ctx.lineTo(jx - 7.2, jy + 4); ctx.closePath(); ctx.stroke();
+        // Bouncing mini equalizer bars!
+        const eqCols = ["#5ceeff", "#ffe848", "#ff68d8", "#74ff9e"];
+        for (let i = 0; i < 4; i++) {
+          const h = 2 + Math.abs(Math.sin(time * 9 + i * 1.4)) * 6;
+          ctx.fillStyle = eqCols[i];
+          ctx.fillRect(jx - 5.5 + i * 3, Math.round(jy - 3 - h), 2, Math.round(h));
+        }
+        if (closeJb) drawBubble(jx, jy - 23, "[E] REMIX MUSIC ♪", "#ffe848");
+      },
+    });
+  }
 
   // Roaring interactive yard fire in front of the upper-right house!
   drawList.push({
@@ -5444,16 +5557,202 @@ function drawBouncePad(ctx, bx, by, bp, time) {
   const s = 1 + (bp.anim || 0) * 0.35;
   ctx.translate(Math.round(bx), Math.round(by));
   ctx.scale(s, s);
-  ctx.fillStyle = "#1a2434";
-  ctx.fillRect(-10, -8, 20, 16);
-  ctx.fillStyle = Math.floor(time * 4) % 2 === 0 ? "#ffe848" : "#5ceeff";
-  ctx.fillRect(-8, -6, 16, 12);
-  ctx.fillStyle = "#18202c";
-  ctx.fillRect(-6, -4, 12, 8);
-  ctx.fillStyle = "#5ceeff";
-  ctx.font = "bold 6px monospace";
+  if (bp.kind === "waterslide") {
+    ctx.fillStyle = "#165c78";
+    ctx.fillRect(-11, -8, 22, 16);
+    ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#6cf6ff" : "#b8ffff";
+    ctx.fillRect(-9, -6, 18, 12);
+    ctx.fillStyle = "#0e3b52";
+    ctx.font = "bold 6px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("≈≈▶", 0, 2);
+  } else if (bp.kind === "trampoline") {
+    ctx.fillStyle = "#2b1638";
+    ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = Math.floor(time * 5) % 2 === 0 ? "#ff68d8" : "#ffe848";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#ffe866";
+    ctx.font = "bold 5.5px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("BOING", 0, 2);
+  } else {
+    ctx.fillStyle = "#1a2434";
+    ctx.fillRect(-10, -8, 20, 16);
+    ctx.fillStyle = Math.floor(time * 4) % 2 === 0 ? "#ffe848" : "#5ceeff";
+    ctx.fillRect(-8, -6, 16, 12);
+    ctx.fillStyle = "#18202c";
+    ctx.fillRect(-6, -4, 12, 8);
+    ctx.fillStyle = "#5ceeff";
+    ctx.font = "bold 6px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("▲▲", 0, 2);
+  }
+  ctx.restore();
+}
+
+function drawSecretWall(ctx, sw, state, time) {
+  const sx = ROOM_OX + sw.x;
+  const sy = ROOM_OY + sw.y;
+  ctx.save();
+  if (sw.broken) {
+    ctx.fillStyle = "#0d091a";
+    ctx.fillRect(sx - 12, sy - 10, 24, 14);
+    ctx.strokeStyle = "#ffe866";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(sx - 11.5, sy - 9.5, 23, 13);
+    ctx.font = "bold 5px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#74ff9e";
+    ctx.fillText("OPEN ✓", sx, sy - 1);
+  } else {
+    const glint = 0.45 + 0.55 * Math.sin(time * 4.2);
+    ctx.strokeStyle = `rgba(255, 236, 132, ${0.42 + glint * 0.48})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(sx - 6, sy - 10); ctx.lineTo(sx - 1, sy - 5); ctx.lineTo(sx + 4, sy - 7); ctx.lineTo(sx + 2, sy + 1);
+    ctx.stroke();
+    if (state && Math.hypot(state.player.x - sw.x, state.player.y - sw.y) < 42) {
+      ctx.font = "bold 5.4px monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(8, 6, 18, 0.86)";
+      ctx.fillRect(sx - 28, sy + 2, 56, 8);
+      ctx.fillStyle = "#ffe866";
+      ctx.fillText("CRACKED WALL!", sx, sy + 8);
+    }
+  }
+  ctx.restore();
+}
+
+function drawServiceLift(ctx, sl, state, time) {
+  const x = ROOM_OX + sl.x;
+  const y = ROOM_OY + sl.y;
+  const close = state && Math.hypot(state.player.x - sl.x, state.player.y - sl.y) < 44;
+  ctx.save();
+  ctx.fillStyle = "#483824";
+  ctx.fillRect(x - 13, y - 16, 26, 22);
+  ctx.fillStyle = sl.used ? "#16121c" : "#b88e42";
+  ctx.fillRect(x - 10, y - 13, 9, 17);
+  ctx.fillRect(x + 1, y - 13, 9, 17);
+  ctx.fillStyle = sl.used ? "#5ceeff" : (Math.floor(time * 4) % 2 === 0 ? "#ffe848" : "#ff6848");
+  ctx.fillRect(x + 12, y - 6, 3, 3);
+  if (close) {
+    ctx.font = "bold 5.6px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
+    ctx.fillRect(x - 32, y - 26, 64, 8.5);
+    ctx.fillStyle = "#ffe866";
+    ctx.fillText(sl.used ? "LIFT EMPTY" : "[E] CALL LIFT", x, y - 20);
+  }
+  ctx.restore();
+}
+
+function drawEvolvingLobby(ctx, room, state, time) {
+  const meta = state && state.meta;
+  const hasPup = Boolean(meta && meta.archive && meta.archive.secrets && meta.archive.secrets.poodle_rescue);
+  const best = (meta && meta.bestFloor) || 0;
+  ctx.save();
+  // Milo's Evolving Yellow Sticky Note on Lobby Wall!
+  if (room.lobbyNote) {
+    const nx = ROOM_OX + room.lobbyNote.x;
+    const ny = ROOM_OY + room.lobbyNote.y;
+    const close = state && Math.hypot(state.player.x - room.lobbyNote.x, state.player.y - room.lobbyNote.y) < 44;
+    ctx.fillStyle = "#ffe858";
+    ctx.fillRect(nx - 6, ny - 6, 12, 12);
+    ctx.fillStyle = "#6e5218";
+    ctx.fillRect(nx - 4, ny - 3, 8, 1.4);
+    ctx.fillRect(nx - 4, ny, 6, 1.4);
+    ctx.fillRect(nx - 4, ny + 3, 7, 1.4);
+    if (close) {
+      ctx.font = "bold 5.5px monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(8, 6, 18, 0.88)";
+      ctx.fillRect(nx - 30, ny - 17, 60, 8.5);
+      ctx.fillStyle = "#ffe866";
+      ctx.fillText("[E] MILO NOTE", nx, ny - 11);
+    }
+  }
+  // Biscuit's Cozy Blue Dog Bed appears permanently in Lobby Room 1 once you've ever rescued him!
+  if (hasPup) {
+    const bx = ROOM_OX + 42;
+    const by = ROOM_OY + ROOM_H - 34;
+    ctx.fillStyle = "#2b6eb8";
+    ctx.beginPath(); ctx.ellipse(bx, by, 13, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#8cc8ff";
+    ctx.beginPath(); ctx.ellipse(bx, by, 8.5, 4.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.font = "bold 4.8px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#d8f4ff";
+    ctx.fillText("BISCUIT ♥", bx, by + 13);
+  }
+  // Earned Milestone Floor Trophies displayed on a mini wall shelf!
+  if (best >= 5) {
+    const sx = ROOM_OX + ROOM_W - 62;
+    const sy = ROOM_OY + 10;
+    ctx.fillStyle = "#6b4426";
+    ctx.fillRect(sx - 20, sy + 6, 40, 3);
+    const medals = [best >= 5 ? "#cd7f32" : null, best >= 10 ? "#d8e4f0" : null, best >= 20 ? "#ffe848" : null].filter(Boolean);
+    medals.forEach((col, i) => {
+      const tx = sx - 12 + i * 12;
+      ctx.fillStyle = col;
+      ctx.fillRect(tx - 3, sy, 6, 6);
+      ctx.fillRect(tx - 1, sy - 2, 2, 2);
+    });
+  }
+  ctx.restore();
+}
+
+function drawGaryMerchant(ctx, gx, gy, g, state, time) {
+  const bob = Math.sin(time * 2.4) * 0.5;
+  const close = state && Math.hypot(state.player.x - g.x, state.player.y - g.y) < 48;
+  ctx.save();
+  // Warm merchant lantern pool
+  const gr = ctx.createRadialGradient(gx, gy - 4, 2, gx, gy - 4, 28);
+  gr.addColorStop(0, "rgba(255, 224, 112, 0.38)");
+  gr.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = gr;
+  ctx.fillRect(gx - 28, gy - 32, 56, 56);
+  // Overturned blue milk crate seat
+  ctx.fillStyle = "#22589c";
+  ctx.fillRect(gx - 8, gy + 1, 16, 8);
+  ctx.strokeStyle = "#5ca4ff";
+  ctx.lineWidth = 0.9;
+  ctx.strokeRect(gx - 7.5, gy + 1.5, 15, 7);
+  // Gary's coveralls + head + bushy mustache + crooked yellow hard hat!
+  ctx.fillStyle = "#3a4c6e";
+  ctx.fillRect(gx - 6, Math.round(gy - 8 + bob), 12, 10);
+  ctx.fillStyle = "#f4cfb4";
+  ctx.fillRect(gx - 4.5, Math.round(gy - 16 + bob), 9, 8);
+  ctx.fillStyle = "#6e4226";
+  ctx.fillRect(gx - 3, Math.round(gy - 10.5 + bob), 6, 1.8);
+  ctx.fillStyle = "#181d26";
+  ctx.fillRect(gx - 2.6, Math.round(gy - 13.2 + bob), 1.4, 1.4);
+  ctx.fillRect(gx + 1.2, Math.round(gy - 13.2 + bob), 1.4, 1.4);
+  // Crooked yellow hard hat
+  ctx.save();
+  ctx.translate(gx, Math.round(gy - 17 + bob));
+  ctx.rotate(-0.14);
+  ctx.fillStyle = "#ffe238";
+  ctx.fillRect(-5.5, -3, 11, 3.8);
+  ctx.fillRect(-7, 0, 14, 1.5);
+  ctx.restore();
+  // Steaming facilities coffee thermos beside crate!
+  ctx.fillStyle = "#d83848";
+  ctx.fillRect(gx + 10, gy + 2, 4, 7);
+  ctx.fillStyle = "#e8f2ff";
+  ctx.fillRect(gx + 10.5, gy, 3, 2);
+
+  const label = g.traded ? "GARY (DEAL DONE)" : close ? (g.talked ? "[E] ACCEPT DEAL!" : "[E] TALK TO GARY") : "GARY // DEALS";
+  ctx.font = "bold 5.8px monospace";
   ctx.textAlign = "center";
-  ctx.fillText("▲▲", 0, 2);
+  const tw = Math.ceil(ctx.measureText(label).width) + 8;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.90)";
+  ctx.fillRect(Math.round(gx - tw / 2), Math.round(gy - 30), tw, 9);
+  ctx.strokeStyle = close ? "#ffe848" : "#7cf6ff";
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(Math.round(gx - tw / 2) + 0.4, Math.round(gy - 29.6), tw - 0.8, 8.2);
+  ctx.fillStyle = close ? "#ffe848" : "#9cfaff";
+  ctx.fillText(label, Math.round(gx), Math.round(gy - 23.6));
   ctx.restore();
 }
 

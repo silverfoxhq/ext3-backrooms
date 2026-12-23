@@ -5,6 +5,7 @@
 
 import { getLevelConfig, THEME_FAMILIES } from "./levels.js";
 import { PAYPHONE_CALLS, PHANTOM_MURALS } from "./overdrive.js";
+import { GARY_DEALS, pickFloorAnomaly } from "./phase2.js";
 import { getTerminalStory } from "./story.js";
 
 export const ROOM_COLS = 13;
@@ -635,6 +636,9 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     });
   }
   const padRooms = gadgetPool.filter((r) => r.role !== "start" && !r.upgradePedestal);
+  const padKind =
+    levelConfig.theme === THEME_FAMILIES.POOLROOMS ? "waterslide" :
+    levelConfig.theme === THEME_FAMILIES.PLAYPLACE ? "trampoline" : "spring";
   for (let i = 0; i < Math.min(2, padRooms.length); i++) {
     const pr = padRooms[(i * 2 + levelConfig.num) % padRooms.length];
     if (!pr) continue;
@@ -645,10 +649,55 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
       pr.bouncePads.push({
         x: bc * TILE_SIZE + TILE_SIZE / 2,
         y: br * TILE_SIZE + TILE_SIZE / 2,
+        kind: padKind,
         cooldown: 0,
         anim: 0,
       });
     }
+  }
+
+  // PHASE 2: HIDDEN CRACKED SECRET WALL (1 per floor — smash with Sonic Amp or Chair Bowling!)
+  const secWallRoom =
+    gadgetPool.find((r) => r.role !== "start" && !r.upgradePedestal && !r.rescueDog && !r.doors.N) ||
+    gadgetPool.find((r) => r.role !== "start") ||
+    gadgetPool[0];
+  if (secWallRoom) {
+    secWallRoom.secretWall = {
+      x: ROOM_COLS * TILE_SIZE - 54,
+      y: 12,
+      broken: false,
+    };
+  }
+
+  // PHASE 2: SERVICE ELEVATOR on Hotel / Office floors (LV04, LV05, etc.)!
+  if (levelConfig.theme === THEME_FAMILIES.HOTEL || levelConfig.theme === THEME_FAMILIES.OFFICE) {
+    const liftRoom = gadgetPool.find((r) => r.role !== "start" && r !== secWallRoom) || gadgetPool[0];
+    if (liftRoom) {
+      liftRoom.serviceLift = { x: 42, y: 26, used: false };
+    }
+  }
+
+  // PHASE 2: TRAVELING MERCHANT NPC — "GARY FROM FACILITIES" (Floors 00, 01, 03, 05, 07...)!
+  if (levelConfig.num === 0 || levelConfig.num % 2 === 1) {
+    const garyRoom =
+      gadgetPool.find((r) => r.role !== "start" && !r.upgradePedestal && !r.rescueDog && !r.vendingMachine) ||
+      gadgetPool.find((r) => r.role !== "start") ||
+      startRoom;
+    if (garyRoom) {
+      garyRoom.gary = {
+        x: 50,
+        y: 44,
+        deal: GARY_DEALS[levelConfig.num % GARY_DEALS.length],
+        traded: false,
+        talked: false,
+      };
+    }
+  }
+
+  // PHASE 2: EVOLVING LOBBY (Room 1 on Floor 00 remembers your progress across runs!)
+  if (levelConfig.num === 0 && startRoom) {
+    startRoom.isEvolvingLobby = true;
+    startRoom.lobbyNote = { x: 64, y: 42 };
   }
 
   // 6. CRT-777 BACKROOMS SLOT CABINET (Risk/Reward 2¢ spins for Mega Jackpots, Duck Storms & Static Imps!)
@@ -867,10 +916,13 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
   }
   const apex = apexes[0];
 
+  const anomaly = pickFloorAnomaly(levelConfig.num, rng);
+
   return {
     seed,
     floorNum: levelConfig.num,
     levelConfig,
+    anomaly,
     rooms,
     apex,
     apexes,
@@ -1757,6 +1809,7 @@ function buildBrightOaksRoom(room, rng) {
   room.brightOaks = {
     cx: 132,
     cy: 116,
+    jukebox: { x: 132, y: 186, trackIdx: 0 },
     fire: { x: 186, y: 68, triggered: false }, // Right on the corner of the cul-de-sac, slightly left of the upper-right house!
     oppositeHouse: { x: 56, y: 162 },
     bikes,

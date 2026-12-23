@@ -366,9 +366,14 @@ export function loadMeta() {
     tickets: 0,
     totalRuns: 0,
     bestFloor: 0,
+    bestScore: 0,
     bestCombo: 0,
     totalStrikes: 0,
     totalImps: 0,
+    dailyStreak: 0,
+    lastDailyDate: "",
+    equippedSkin: "classic",
+    unlockedSkins: { classic: true },
     ranks: {},
     achievements: {},
     archive: {
@@ -386,6 +391,7 @@ export function loadMeta() {
     return {
       ...fresh,
       ...p,
+      unlockedSkins: { classic: true, ...(p.unlockedSkins || {}) },
       ranks: { ...(p.ranks || {}) },
       achievements: { ...(p.achievements || {}) },
       archive: {

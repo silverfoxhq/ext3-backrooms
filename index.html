@@ -41,7 +41,10 @@
                 <button id="btn-title-shop" type="button" class="title-btn">★ ARCADE SHOP</button>
                 <button id="btn-title-archive" type="button" class="title-btn">📼 VHS ARCHIVE</button>
               </div>
-              <button id="btn-title-intro" type="button" class="title-btn title-btn-intro">🎬 WATCH OPENING STORY</button>
+              <div class="title-row">
+                <button id="btn-title-wardrobe" type="button" class="title-btn title-btn-intro">🦺 SUIT WARDROBE</button>
+                <button id="btn-title-intro" type="button" class="title-btn title-btn-intro">🎬 OPENING STORY</button>
+              </div>
             </div>
           </div>
         </div>
@@ -95,6 +98,18 @@
               <button type="button" class="arch-tab" data-arch-tab="log">📜 STORY LOG</button>
             </div>
             <div id="archive-grid" class="archive-grid"></div>
+          </div>
+        </div>
+        <div id="wardrobe-overlay" class="hidden" role="dialog" aria-label="Hazmat Suit Wardrobe">
+          <div class="shop-box">
+            <div class="shop-head">
+              <div>
+                <div class="shop-title">EXT3 // HAZMAT WARDROBE</div>
+                <div id="wardrobe-sub" class="shop-sub">UNLOCK SUIT PALETTES VIA SECRETS OR ARCADE TICKETS!</div>
+              </div>
+              <button id="btn-wardrobe-close" type="button" class="primary-btn">BACK</button>
+            </div>
+            <div id="wardrobe-grid" class="shop-grid"></div>
           </div>
         </div>
         <div id="vhs-draft-overlay" class="hidden" role="dialog" aria-label="Bootleg VHS Mod Draft">
@@ -175,6 +190,7 @@
 
             <div class="pause-footer">
               <button id="btn-pause-shop" type="button" class="primary-btn">★ ARCADE SHOP</button>
+              <button id="btn-pause-wardrobe" type="button">🦺 WARDROBE</button>
               <button id="btn-pause-log" type="button" class="checkpoint-btn">📜 STORY LOG</button>
               <button id="btn-pause-archive" type="button">📼 VHS ARCHIVE</button>
               <button id="btn-pause-map" type="button">FLOOR MAP [M]</button>

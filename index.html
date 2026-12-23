@@ -19,9 +19,67 @@
     <div id="bezel">
       <div id="screen-frame">
         <canvas id="gl-canvas"></canvas>
+        <button id="btn-minimap-hit" type="button" aria-label="Expand Floor Map" title="Expand Floor Map [M]"></button>
         <div id="crt-dialog" class="hidden" role="button" tabindex="0" aria-label="Dismiss message">
-          <div id="crt-dialog-text"></div>
-          <div id="crt-dialog-hint">TAP TO DISMISS ×</div>
+          <canvas id="crt-dialog-portrait" width="44" height="44"></canvas>
+          <div class="crt-dialog-body">
+            <div id="crt-dialog-text"></div>
+            <div id="crt-dialog-hint">TAP TO DISMISS ×</div>
+          </div>
+        </div>
+        <div id="title-overlay" class="hidden" role="dialog" aria-label="EXT3 Title Menu">
+          <div class="title-card">
+            <div class="title-badge">CH-EXT3 // SIGNAL ONLINE</div>
+            <div class="title-logo">EXT3 // BACKROOMS 99</div>
+            <div class="title-sub">99 LIMINAL FLOORS • 3 VHS TAPES → EXIT CRT TV</div>
+            <div id="title-resume-note" class="title-resume-note hidden"></div>
+            <div class="title-actions">
+              <button id="btn-title-continue" type="button" class="title-btn-primary">▶ PLAY FLOOR 00</button>
+              <button id="btn-title-new" type="button" class="title-btn hidden">NEW RUN (LV00)</button>
+              <button id="btn-title-daily" type="button" class="title-btn-daily">⚡ DAILY SEED</button>
+              <div class="title-row">
+                <button id="btn-title-shop" type="button" class="title-btn">★ ARCADE SHOP</button>
+                <button id="btn-title-archive" type="button" class="title-btn">📼 VHS ARCHIVE</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="floor-map-overlay" class="hidden" role="dialog" aria-label="Expanded CRT Floor Blueprint">
+          <div class="map-box">
+            <div class="map-head">
+              <div>
+                <div id="map-title" class="shop-title">EXT3 // FLOOR BLUEPRINT</div>
+                <div id="map-sub" class="shop-sub">TAP ANYWHERE OR PRESS [M] / [ESC] TO CLOSE</div>
+              </div>
+              <button id="btn-map-close" type="button" class="primary-btn">CLOSE [M]</button>
+            </div>
+            <canvas id="floor-map-canvas" width="520" height="330"></canvas>
+            <div class="map-legend">
+              <span class="leg-you">■ YOU</span>
+              <span class="leg-tv">■ EXIT TV</span>
+              <span class="leg-tape">■ VHS TAPE</span>
+              <span class="leg-sec">■ SECRET</span>
+              <span class="leg-silo">■ SILO</span>
+              <span class="leg-bad">● BIG BAD</span>
+            </div>
+          </div>
+        </div>
+        <div id="archive-overlay" class="hidden" role="dialog" aria-label="VHS Archive Compendium">
+          <div class="shop-box archive-box">
+            <div class="shop-head">
+              <div>
+                <div class="shop-title">EXT3 // VHS ARCHIVE</div>
+                <div id="archive-progress" class="shop-sub">DISCOVERED SECRETS, MODS &amp; ACHIEVEMENTS</div>
+              </div>
+              <button id="btn-archive-close" type="button" class="primary-btn">BACK</button>
+            </div>
+            <div class="archive-tabs">
+              <button type="button" class="arch-tab active" data-arch-tab="secrets">SECRETS &amp; FLOORS</button>
+              <button type="button" class="arch-tab" data-arch-tab="mods">VHS MODS &amp; FUSIONS</button>
+              <button type="button" class="arch-tab" data-arch-tab="ach">ACHIEVEMENTS</button>
+            </div>
+            <div id="archive-grid" class="archive-grid"></div>
+          </div>
         </div>
         <div id="vhs-draft-overlay" class="hidden" role="dialog" aria-label="Bootleg VHS Mod Draft">
           <div class="vhs-draft-box">
@@ -54,6 +112,7 @@
             <div id="summary-stats" class="summary-stats"></div>
             <div class="summary-actions">
               <button id="btn-summary-shop" type="button" class="shop-cta-btn">★ UPGRADE SHOP</button>
+              <button id="btn-summary-share" type="button" class="ghost-btn share-btn">📋 COPY SHARE CARD</button>
               <button id="btn-summary-retry" type="button" class="primary-btn">PLAY AGAIN</button>
               <button id="btn-summary-fresh" type="button" class="ghost-btn">FRESH FLOOR 00</button>
             </div>
@@ -100,10 +159,14 @@
 
             <div class="pause-footer">
               <button id="btn-pause-shop" type="button" class="primary-btn">★ ARCADE SHOP</button>
+              <button id="btn-pause-archive" type="button" class="checkpoint-btn">📼 VHS ARCHIVE</button>
+              <button id="btn-pause-map" type="button">FLOOR MAP [M]</button>
               <button id="btn-pause-checkpoint" type="button" class="checkpoint-btn hidden">LAST CHECKPOINT</button>
               <button id="btn-pause-restart" type="button" class="danger-btn">RESTART GAME (LV00)</button>
               <button id="btn-pause-new" type="button">RE-ROLL FLOOR</button>
               <button id="btn-pause-touch" type="button">TOUCH PAD: AUTO</button>
+              <button id="btn-pause-lefthand" type="button">LEFT-HAND: OFF</button>
+              <button id="btn-pause-btnsize" type="button">BTN SIZE: STD</button>
               <button id="btn-pause-tuner" type="button">CRT TUNER [TAB]</button>
               <button id="btn-pause-mute" type="button">AUDIO: ON</button>
               <button id="btn-replay-tut" type="button">REPLAY TUTORIAL</button>
@@ -172,6 +235,7 @@
           <span>HOLD F: TACTICAL LIGHT</span>
           <span>E: USE / VHS TV</span>
           <span>T: ITEM</span>
+          <button id="btn-bezel-map" type="button">M: MAP</button>
           <button id="btn-bezel-shop" type="button">★ SHOP</button>
           <button id="btn-pause" type="button">ESC: PAUSE / HELP</button>
           <button id="btn-tuner" type="button">TAB: CRT TUNER</button>
@@ -182,6 +246,7 @@
       <div id="touch-deck" aria-label="Touch Gamepad">
         <div class="touch-topbar">
           <button id="t-btn-pause" type="button" class="t-util">PAUSE</button>
+          <button id="t-btn-map" type="button" class="t-util">MAP</button>
           <button id="t-btn-tuner" type="button" class="t-util">CRT</button>
           <div class="t-lvl-group">
             <button id="t-btn-lvl-prev" type="button" class="t-util">LV-</button>

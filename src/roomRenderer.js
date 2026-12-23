@@ -545,12 +545,13 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     });
   }
 
-  // Rescued Black-and-White Miniature Poodle Companion!
+  // Rescued Black-and-White Miniature Poodle Companion (with floor-themed pixel hats!)
   if (state && state.drawPlayerInThisRoom && state.dog && state.dog.rescued) {
     const dog = state.dog;
+    const floorNum = state.dungeon ? state.dungeon.floorNum : 0;
     drawList.push({
       y: ROOM_OY + dog.y + 7,
-      fn: () => drawPoodleCompanion(ctx, ROOM_OX + dog.x, ROOM_OY + dog.y, dog, sprites, time),
+      fn: () => drawPoodleCompanion(ctx, ROOM_OX + dog.x, ROOM_OY + dog.y, dog, sprites, time, room, floorNum),
     });
   }
 
@@ -799,6 +800,29 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     ctx.restore();
   }
 
+  // 10b. MILESTONE MINI-BOSS CLIMAX LOCKDOWN BAR (LV05, LV10, LV15, LV20 Exit CRT TV Ambush!)
+  if (room.exitPortal && room.exitPortal.bossWave && !room.exitPortal.bossCleared) {
+    const bw = room.exitPortal.bossWave;
+    const pct = Math.max(0, Math.min(1, 1 - bw.timer / Math.max(1, bw.maxTimer)));
+    const bx = ROOM_OX + ROOM_W / 2;
+    const by = ROOM_OY + 12;
+    ctx.save();
+    ctx.fillStyle = "rgba(18, 4, 14, 0.90)";
+    ctx.fillRect(bx - 104, by - 6, 208, 22);
+    ctx.strokeStyle = Math.floor(time * 8) % 2 === 0 ? "#ff3b52" : "#ffe848";
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(bx - 103.5, by - 5.5, 207, 21);
+    ctx.font = "bold 6.4px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffe866";
+    ctx.fillText(`${bw.title} — ${Math.max(0, bw.timer).toFixed(1)}s`, bx, by + 2.5);
+    ctx.fillStyle = "rgba(255, 58, 82, 0.28)";
+    ctx.fillRect(bx - 92, by + 6, 184, 6);
+    ctx.fillStyle = pct > 0.75 ? "#74ff9e" : "#ff4268";
+    ctx.fillRect(bx - 92, by + 6, Math.round(184 * pct), 6);
+    ctx.restore();
+  }
+
   ctx.restore();
 }
 
@@ -993,7 +1017,7 @@ function drawLightingAndFlashlight(ctx, room, pal, theme, state, time) {
   }
 }
 
-function drawPoodleCompanion(ctx, dx, dy, dog, sprites, time) {
+function drawPoodleCompanion(ctx, dx, dy, dog, sprites, time, room = null, floorNum = 0) {
   const holding = dog.assistTimer > 0;
   const key = holding
     ? (dog.dir === "left" ? "poodleLightLeft" : "poodleLightRight")
@@ -1026,6 +1050,52 @@ function drawPoodleCompanion(ctx, dx, dy, dog, sprites, time) {
     ctx.stroke();
   } else {
     ctx.drawImage(sp, Math.round(dx - sp.width / 2), Math.round(dy - sp.height + 9 + hop));
+  }
+
+  // Adorable Floor-Themed Pixel Hat / Accessory perched right on the Poodle's head!
+  const hx = Math.round(dx + (dog.dir === "left" ? -2.5 : 2.5));
+  const hy = Math.round(dy - 14.5 + hop + (dog.inWater ? 4 : 0));
+  const spec = room && room.specialRoom;
+  const th = room && room.theme;
+  if (spec === "navarre_beach") {
+    ctx.fillStyle = "#101624";
+    ctx.fillRect(hx - 4, hy + 2.5, 3.2, 2.2);
+    ctx.fillRect(hx + 0.8, hy + 2.5, 3.2, 2.2);
+    ctx.fillStyle = "#5cf0e0";
+    ctx.fillRect(hx - 3.5, hy + 2.8, 1.5, 1);
+    ctx.fillRect(hx + 1.3, hy + 2.8, 1.5, 1);
+  } else if (spec === "anime_shrine") {
+    ctx.fillStyle = "#7c36ee";
+    ctx.fillRect(hx - 4, hy - 1, 8, 2.4);
+    ctx.beginPath(); ctx.moveTo(hx - 1.5, hy - 1); ctx.lineTo(hx, hy - 5.5); ctx.lineTo(hx + 1.5, hy - 1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#48ff68";
+    ctx.fillRect(hx - 0.8, hy - 3.5, 1.6, 2.5);
+  } else if (spec === "bright_oaks") {
+    ctx.fillStyle = "#e03848";
+    ctx.fillRect(hx - 3.5, hy - 2.5, 7, 3);
+    ctx.fillRect(hx + (dog.dir === "left" ? -5.5 : 1.5), hy - 0.5, 4, 1.4);
+  } else if (th === THEME_FAMILIES.ARCADE || th === THEME_FAMILIES.PLAYPLACE) {
+    ctx.fillStyle = "#ff5ce8";
+    ctx.beginPath(); ctx.moveTo(hx - 3.5, hy + 0.5); ctx.lineTo(hx, hy - 6); ctx.lineTo(hx + 3.5, hy + 0.5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#ffe848";
+    ctx.fillRect(hx - 1, hy - 7, 2, 2);
+  } else if (th === THEME_FAMILIES.PIPES || (room && room.mode === "sidescroll")) {
+    ctx.fillStyle = "#ffe238";
+    ctx.fillRect(hx - 4, hy - 3, 8, 3.2);
+    ctx.fillRect(hx - 5, hy - 0.5, 10, 1.4);
+  } else if (th === THEME_FAMILIES.HOTEL) {
+    ctx.fillStyle = "#b81d38";
+    ctx.fillRect(hx - 3.5, hy - 3, 7, 3.5);
+    ctx.fillStyle = "#ffe266";
+    ctx.fillRect(hx - 3.5, hy - 0.4, 7, 1);
+  } else if (th === THEME_FAMILIES.MEADOW || th === THEME_FAMILIES.COURTYARD) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(hx - 2.5, hy - 3, 5, 3);
+    ctx.fillStyle = "#ffe238";
+    ctx.fillRect(hx - 1, hy - 2.2, 2, 1.5);
+  } else if (th === THEME_FAMILIES.MOONLIT || floorNum >= 15) {
+    ctx.fillStyle = "#5ceeff";
+    ctx.fillRect(hx - 4, hy + 2, 8, 2.2);
   }
 
   if (dog.bubbleTimer > 0 && dog.bubbleText) {
@@ -2406,7 +2476,10 @@ function drawExitPortal(ctx, x, y, ep, sprites, state, time) {
   ctx.textAlign = "center";
   let label = "";
   let col = "#ff9cb4";
-  if (ritual) {
+  if (ep.bossWave && !ep.bossCleared) {
+    label = "CLIMAX LOCKDOWN — SURVIVE!!";
+    col = "#ff6878";
+  } else if (ritual) {
     label = "VHS SIGNAL LOCKED — WARPING!";
     col = "#9cfaff";
   } else if (inserted < held && inserted < total) {
@@ -2676,8 +2749,9 @@ export function renderCRTOSD(ctx, state, time) {
 
   // Subtitles are now rendered in the razor-sharp Retina #crt-dialog overlay (zero WebGL blur!)
 
+  // Title screen is rendered via crisp interactive #title-overlay over the live CRT!
   if (state.mode === "title") {
-    drawTitleOverlay(ctx, time);
+    // live animated Backrooms attract screen behind #title-overlay
   } else if (state.storyCard) {
     drawStoryCardOverlay(ctx, state.storyCard, time);
   } else if (state.mode === "gameover") {
@@ -3114,36 +3188,9 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
 
   // Subtitles are now rendered in the razor-sharp Retina #crt-dialog overlay above the controls!
 
-  // 5. Portrait-Centered Overlays (Title / Story Transmission / End)
+  // 5. Portrait-Centered Overlays (Title uses #title-overlay over live CRT!)
   if (state.mode === "title") {
-    ctx.fillStyle = "rgba(8, 6, 16, 0.58)";
-    ctx.fillRect(0, 0, W, H);
-    ctx.textAlign = "center";
-    const cy = Math.round(H * 0.40);
-    ctx.font = "bold 16px monospace";
-    ctx.fillStyle = "#ff3e14";
-    ctx.fillText("EXT3 // BACKROOMS", W / 2 - 1.5, cy);
-    ctx.fillStyle = "#18b8ff";
-    ctx.fillText("EXT3 // BACKROOMS", W / 2 + 1.5, cy);
-    ctx.fillStyle = "#fff5e4";
-    ctx.fillText("EXT3 // BACKROOMS", W / 2, cy);
-    ctx.font = "bold 7.5px monospace";
-    ctx.fillStyle = "#ffd778";
-    ctx.fillText("99 PROCEDURAL LIMINAL LEVELS", W / 2, cy + 18);
-    ctx.fillStyle = "#a2f2ff";
-    ctx.fillText("FIND 3 VHS TAPES → EXIT CRT TV", W / 2, cy + 36);
-    ctx.fillStyle = "#ff9cb4";
-    ctx.fillText("HOLD LIGHT • RUN FROM BACTERIA", W / 2, cy + 48);
-    if (Math.floor(time * 2.4) % 2 === 0) {
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 8.5px monospace";
-      const cp = state.checkpoint;
-      ctx.fillText(
-        cp && cp.level >= 3 ? `[ TAP TO CONTINUE LV${String(cp.level).padStart(2, "0")} ]` : "[ TAP ANYWHERE TO ENTER LV00 ]",
-        W / 2,
-        cy + 78
-      );
-    }
+    // #title-overlay renders interactive menu above live CRT
   } else if (state.storyCard) {
     const card = state.storyCard;
     ctx.fillStyle = "rgba(5, 6, 14, 0.88)";

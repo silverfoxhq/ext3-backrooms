@@ -19,6 +19,16 @@ import {
 import { BASE_H, BASE_W, renderCRTOSD, renderPortraitCRTOSD, renderRoomLayer, ROOM_H, ROOM_OX, ROOM_W } from "./roomRenderer.js";
 import { SpriteBank } from "./sprites.js";
 import { getTransitionStory, MYSTERIOUS_TREAT_LINES, POODLE_RESCUE_STORY } from "./story.js";
+import { detectSpeaker, drawDialogPortrait } from "./portraits.js";
+import {
+  AUTOSAVE_KEY,
+  buildShareCardText,
+  getDailySeedInfo,
+  loadErgo,
+  renderArchiveGrid,
+  renderFloorBlueprint,
+  saveErgo,
+} from "./extras.js";
 
 const glCanvas = document.getElementById("gl-canvas");
 const crt = new CRTPostProcessor(glCanvas);
@@ -166,6 +176,12 @@ const state = {
   vhsDraft: null, // { choices, nextLevel, source }
   meta: loadMeta(),
   shopOpen: false,
+  mapOpen: false,
+  archiveOpen: false,
+  archiveTab: "secrets",
+  dailyDate: null,
+  ergo: loadErgo(),
+  subtitleSpeaker: null,
   runSummaryOpen: false,
   runStats: { ticketsEarned: 0, strikes: 0, maxCombo: 0, tapes: 0, imps: 0, highestFloor: 0 },
   floorDare: null,
@@ -361,6 +377,146 @@ function restoreFromCheckpoint() {
 
 state.checkpoint = loadCheckpoint();
 
+// ===== STEP 1: AUTO-RESUME ON MOBILE TAB REFRESH (Exact Mid-Floor Snapshot!) =====
+function loadAutoResume() {
+  try {
+    const raw = localStorage.getItem(AUTOSAVE_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw);
+    if (p && typeof p.floorNum === "number" && typeof p.seed === "number" && p.roomKey) return p;
+  } catch {}
+  return null;
+}
+
+function clearAutoResume() {
+  try { localStorage.removeItem(AUTOSAVE_KEY); } catch {}
+}
+
+function saveAutoResume() {
+  if (state.mode !== "playing" || !state.dungeon || !state.currentRoom || !state.player) return;
+  try {
+    const visitedKeys = [];
+    const collectedPickups = {};
+    const foundEggs = [];
+    let insertedTapes = 0;
+    for (const [k, rm] of state.dungeon.rooms.entries()) {
+      if (rm.visited) visitedKeys.push(k);
+      if (rm.easterEgg && rm.easterEgg.found) foundEggs.push(k);
+      if (rm.exitPortal) insertedTapes = rm.exitPortal.insertedTapes || 0;
+      if (rm.pickups && rm.pickups.length) {
+        const idxs = [];
+        rm.pickups.forEach((pk, idx) => { if (pk.collected) idxs.push(idx); });
+        if (idxs.length) collectedPickups[k] = idxs;
+      }
+    }
+    const snap = {
+      ts: Date.now(),
+      floorNum: state.dungeon.floorNum,
+      seed: state.dungeon.seed,
+      dailyDate: state.dailyDate || null,
+      roomKey: `${state.currentRoom.gx},${state.currentRoom.gy}`,
+      roomId: state.currentRoom.id,
+      visitedKeys,
+      collectedPickups,
+      foundEggs,
+      insertedTapes,
+      tapesCollected: state.tapesCollected || 0,
+      tokens: state.tokens || 0,
+      maxHp: state.maxHp || 3,
+      upgrades: { ...state.upgrades },
+      vhsMods: { ...state.vhsMods },
+      easterEggsFound: state.easterEggsFound || 0,
+      runStats: { ...state.runStats },
+      elapsed: state.elapsed || 0,
+      player: {
+        x: Math.round(state.player.x),
+        y: Math.round(state.player.y),
+        hp: state.player.hp,
+        maxHp: state.player.maxHp,
+        sanity: Math.round(state.player.sanity),
+        battery: Math.round(state.player.battery),
+        dir: state.player.dir,
+      },
+      dog: {
+        rescued: Boolean(state.dog && state.dog.rescued),
+        treats: Math.max(0, (state.dog && state.dog.treats) || 0),
+        x: Math.round((state.dog && state.dog.x) || ROOM_W / 2),
+        y: Math.round((state.dog && state.dog.y) || ROOM_H / 2),
+      },
+    };
+    localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(snap));
+  } catch {}
+}
+
+function restoreAutoResume() {
+  const snap = loadAutoResume();
+  if (!snap) return false;
+  state.dailyDate = snap.dailyDate || null;
+  state.maxHp = Math.max(3, Math.min(6, snap.maxHp || 3));
+  state.upgrades = { ...state.upgrades, ...(snap.upgrades || {}) };
+  state.vhsMods = { ...(snap.vhsMods || {}) };
+  state.tokens = Math.max(0, snap.tokens || 0);
+  state.dog.rescued = Boolean(snap.dog && snap.dog.rescued);
+  state.dog.treats = Math.max(0, (snap.dog && snap.dog.treats) || 0);
+  state.easterEggsFound = snap.easterEggsFound || 0;
+  startNewRun(snap.floorNum, snap.seed, false);
+  state.runStats = { ...state.runStats, ...(snap.runStats || {}) };
+  state.elapsed = snap.elapsed || 0;
+  for (const vk of snap.visitedKeys || []) {
+    const r = state.dungeon.rooms.get(vk);
+    if (r) r.visited = true;
+  }
+  for (const [rk, idxs] of Object.entries(snap.collectedPickups || {})) {
+    const r = state.dungeon.rooms.get(rk);
+    if (r && r.pickups) {
+      for (const idx of idxs) { if (r.pickups[idx]) r.pickups[idx].collected = true; }
+    }
+  }
+  for (const ek of snap.foundEggs || []) {
+    const r = state.dungeon.rooms.get(ek);
+    if (r && r.easterEgg) r.easterEgg.found = true;
+  }
+  for (const rm of state.dungeon.rooms.values()) {
+    if (rm.exitPortal && snap.insertedTapes) {
+      rm.exitPortal.insertedTapes = Math.min(state.totalTapes, snap.insertedTapes);
+      rm.exitPortal.glowPower = rm.exitPortal.insertedTapes / Math.max(1, state.totalTapes);
+    }
+  }
+  state.tapesCollected = Math.min(state.totalTapes, snap.tapesCollected || 0);
+  const targetRoom = state.dungeon.rooms.get(snap.roomKey);
+  if (targetRoom) {
+    state.currentRoom = targetRoom;
+    targetRoom.visited = true;
+  }
+  if (snap.player && state.player) {
+    state.player.x = Math.max(16, Math.min(ROOM_W - 16, snap.player.x));
+    state.player.y = Math.max(16, Math.min(ROOM_H - 16, snap.player.y));
+    state.player.hp = Math.max(1, Math.min(state.player.maxHp, snap.player.hp));
+    state.player.sanity = Math.max(15, Math.min(100, snap.player.sanity));
+    state.player.battery = Math.max(0, Math.min(100, snap.player.battery));
+    state.player.dir = snap.player.dir || "down";
+    state.player.safeX = state.player.x;
+    state.player.safeY = state.player.y;
+  }
+  if (state.dog.rescued && snap.dog) {
+    state.dog.x = snap.dog.x;
+    state.dog.y = snap.dog.y;
+  }
+  state.exitWayfinderDir = computeExitWayfinderDir();
+  showSubtitle(`* RESUMED RUN — LV${String(snap.floorNum).padStart(2, "0")} (${state.currentRoom.id})\n  Exact room, tapes (${state.tapesCollected}/${state.totalTapes}), and gear restored!`, 4.8, false);
+  return true;
+}
+
+function recordArchive(category, id) {
+  if (!state.meta) return;
+  state.meta.archive = state.meta.archive || { secrets: {}, mods: {}, fusions: {}, eggs: {} };
+  state.meta.archive[category] = state.meta.archive[category] || {};
+  if (!state.meta.archive[category][id]) {
+    state.meta.archive[category][id] = true;
+    saveMeta(state.meta);
+  }
+}
+
 function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, skipMetaUnlock = false) {
   const clamped = Math.max(0, Math.min(99, Math.floor(levelNum)));
   const dungeon = generateDungeon(clamped, customSeed);
@@ -531,6 +687,7 @@ function triggerHaptic(kind) {
 }
 
 const crtDialogEl = document.getElementById("crt-dialog");
+const crtDialogPortraitEl = document.getElementById("crt-dialog-portrait");
 const crtDialogTextEl = document.getElementById("crt-dialog-text");
 const crtDialogHintEl = document.getElementById("crt-dialog-hint");
 let lastDialogVisible = false;
@@ -596,8 +753,9 @@ function computeExitWayfinderDir() {
   return null;
 }
 
-function showSubtitle(text, duration = 6.8, sticky = null) {
+function showSubtitle(text, duration = 6.8, sticky = null, speaker = null) {
   state.subtitle = String(text || "");
+  state.subtitleSpeaker = speaker || detectSpeaker(state.subtitle);
   // Auto-pin narrative / terminal / multi-line / Deltarune (* ...) messages so players NEVER miss text!
   const shouldStick =
     typeof sticky === "boolean"
@@ -953,7 +1111,9 @@ function selectVhsMod(modId) {
     state.vhsMods[mod.id] = true;
   }
   state.activeFusions = getActiveFusions(state.vhsMods);
+  recordArchive("mods", mod.id);
   const newFusion = state.activeFusions.find((f) => !prevFusions.includes(f.id));
+  if (newFusion) recordArchive("fusions", newFusion.id);
   state.vhsDraft = null;
   syncVhsDraftUI();
   audio.playTapeSplice();
@@ -965,6 +1125,7 @@ function selectVhsMod(modId) {
   if (state.checkpoint) saveCheckpoint(state.checkpoint.level);
   if (typeof nextLvl === "number") {
     if (nextLvl > 99) {
+      clearAutoResume();
       state.mode = "victory";
       awardTickets(60);
       state.runSummaryOpen = true;
@@ -1038,6 +1199,7 @@ function damagePlayer(amount = 1, msg = null) {
   spawnParticles(pl.x, pl.y, ["#ff3b14", "#ff2878", "#ffffff"], 16, 78);
   if (msg) showSubtitle(msg, 4.2, false);
   if (pl.hp <= 0) {
+    clearAutoResume();
     state.mode = "gameover";
     state.meta.totalRuns = (state.meta.totalRuns || 0) + 1;
     saveMeta(state.meta);
@@ -1757,6 +1919,12 @@ function triggerInteract() {
         fb.bearFartTimer = 1.45;
         fb.bearBubbleTimer = 3.2;
         audio.playBearFart(variant);
+        recordArchive("secrets", "bear_fart");
+        if (state.dog && state.dog.rescued) {
+          state.dog.bubbleText = "ARF!! EWW! 💨";
+          state.dog.bubbleTimer = 2.6;
+          setTimeout(() => audio.playDogBark(false), 260);
+        }
         triggerHaptic("pulse");
         state.shake = Math.max(state.shake, variant === 2 ? 3.4 : 2.2);
         spawnParticles(fb.bearX + 8, fb.bearY, ["#8cff58", "#c8ff68", "#68b848", "#d8f078"], variant === 2 ? 18 : 12, 42);
@@ -1951,6 +2119,7 @@ function triggerInteract() {
       state.dog.bubbleText = "♥ RESCUED!";
       state.dog.bubbleTimer = 3.2;
       if (state.dungeon.floorNum >= 3) saveCheckpoint(state.dungeon.floorNum);
+      recordArchive("secrets", "poodle_rescue");
       unlockAchievement("good_boy");
       audio.playDogBark(true);
       audio.playPickup(true);
@@ -1972,6 +2141,7 @@ function triggerInteract() {
       if (!egg.found) {
         egg.found = true;
         state.easterEggsFound += 1;
+        recordArchive("secrets", "easter_egg");
         if (egg.reward === "sanity") pl.sanity = Math.min(100, pl.sanity + 22);
         else if (egg.reward === "treat") { pl.sanity = Math.min(100, pl.sanity + 15); state.dog.treats += 1; }
         else if (egg.reward === "treats2") { state.dog.treats += 2; if (state.dog.rescued) { state.dog.bubbleText = "YIP!! ♥"; state.dog.bubbleTimer = 2.6; audio.playDogBark(true); } }
@@ -2018,11 +2188,27 @@ function triggerInteract() {
         state.tearBoost = Math.max(state.tearBoost, 0.45);
         spawnParticles(ep.x, ep.y + 4, ["#52f4ff", "#ffe248", "#ff42a8", "#ffffff"], 18, 72);
         if (ep.insertedTapes >= state.totalTapes) {
-          ep.ritualActive = true;
-          ep.ritualTimer = 1.75;
-          audio.playTVWarp();
-          state.tearBoost = 0.85;
-          showSubtitle("ALL 3 VHS TAPES INSERTED — CRT SIGNAL LOCKED!\nSTEPPING INTO CHANNEL EXT3...", 3.0);
+          const fl = state.dungeon ? state.dungeon.floorNum : 0;
+          const bossMeta = {
+            5: { title: "LV05 CLIMAX: HOTEL AMBUSH", dur: 14, msg: "!! LV05 TERROR HOTEL AMBUSH !!\nHold out for 14s while the Exit CRT locks its signal!" },
+            10: { title: "LV10 CLIMAX: HARVEST STORM", dur: 14, msg: "!! LV10 BUMPER CROP STATIC STORM !!\nDodge & pulse for 14s while the Exit CRT charges!" },
+            15: { title: "LV15 CLIMAX: CORE OVERLOAD", dur: 14, msg: "!! LV15 STARSHIP CORE BREACH !!\nSurvive 14s while the Exit CRT stabilizes!" },
+            20: { title: "LV20 FINALE: CHANNEL EXT3 CLASH", dur: 16, msg: "!! LV20 ARCHIVE FINALE !!\nSurvive 16s to conquer Floor 20 & unlock ALL 00–99 levels!" },
+          }[fl];
+          if (bossMeta && !ep.bossCleared && !ep.bossWave) {
+            ep.bossWave = { floor: fl, title: bossMeta.title, timer: bossMeta.dur, maxTimer: bossMeta.dur, spawnCd: 0.35, orbCd: 1.9 };
+            audio.playApexDread("voidwarden");
+            triggerHaptic("roar");
+            state.shake = Math.max(state.shake, 5.5);
+            state.tearBoost = 0.9;
+            showSubtitle(bossMeta.msg, 6.0, false, "voidwarden");
+          } else if (!ep.bossWave || ep.bossCleared) {
+            ep.ritualActive = true;
+            ep.ritualTimer = 1.75;
+            audio.playTVWarp();
+            state.tearBoost = 0.85;
+            showSubtitle("ALL 3 VHS TAPES INSERTED — CRT SIGNAL LOCKED!\nSTEPPING INTO CHANNEL EXT3...", 3.0);
+          }
         } else {
           const leftInPocket = state.tapesCollected - ep.insertedTapes;
           showSubtitle(
@@ -2250,11 +2436,17 @@ function checkDoorTransitions() {
     triggerHaptic("roar");
     showSubtitle(apexHere.alert || "!! BIG BAD SPOTTED YOU — RUN !!", 4.5, false);
   } else if (nextRoom.specialRoom === "bright_oaks") {
+    recordArchive("secrets", "bright_oaks");
+    if (state.dog && state.dog.rescued) { state.dog.bubbleText = "FRENS!! ♥"; state.dog.bubbleTimer = 3.2; }
     showSubtitle("BRIGHT OAKS BOULEVARD\nHead onto Route 399 on the right and walk DOWN to reach the Exit TV. (Psst — check the other doorway for a secret room!)", 6.8, true);
   } else if (nextRoom.specialRoom === "anime_shrine") {
+    recordArchive("secrets", "anime_shrine");
+    if (state.dog && state.dog.rescued) { state.dog.bubbleText = "KAWAII! ★"; state.dog.bubbleTimer = 3.2; }
     audio.playAnimeSparkle();
     showSubtitle("SECRET ANIME DEN // EVA-01\nObnoxious neon waifu scrolls, a giant Evangelion cutout, and 'Cruel Angel's Thesis' echoing from nowhere!", 6.4, true);
   } else if (nextRoom.specialRoom === "navarre_beach") {
+    recordArchive("secrets", "navarre_beach");
+    if (state.dog && state.dog.rescued) { state.dog.bubbleText = "BEACH DAY! 🕶"; state.dog.bubbleTimer = 3.2; }
     showSubtitle("NAVARRE BEACH, FL\nWhite sugar sand and clear emerald water! Swim underneath the concrete bridge to reach the Exit TV.", 6.8, true);
   } else if (nextRoom.rescueDog && !nextRoom.rescueDog.rescued) {
     audio.playDogWhimper();
@@ -2275,6 +2467,7 @@ function checkDoorTransitions() {
       3.8
     );
   }
+  saveAutoResume();
 }
 
 const MIMIC_LURE_LINES = [
@@ -2673,7 +2866,7 @@ function update(dt) {
   }
   syncDialogUI();
 
-  if (state.mode !== "playing" || state.paused || state.vhsDraft || state.shopOpen || state.runSummaryOpen) return;
+  if (state.mode !== "playing" || state.paused || state.vhsDraft || state.shopOpen || state.runSummaryOpen || state.mapOpen || state.archiveOpen) return;
   if (state.hitstop > 0) {
     state.hitstop = Math.max(0, state.hitstop - dt);
     return;
@@ -2805,8 +2998,8 @@ function update(dt) {
   const curKey = `${room.gx},${room.gy}`;
   const allApexes = state.dungeon.apexes || (state.dungeon.apex ? [state.dungeon.apex] : []);
   const activeBigBad = allApexes.find((a) => a.roomKey === curKey) || null;
-  const apexHere = Boolean(activeBigBad);
-  audio.setDynamicState(apexHere, levelRuleId === "motion" && state.motionNightBlend > 0.62, activeBigBad ? activeBigBad.kind : null);
+  const apexHere = Boolean(activeBigBad) || Boolean(room.exitPortal && room.exitPortal.bossWave && !room.exitPortal.bossCleared);
+  audio.setDynamicState(apexHere, levelRuleId === "motion" && state.motionNightBlend > 0.62, activeBigBad ? activeBigBad.kind : (room.exitPortal?.bossWave ? "voidwarden" : null));
 
   let sanityDrain = levelRuleId === "quiet" ? 0.38 : 0.72;
   if (state.upgrades.sun_thermos) sanityDrain *= 0.5; // Almond Thermos cuts sanity drain in half!
@@ -2828,6 +3021,64 @@ function update(dt) {
     if (state.sanityTickCd <= 0) {
       state.sanityTickCd = 4.2;
       damagePlayer(1, "sanity depleted — drink almond water!");
+    }
+  }
+
+  // STEP 5: MILESTONE MINI-BOSS CLIMAX LOCKDOWN (LV05, LV10, LV15, LV20!)
+  if (room.exitPortal && room.exitPortal.bossWave && !room.exitPortal.bossCleared) {
+    const ep = room.exitPortal;
+    const bw = ep.bossWave;
+    bw.timer -= dt;
+    bw.spawnCd -= dt;
+    bw.orbCd -= dt;
+    state.tearBoost = Math.max(state.tearBoost, 0.28);
+    const alive = room.enemies.filter((e) => e.hp > 0).length;
+    if (bw.spawnCd <= 0 && alive < (bw.floor >= 20 ? 4 : 3)) {
+      bw.spawnCd = bw.floor >= 15 ? 2.4 : 2.9;
+      const edge = Math.floor(Math.random() * 4);
+      const sx = edge === 0 ? 24 : edge === 1 ? ROOM_W - 24 : 50 + Math.random() * (ROOM_W - 100);
+      const sy = edge === 2 ? 26 : edge === 3 ? ROOM_H - 26 : 44 + Math.random() * (ROOM_H - 88);
+      const pool = bw.floor === 5 ? ["phantom", "skitter"] : bw.floor === 10 ? ["smiler", "hound"] : ["wretch", "skitter", "smiler"];
+      const kind = pool[Math.floor(Math.random() * pool.length)];
+      room.enemies.push({
+        type: kind, x: sx, y: sy, vx: 0, vy: 0, hp: 2, maxHp: 2, awake: true,
+        stunTimer: 0.35, blindTimer: 0, hitFlash: 0, actionCd: 1.1, dashTimer: 0, phase: Math.random() * 6,
+      });
+      spawnParticles(sx, sy, ["#ff3b52", "#ffe848", "#5ceeff"], 12, 62);
+    }
+    if (bw.orbCd <= 0) {
+      bw.orbCd = bw.floor >= 15 ? 1.9 : 2.4;
+      const count = bw.floor >= 15 ? 6 : 4;
+      const baseA = state.elapsed * 0.9;
+      for (let i = 0; i < count; i++) {
+        const a = baseA + (i / count) * Math.PI * 2;
+        room.projectiles.push({ x: ep.x, y: ep.y + 4, vx: Math.cos(a) * 68, vy: Math.sin(a) * 68, life: 2.8 });
+      }
+    }
+    if (bw.timer <= 0) {
+      ep.bossCleared = true;
+      recordArchive("secrets", `boss_${String(bw.floor).padStart(2, "0")}`);
+      // Vaporize all ambush enemies in a massive celebratory blast!
+      for (const e of room.enemies) {
+        if (e.hp > 0) {
+          e.hp = 0;
+          spawnParticles(e.x, e.y, ["#ffe848", "#5ceeff", "#ff5ce8", "#ffffff"], 18, 92);
+        }
+      }
+      room.projectiles = [];
+      pl.hp = Math.min(pl.maxHp, pl.hp + 1);
+      pl.sanity = Math.min(100, pl.sanity + 35);
+      awardTokens(8, ep.x - 10, ep.y);
+      awardTickets(25, ep.x + 10, ep.y);
+      audio.playJackpot();
+      audio.playTVWarp();
+      triggerHaptic("rescue");
+      state.flash = 0.85;
+      state.shake = 6.0;
+      spawnPopup(ep.x, ep.y - 20, "CLIMAX CLEARED!! ★", "#ffe848");
+      ep.ritualActive = true;
+      ep.ritualTimer = 1.85;
+      showSubtitle(`* ★ ${bw.title} CONQUERED!\n  +25 Arcade Tickets, +8 Brass Tokens & +1 Heart! Warping deeper into Channel EXT3...`, 5.4, false);
     }
   }
 
@@ -3779,6 +4030,7 @@ function update(dt) {
         } else {
           showSubtitle(`* Got VHS Tape ${state.tapesCollected} of ${state.totalTapes}. (${state.totalTapes - state.tapesCollected} left on this floor.)`, 5.0, false);
         }
+        saveAutoResume();
       }
     }
   }
@@ -3804,6 +4056,7 @@ function update(dt) {
       state.tearBoost = Math.max(state.tearBoost, 0.55);
       spawnParticles(upg.x, upg.y - 6, [upg.color, "#ffffff", "#ffe866"], 28, 86);
       showSubtitle(upg.desc, 6.8, true);
+      saveAutoResume();
     }
   }
 
@@ -4252,6 +4505,12 @@ function render(time) {
   }
 
   if (touchInput.active) syncTouchUI();
+  if (lastDialogVisible && crtDialogPortraitEl) {
+    drawDialogPortrait(crtDialogPortraitEl, state.subtitleSpeaker || "hazmat", time);
+  }
+  if (state.mapOpen) {
+    renderFloorBlueprint(document.getElementById("floor-map-canvas"), state, time);
+  }
 }
 
 // --- Input, Pause Menu, CRT Tuner & Native iOS Multi-Touch Controller ---
@@ -4607,11 +4866,214 @@ if (btnPauseCheckpoint) {
 if (btnPauseRestart) {
   btnPauseRestart.addEventListener("click", () => {
     audio.unlock();
+    clearAutoResume();
+    state.dailyDate = null;
     state.mode = "playing";
     setPaused(false);
     startNewRun(0, Math.floor(Math.random() * 1e9), true);
     if (state.meta.ranks && state.meta.ranks.starter_tape) openVhsDraft(null, "vending");
     showSubtitle("* Fresh run started on Floor 00! (Your permanent Arcade Tickets & Shop unlocks are kept.)", 4.8, false);
+  });
+}
+
+// ===== STEP 2, 4, 7, 8 UI CONTROLLERS: FLOOR MAP, VHS ARCHIVE, TITLE MENU, DAILY SEED, SHARE CARD & MOBILE ERGONOMICS =====
+const titleOverlay = document.getElementById("title-overlay");
+const titleResumeNote = document.getElementById("title-resume-note");
+const btnTitleContinue = document.getElementById("btn-title-continue");
+const btnTitleNew = document.getElementById("btn-title-new");
+const btnTitleDaily = document.getElementById("btn-title-daily");
+const btnTitleShop = document.getElementById("btn-title-shop");
+const btnTitleArchive = document.getElementById("btn-title-archive");
+
+const floorMapOverlay = document.getElementById("floor-map-overlay");
+const floorMapCanvas = document.getElementById("floor-map-canvas");
+const mapTitleEl = document.getElementById("map-title");
+const btnMinimapHit = document.getElementById("btn-minimap-hit");
+const btnBezelMap = document.getElementById("btn-bezel-map");
+const btnPauseMap = document.getElementById("btn-pause-map");
+const btnMapClose = document.getElementById("btn-map-close");
+const tBtnMap = document.getElementById("t-btn-map");
+
+const archiveOverlay = document.getElementById("archive-overlay");
+const archiveGridEl = document.getElementById("archive-grid");
+const archiveProgressEl = document.getElementById("archive-progress");
+const btnPauseArchive = document.getElementById("btn-pause-archive");
+const btnArchiveClose = document.getElementById("btn-archive-close");
+const btnSummaryShare = document.getElementById("btn-summary-share");
+const btnPauseLeftHand = document.getElementById("btn-pause-lefthand");
+const btnPauseBtnSize = document.getElementById("btn-pause-btnsize");
+
+function syncTitleOverlayUI() {
+  if (!titleOverlay) return;
+  const show = state.mode === "title" && !state.shopOpen && !state.archiveOpen && !state.mapOpen;
+  titleOverlay.classList.toggle("hidden", !show);
+  if (!show) return;
+  const auto = loadAutoResume();
+  const cp = state.checkpoint || loadCheckpoint();
+  const daily = getDailySeedInfo();
+  if (btnTitleDaily) btnTitleDaily.textContent = `⚡ DAILY SEED (${daily.dateStr})`;
+  if (auto) {
+    if (btnTitleContinue) btnTitleContinue.textContent = `▶ RESUME LV${String(auto.floorNum).padStart(2, "0")} (${auto.roomId || "SAVED"})`;
+    if (btnTitleNew) btnTitleNew.classList.remove("hidden");
+    if (titleResumeNote) {
+      titleResumeNote.classList.remove("hidden");
+      titleResumeNote.textContent = `AUTO-SAVED MID-RUN • TAPES ${auto.tapesCollected || 0}/3 • ${auto.tokens || 0}¢`;
+    }
+  } else if (cp && cp.level >= 3) {
+    if (btnTitleContinue) btnTitleContinue.textContent = `▶ CONTINUE CHECKPOINT (LV${String(cp.level).padStart(2, "0")})`;
+    if (btnTitleNew) btnTitleNew.classList.remove("hidden");
+    if (titleResumeNote) {
+      titleResumeNote.classList.remove("hidden");
+      titleResumeNote.textContent = `CHECKPOINT SAVED AT FLOOR ${String(cp.level).padStart(2, "0")}`;
+    }
+  } else {
+    if (btnTitleContinue) btnTitleContinue.textContent = "▶ ENTER FLOOR 00";
+    if (btnTitleNew) btnTitleNew.classList.add("hidden");
+    if (titleResumeNote) titleResumeNote.classList.add("hidden");
+  }
+}
+
+function openFloorMap() {
+  if (state.mode !== "playing") return;
+  state.mapOpen = true;
+  if (state.paused) setPaused(false);
+  if (floorMapOverlay) floorMapOverlay.classList.remove("hidden");
+  if (mapTitleEl && state.dungeon) {
+    mapTitleEl.textContent = `${state.dungeon.levelConfig.code} ${state.dungeon.levelConfig.name} — BLUEPRINT`;
+  }
+  renderFloorBlueprint(floorMapCanvas, state, performance.now() / 1000);
+}
+
+function closeFloorMap() {
+  state.mapOpen = false;
+  if (floorMapOverlay) floorMapOverlay.classList.add("hidden");
+}
+
+function toggleFloorMap() {
+  if (state.mapOpen) closeFloorMap();
+  else openFloorMap();
+}
+
+function openArchive() {
+  state.archiveOpen = true;
+  if (state.paused) setPaused(false);
+  if (archiveOverlay) archiveOverlay.classList.remove("hidden");
+  syncTitleOverlayUI();
+  renderArchiveGrid(archiveGridEl, archiveProgressEl, state.meta, state.archiveTab || "secrets");
+}
+
+function closeArchive() {
+  state.archiveOpen = false;
+  if (archiveOverlay) archiveOverlay.classList.add("hidden");
+  syncTitleOverlayUI();
+}
+
+function applyErgonomics() {
+  const e = state.ergo || { leftHanded: false, btnSize: "std" };
+  document.body.classList.toggle("left-handed", Boolean(e.leftHanded));
+  document.body.classList.toggle("btn-compact", e.btnSize === "compact");
+  document.body.classList.toggle("btn-large", e.btnSize === "large");
+  if (btnPauseLeftHand) btnPauseLeftHand.textContent = `LEFT-HAND: ${e.leftHanded ? "ON" : "OFF"}`;
+  if (btnPauseBtnSize) {
+    const lbl = e.btnSize === "compact" ? "COMPACT" : e.btnSize === "large" ? "LARGE" : "STD";
+    btnPauseBtnSize.textContent = `BTN SIZE: ${lbl}`;
+  }
+}
+
+function launchFromTitle(mode = "continue") {
+  audio.unlock();
+  state.mode = "playing";
+  state.tearBoost = 0.65;
+  syncTitleOverlayUI();
+  audio.playTransition();
+  if (mode === "daily") {
+    clearAutoResume();
+    const daily = getDailySeedInfo();
+    state.dailyDate = daily.dateStr;
+    startNewRun(0, daily.seed, true);
+    if (state.meta.ranks && state.meta.ranks.starter_tape) openVhsDraft(null, "vending");
+    showSubtitle(`* ⚡ DAILY SEED CHALLENGE (${daily.dateStr})!\n  Everyone playing today gets this exact Backrooms maze — good luck!`, 6.0, false);
+    return;
+  }
+  if (mode === "new") {
+    clearAutoResume();
+    state.dailyDate = null;
+    startNewRun(0, Math.floor(Math.random() * 1e9), true);
+    if (state.meta.ranks && state.meta.ranks.starter_tape) openVhsDraft(null, "vending");
+    return;
+  }
+  // Smart Continue: Auto-Resume exact mid-floor snapshot first, else Checkpoint, else Floor 00!
+  if (restoreAutoResume()) return;
+  if (state.checkpoint && state.checkpoint.level >= 3) {
+    restoreFromCheckpoint();
+    return;
+  }
+  if (state.meta.ranks && state.meta.ranks.starter_tape) openVhsDraft(null, "vending");
+}
+
+if (btnTitleContinue) btnTitleContinue.addEventListener("click", () => launchFromTitle("continue"));
+if (btnTitleNew) btnTitleNew.addEventListener("click", () => launchFromTitle("new"));
+if (btnTitleDaily) btnTitleDaily.addEventListener("click", () => launchFromTitle("daily"));
+if (btnTitleShop) btnTitleShop.addEventListener("click", () => { audio.unlock(); openArcadeShop(); syncTitleOverlayUI(); });
+if (btnTitleArchive) btnTitleArchive.addEventListener("click", () => { audio.unlock(); openArchive(); });
+
+if (btnMinimapHit) btnMinimapHit.addEventListener("click", (e) => { e.stopPropagation(); audio.unlock(); toggleFloorMap(); });
+if (btnBezelMap) btnBezelMap.addEventListener("click", () => { audio.unlock(); toggleFloorMap(); });
+if (btnPauseMap) btnPauseMap.addEventListener("click", () => { audio.unlock(); openFloorMap(); });
+if (tBtnMap) tBtnMap.addEventListener("click", () => { audio.unlock(); toggleFloorMap(); });
+if (btnMapClose) btnMapClose.addEventListener("click", () => closeFloorMap());
+if (floorMapOverlay) floorMapOverlay.addEventListener("click", (e) => { if (e.target === floorMapOverlay) closeFloorMap(); });
+
+if (btnPauseArchive) btnPauseArchive.addEventListener("click", () => { audio.unlock(); openArchive(); });
+if (btnArchiveClose) btnArchiveClose.addEventListener("click", () => closeArchive());
+document.querySelectorAll("[data-arch-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.archiveTab = btn.getAttribute("data-arch-tab") || "secrets";
+    document.querySelectorAll("[data-arch-tab]").forEach((b) => b.classList.toggle("active", b === btn));
+    renderArchiveGrid(archiveGridEl, archiveProgressEl, state.meta, state.archiveTab);
+  });
+});
+
+if (btnSummaryShare) {
+  btnSummaryShare.addEventListener("click", async () => {
+    const txt = buildShareCardText(state);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(txt);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = txt;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      btnSummaryShare.textContent = "✓ COPIED SHARE CARD!";
+      audio.playPickup(true);
+      setTimeout(() => { btnSummaryShare.textContent = "📋 COPY SHARE CARD"; }, 2200);
+    } catch {
+      btnSummaryShare.textContent = "COPY FAILED — TRY AGAIN";
+    }
+  });
+}
+
+if (btnPauseLeftHand) {
+  btnPauseLeftHand.addEventListener("click", () => {
+    state.ergo.leftHanded = !state.ergo.leftHanded;
+    saveErgo(state.ergo);
+    applyErgonomics();
+    audio.playPickup(false);
+  });
+}
+
+if (btnPauseBtnSize) {
+  btnPauseBtnSize.addEventListener("click", () => {
+    const order = ["std", "large", "compact"];
+    const next = order[(order.indexOf(state.ergo.btnSize) + 1) % order.length];
+    state.ergo.btnSize = next;
+    saveErgo(state.ergo);
+    applyErgonomics();
+    audio.playPickup(false);
   });
 }
 
@@ -4630,7 +5092,7 @@ if (btnBezelShop) {
   });
 }
 if (btnShopClose) {
-  btnShopClose.addEventListener("click", () => closeArcadeShop());
+  btnShopClose.addEventListener("click", () => { closeArcadeShop(); syncTitleOverlayUI(); });
 }
 if (btnSummaryShop) {
   btnSummaryShop.addEventListener("click", () => {
@@ -4656,6 +5118,8 @@ if (btnSummaryRetry) {
 if (btnSummaryFresh) {
   btnSummaryFresh.addEventListener("click", () => {
     audio.unlock();
+    clearAutoResume();
+    state.dailyDate = null;
     state.mode = "playing";
     state.runSummaryOpen = false;
     syncRunSummaryUI();
@@ -4727,6 +5191,9 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (e.code === "Escape" || e.code === "KeyP") {
+    if (state.mapOpen) { closeFloorMap(); return; }
+    if (state.archiveOpen) { closeArchive(); return; }
+    if (state.shopOpen) { closeArcadeShop(); syncTitleOverlayUI(); return; }
     if (!tunerPanel.classList.contains("hidden")) {
       toggleTuner(false);
       return;
@@ -4736,12 +5203,13 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
-  if (state.paused) return;
+  if (e.code === "KeyM" && state.mode === "playing" && !state.paused && !state.vhsDraft && !state.shopOpen && !state.archiveOpen) {
+    toggleFloorMap();
+    return;
+  }
+  if (state.paused || state.mapOpen || state.archiveOpen || state.shopOpen) return;
   if (state.mode === "title") {
-    state.mode = "playing";
-    state.tearBoost = 0.65;
-    audio.playTransition();
-    if (state.checkpoint && state.checkpoint.level >= 3) restoreFromCheckpoint();
+    if (e.code === "Space" || e.code === "Enter") launchFromTitle("continue");
     return;
   }
   if ((state.mode === "gameover" || state.mode === "victory") && (e.code === "Space" || e.code === "Enter")) {
@@ -4792,10 +5260,7 @@ glCanvas.addEventListener("pointerdown", (e) => {
     return;
   }
   if (state.mode === "title") {
-    state.mode = "playing";
-    state.tearBoost = 0.65;
-    audio.playTransition();
-    if (state.checkpoint && state.checkpoint.level >= 3) restoreFromCheckpoint();
+    launchFromTitle("continue");
     return;
   }
   if (state.storyCard) {
@@ -4821,6 +5286,7 @@ window.addEventListener("blur", () => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") {
+    saveAutoResume();
     keys.clear();
     rightMouseHeld = false;
     resetTouchState();
@@ -4829,6 +5295,7 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 window.addEventListener("pagehide", () => {
+  saveAutoResume();
   keys.clear();
   rightMouseHeld = false;
   resetTouchState();
@@ -4853,10 +5320,7 @@ glCanvas.addEventListener("touchstart", (e) => {
 function startIfTitleOrAdvanceCard() {
   audio.unlock();
   if (state.mode === "title") {
-    state.mode = "playing";
-    state.tearBoost = 0.65;
-    audio.playTransition();
-    if (state.checkpoint && state.checkpoint.level >= 3) restoreFromCheckpoint();
+    launchFromTitle("continue");
     return true;
   }
   if (state.storyCard) {
@@ -5480,8 +5944,57 @@ if (preview) {
     state.player.dir = "down";
     state.tutorial.active = false;
     showSubtitle(`${state.dungeon.levelConfig.code} ${state.dungeon.levelConfig.name} — ${state.dungeon.levelConfig.rule.label}`, 10);
+  } else if (preview === "title") {
+    state.mode = "title";
+    state.tutorial.active = false;
+  } else if (preview === "map") {
+    for (const r of state.dungeon.rooms.values()) r.visited = true;
+    state.tutorial.active = false;
+    openFloorMap();
+  } else if (preview === "archive") {
+    recordArchive("secrets", "bright_oaks");
+    recordArchive("secrets", "anime_shrine");
+    recordArchive("secrets", "bear_fart");
+    recordArchive("secrets", "poodle_rescue");
+    state.tutorial.active = false;
+    openArchive();
+  } else if (preview === "boss") {
+    startNewRun(5, null, false, true);
+    state.mode = "playing";
+    const exRoom = [...state.dungeon.rooms.values()].find((r) => r.role === "exit") || state.currentRoom;
+    exRoom.visited = true;
+    state.currentRoom = exRoom;
+    state.tapesCollected = 3;
+    if (exRoom.exitPortal) {
+      exRoom.exitPortal.insertedTapes = 3;
+      exRoom.exitPortal.bossWave = { floor: 5, title: "LV05 CLIMAX: HOTEL AMBUSH", timer: 9.4, maxTimer: 14, spawnCd: 1.5, orbCd: 2.0 };
+      state.player.x = exRoom.exitPortal.x - 42;
+      state.player.y = exRoom.exitPortal.y + 38;
+    }
+    state.dog.rescued = true;
+    state.dog.x = state.player.x - 20;
+    state.dog.y = state.player.y + 4;
+    state.tutorial.active = false;
+    showSubtitle("!! LV05 TERROR HOTEL AMBUSH !!\nHold out while the Exit CRT locks its signal!", 10, false, "voidwarden");
+  } else if (preview === "poodle_hat") {
+    const anRoom = [...state.dungeon.rooms.values()].find((r) => r.specialRoom === "anime_shrine") || state.currentRoom;
+    anRoom.visited = true;
+    state.currentRoom = anRoom;
+    state.dog.rescued = true;
+    state.player.x = 122;
+    state.player.y = 136;
+    state.dog.x = 98;
+    state.dog.y = 138;
+    state.dog.dir = "right";
+    state.dog.bubbleText = "KAWAII! ★";
+    state.dog.bubbleTimer = 6;
+    state.tutorial.active = false;
+    showSubtitle("* Your miniature poodle put on an EVA-01 horn headband inside the Secret Anime Den!", 10, false, "poodle");
   }
 }
+
+applyErgonomics();
+syncTitleOverlayUI();
 
 let lastTs = performance.now();
 function loop(now) {

@@ -73,7 +73,7 @@ html, body {
   cursor: crosshair;
 }
 
-/* Crisp Retina Retro CRT Dialog Box (Zero WebGL Blur + Tap-to-Dismiss!) */
+/* Crisp Retina Retro CRT Dialog Box (Zero WebGL Blur + Deltarune Portrait + Tap-to-Dismiss!) */
 #crt-dialog {
   position: absolute;
   left: 50%;
@@ -81,10 +81,13 @@ html, body {
   transform: translateX(-50%);
   width: min(92%, 620px);
   z-index: 16;
-  background: rgba(8, 7, 18, 0.93);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: rgba(8, 7, 18, 0.94);
   border: 1.5px solid rgba(114, 240, 255, 0.78);
   border-radius: 10px;
-  padding: 10px 14px 8px;
+  padding: 9px 13px 8px;
   box-shadow:
     0 10px 28px rgba(0, 0, 0, 0.82),
     0 0 18px rgba(82, 232, 255, 0.24),
@@ -95,6 +98,43 @@ html, body {
   pointer-events: auto;
   touch-action: manipulation;
   -webkit-font-smoothing: antialiased;
+}
+
+#crt-dialog-portrait {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  image-rendering: pixelated;
+  border-radius: 6px;
+  border: 1.5px solid rgba(255, 218, 102, 0.72);
+  background: #0e0c1d;
+  box-shadow: 0 0 10px rgba(82, 232, 255, 0.22);
+}
+
+.crt-dialog-body {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Invisible click/tap hitbox directly over the top-right minimap to expand Floor Blueprint! */
+#btn-minimap-hit {
+  position: absolute;
+  top: 2.8%;
+  right: 4.2%;
+  width: 22%;
+  height: 14%;
+  z-index: 14;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+body.touch-mode #btn-minimap-hit {
+  top: max(46px, calc(env(safe-area-inset-top) + 38px));
+  right: 4px;
+  width: 28%;
+  height: 11%;
 }
 
 #crt-dialog.hidden {
@@ -191,7 +231,7 @@ body.touch-mode #crt-dialog-text {
   opacity: 0.78;
 }
 
-#btn-tuner, #btn-pause, #btn-bezel-shop, .tuner-actions button, #tuner-close, .pause-card button {
+#btn-tuner, #btn-pause, #btn-bezel-shop, #btn-bezel-map, .tuner-actions button, #tuner-close, .pause-card button {
   background: rgba(244, 198, 92, 0.12);
   border: 1px solid rgba(244, 198, 92, 0.42);
   color: #ffd778;
@@ -1282,4 +1322,321 @@ body.touch-mode #touch-deck {
 
 .pause-card button.hidden {
   display: none;
+}
+
+/* ===== ANIMATED TITLE MENU, EXPANDED FLOOR MAP & VHS ARCHIVE OVERLAYS ===== */
+#title-overlay,
+#floor-map-overlay,
+#archive-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 46;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: radial-gradient(circle at 50% 42%, rgba(12, 9, 26, 0.76), rgba(4, 3, 10, 0.90));
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+#title-overlay.hidden,
+#floor-map-overlay.hidden,
+#archive-overlay.hidden {
+  display: none;
+}
+
+.title-card {
+  width: min(460px, 94%);
+  padding: 20px 18px 18px;
+  border-radius: 16px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(18, 14, 34, 0.92), rgba(8, 7, 18, 0.96));
+  border: 1.5px solid rgba(255, 212, 88, 0.72);
+  box-shadow: 0 0 36px rgba(92, 238, 255, 0.24), 0 16px 44px rgba(0, 0, 0, 0.86);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.title-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #7cf6ff;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(92, 238, 255, 0.14);
+  border: 1px solid rgba(92, 238, 255, 0.45);
+  margin-bottom: 8px;
+}
+
+.title-logo {
+  font-size: clamp(20px, 4.2vw, 28px);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #fff6e2;
+  text-shadow: -2px 0 rgba(255, 58, 20, 0.85), 2px 0 rgba(36, 212, 255, 0.85), 0 0 18px rgba(255, 214, 72, 0.45);
+}
+
+.title-sub {
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffd978;
+}
+
+.title-resume-note {
+  margin-top: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(88, 255, 168, 0.14);
+  border: 1px solid rgba(88, 255, 168, 0.55);
+  color: #9effcc;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.title-resume-note.hidden,
+.title-btn.hidden {
+  display: none;
+}
+
+.title-actions {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.title-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.title-btn-primary,
+.title-btn-daily,
+.title-btn {
+  appearance: none;
+  cursor: pointer;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.title-btn-primary {
+  background: linear-gradient(90deg, #ffe848, #ff9c42);
+  color: #160c12;
+  border: none;
+  box-shadow: 0 0 18px rgba(255, 218, 72, 0.42);
+}
+
+.title-btn-daily {
+  background: linear-gradient(90deg, rgba(92, 238, 255, 0.24), rgba(200, 124, 255, 0.28));
+  border: 1.4px solid rgba(114, 240, 255, 0.72);
+  color: #d8fcff;
+}
+
+.title-btn {
+  background: rgba(24, 20, 42, 0.88);
+  border: 1.2px solid rgba(255, 206, 96, 0.48);
+  color: #ffe49c;
+  padding: 9px 10px;
+  font-size: 11px;
+}
+
+.title-btn-primary:hover,
+.title-btn-daily:hover,
+.title-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.12);
+}
+
+/* Expanded CRT Floor Blueprint Map */
+.map-box {
+  width: min(580px, 96%);
+  max-height: 94%;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(10, 16, 28, 0.98), rgba(6, 8, 18, 0.99));
+  border: 1.5px solid rgba(92, 238, 255, 0.68);
+  box-shadow: 0 0 32px rgba(72, 224, 255, 0.26), 0 16px 40px rgba(0, 0, 0, 0.82);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+#floor-map-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 8px;
+  background: #060914;
+  border: 1px solid rgba(92, 238, 255, 0.35);
+  image-rendering: pixelated;
+}
+
+.map-legend {
+  margin-top: 9px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.leg-you { color: #ffe848; }
+.leg-tv { color: #ffaa33; }
+.leg-tape { color: #5ceeff; }
+.leg-sec { color: #ff68e8; }
+.leg-silo { color: #76e8a4; }
+.leg-bad { color: #ff3848; }
+
+/* VHS Archive Collectible Compendium */
+.archive-box {
+  border-color: rgba(92, 238, 255, 0.62);
+}
+
+.archive-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.arch-tab {
+  flex: 1;
+  min-width: 110px;
+  appearance: none;
+  cursor: pointer;
+  padding: 7px 8px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: rgba(18, 20, 36, 0.88);
+  border: 1px solid rgba(114, 240, 255, 0.32);
+  color: #a8cde0;
+}
+
+.arch-tab.active {
+  background: rgba(92, 238, 255, 0.22);
+  border-color: #7cf6ff;
+  color: #ffffff;
+}
+
+.archive-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.arch-card {
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: rgba(16, 18, 34, 0.92);
+  border: 1px solid rgba(114, 240, 255, 0.35);
+  color: #eef6ff;
+}
+
+.arch-card.locked {
+  opacity: 0.56;
+  border-style: dashed;
+  border-color: rgba(160, 170, 195, 0.32);
+}
+
+.arch-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffe866;
+  margin-bottom: 4px;
+}
+
+.arch-card.locked .arch-card-head {
+  color: #8c98b0;
+}
+
+.arch-card-desc {
+  font-size: 10px;
+  line-height: 1.38;
+  color: #cbe0f6;
+}
+
+.share-btn {
+  border-color: rgba(92, 238, 255, 0.55) !important;
+  color: #9cf8ff !important;
+}
+
+@media (max-width: 680px), (orientation: portrait) {
+  #title-overlay,
+  #floor-map-overlay,
+  #archive-overlay {
+    position: fixed;
+    z-index: 62;
+    padding: max(14px, env(safe-area-inset-top)) 10px max(16px, env(safe-area-inset-bottom));
+  }
+  .archive-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ===== MOBILE ERGONOMICS PACK: LEFT-HANDED FLIP & BUTTON SIZE PRESETS ===== */
+body.touch-mode.left-handed .touch-left-wing {
+  left: auto;
+  right: max(6px, env(safe-area-inset-right));
+}
+
+body.touch-mode.left-handed .touch-right-wing {
+  right: auto;
+  left: max(10px, env(safe-area-inset-left));
+}
+
+body.touch-mode.btn-compact .touch-right-wing {
+  width: min(170px, 44vw);
+  gap: 5px;
+}
+body.touch-mode.btn-compact .t-pulse,
+body.touch-mode.btn-compact .t-dash {
+  min-height: 40px;
+}
+body.touch-mode.btn-compact .t-light {
+  min-height: 36px;
+}
+body.touch-mode.btn-compact #stick-zone {
+  width: min(144px, 38vw);
+  height: 122px;
+}
+
+body.touch-mode.btn-large .touch-right-wing {
+  width: min(216px, 54vw);
+  gap: 8px;
+}
+body.touch-mode.btn-large .t-pulse,
+body.touch-mode.btn-large .t-dash {
+  min-height: 54px;
+}
+body.touch-mode.btn-large .t-light {
+  min-height: 50px;
+}
+body.touch-mode.btn-large #stick-zone {
+  width: min(178px, 46vw);
+  height: 156px;
 }

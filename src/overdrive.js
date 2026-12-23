@@ -371,16 +371,29 @@ export function loadMeta() {
     totalImps: 0,
     ranks: {},
     achievements: {},
+    archive: {
+      secrets: {},
+      mods: {},
+      fusions: {},
+      eggs: {},
+    },
   };
   try {
     const raw = localStorage.getItem(META_STORAGE_KEY);
     if (!raw) return fresh;
     const p = JSON.parse(raw);
+    const arc = p.archive || {};
     return {
       ...fresh,
       ...p,
       ranks: { ...(p.ranks || {}) },
       achievements: { ...(p.achievements || {}) },
+      archive: {
+        secrets: { ...(arc.secrets || {}) },
+        mods: { ...(arc.mods || {}) },
+        fusions: { ...(arc.fusions || {}) },
+        eggs: { ...(arc.eggs || {}) },
+      },
     };
   } catch {
     return fresh;

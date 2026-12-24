@@ -773,6 +773,14 @@ let lastDialogTheme = "";
 let lastDialogChoicesKey = "";
 let lastDescentVisible = false;
 
+function clearDialogChoicesDOM() {
+  lastDialogChoicesKey = "";
+  if (crtDialogChoicesEl) {
+    crtDialogChoicesEl.replaceChildren();
+    crtDialogChoicesEl.classList.add("hidden");
+  }
+}
+
 function dismissSubtitle() {
   state.subtitle = "";
   state.subtitleTimer = 0;
@@ -784,7 +792,7 @@ function dismissSubtitle() {
   state.dialogPlainLen = 0;
   lastDialogText = "";
   lastDialogCharRendered = -1;
-  lastDialogChoicesKey = "";
+  clearDialogChoicesDOM();
   const cb = state.dialogOnFinish;
   state.dialogOnFinish = null;
   syncDialogUI();
@@ -832,7 +840,7 @@ function applyDialogBeat(beat) {
   state.subtitleMoveTime = 0;
   lastDialogText = "";
   lastDialogCharRendered = -1;
-  lastDialogChoicesKey = "";
+  clearDialogChoicesDOM();
   logStoryEntry(stripDialogMarkup(raw), state.subtitleSpeaker);
   if (beat.tear) state.tearBoost = Math.max(state.tearBoost, beat.tear);
   if (beat.shake) state.shake = Math.max(state.shake, beat.shake);
@@ -906,7 +914,7 @@ function applyDialogueChoice(choice) {
   const pl = state.player;
   const room = state.currentRoom;
   state.dialogChoices = null;
-  lastDialogChoicesKey = "";
+  clearDialogChoicesDOM();
   audio.playPickup(false);
   triggerHaptic("crank");
 
@@ -1227,7 +1235,7 @@ function showSubtitle(text, duration = 3.4, sticky = false, speaker = null, mood
   state.dialogBlipCd = 0;
   lastDialogText = "";
   lastDialogCharRendered = -1;
-  lastDialogChoicesKey = "";
+  clearDialogChoicesDOM();
   logStoryEntry(raw, state.subtitleSpeaker);
   const isSafeRoom = Boolean(
     state.currentRoom &&
@@ -1293,7 +1301,7 @@ function syncDialogUI(deckBottomCssPx = null) {
   const typingDone = charCount >= (state.dialogPlainLen || 0);
   const showChoices = Boolean(typingDone && state.dialogChoices && state.dialogChoices.length > 0);
   const choicesKey = showChoices ? state.dialogChoices.map((c) => c.id).join("|") : "";
-  if (crtDialogChoicesEl && choicesKey !== lastDialogChoicesKey) {
+  if (crtDialogChoicesEl && (choicesKey !== lastDialogChoicesKey || (!showChoices && (!crtDialogChoicesEl.classList.contains("hidden") || crtDialogChoicesEl.childElementCount > 0)))) {
     lastDialogChoicesKey = choicesKey;
     crtDialogChoicesEl.classList.toggle("hidden", !showChoices);
     crtDialogChoicesEl.replaceChildren();

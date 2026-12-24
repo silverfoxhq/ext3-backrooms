@@ -37,10 +37,10 @@ export const VHS_MODS = [
   {
     id: "clown_cartridge",
     code: "HONK!",
-    name: "CLOWN CARTRIDGE",
+    name: "HONK! DECOY TAPE",
     color: "#ffea48",
     tag: "WHIMSY",
-    desc: "Every 2nd Pulse launches a bouncing squeaky Rubber Duck! Monsters AND Big Bads get distracted chasing the duck while it honks & boops them!",
+    desc: "Every 5th Pulse (8s cooldown) tosses a temporary 3.2s Squeaky Decoy Duck that briefly distracts nearby monsters before popping!",
   },
   {
     id: "phosphor_magnet",
@@ -337,13 +337,13 @@ export const META_UPGRADES = [
   },
   {
     id: "duck_permit",
-    name: "GOLDEN DUCK PERMIT",
+    name: "EMERGENCY SQUEAK DUCK",
     icon: "🦆",
     color: "#ffea48",
     maxRank: 1,
     baseCost: 14,
     stepCost: 0,
-    desc: "A Squeaky Rubber Duck is always waiting right beside you in Floor 00 Room 1!",
+    desc: "Start Floor 00 with 1 temporary Squeaky Decoy Duck (3 squeaks before popping) to buy a brief escape!",
   },
   {
     id: "good_boy_vip",

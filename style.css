@@ -913,6 +913,44 @@ body:not(.touch-mode) #pause-mobile {
   color: #ffe288;
 }
 
+.pm-footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.pm-foot-btn {
+  flex: 1;
+  padding: 10px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 214, 130, 0.32);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f6ebd4;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.pm-foot-btn.hidden {
+  display: none;
+}
+
+.pm-foot-btn.checkpoint-btn {
+  background: rgba(56, 216, 255, 0.14);
+  border-color: rgba(98, 240, 255, 0.62);
+  color: #9cf8ff;
+}
+
+.pm-foot-btn.danger-btn {
+  background: rgba(255, 58, 72, 0.18);
+  border-color: rgba(255, 92, 110, 0.68);
+  color: #ffd0d6;
+}
+
 .touch-top-right {
   display: flex;
   align-items: center;

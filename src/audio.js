@@ -2898,6 +2898,23 @@ export class LiminalAudio {
     o.start(now); o.stop(now + 0.6);
   }
 
+  playUiDenied() {
+    // Tactile double hollow buzz-clunk so clicking/using an unusable or out-of-range prop ALWAYS gives crisp feedback!
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    [0, 0.085].forEach((off, idx) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(idx === 0 ? 185 : 138, now + off);
+      o.frequency.exponentialRampToValueAtTime(92, now + off + 0.07);
+      g.gain.setValueAtTime(0.14, now + off);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.075);
+      o.connect(g); g.connect(this.master);
+      o.start(now + off); o.stop(now + off + 0.08);
+    });
+  }
+
   playIntroChord(slideIdx = 0) {
     // Warm nostalgic music-box arpeggio (Undertale "Once Upon a Time" vibe!)
     if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;

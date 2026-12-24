@@ -16,7 +16,7 @@ import {
   VENDING_OUTCOMES,
   VHS_MODS,
 } from "./overdrive.js";
-import { BASE_H, BASE_W, renderCRTOSD, renderPortraitCRTOSD, renderRoomLayer, ROOM_H, ROOM_OX, ROOM_W } from "./roomRenderer.js";
+import { BASE_H, BASE_W, renderCRTOSD, renderPortraitCRTOSD, renderRoomLayer, ROOM_H, ROOM_OX, ROOM_OY, ROOM_W } from "./roomRenderer.js";
 import { SpriteBank } from "./sprites.js";
 import {
   getFloorDescent,
@@ -658,11 +658,11 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
     state.dog.bubbleTimer = 0;
   }
 
-  // Golden Duck Permit meta upgrade: always spawn a Squeaky Duck right beside you in Floor 00 Room 1!
+  // Emergency Squeak Duck meta upgrade: spawns 1 temporary 3-squeak decoy duck on Floor 00 Room 1!
   if (clamped === 0 && metaRanks.duck_permit && state.currentRoom) {
     state.currentRoom.toys = state.currentRoom.toys || [];
     if (state.currentRoom.toys.length === 0) {
-      state.currentRoom.toys.push({ kind: "duck", x: ROOM_W / 2 + 34, y: ROOM_H / 2 + 12, vx: 0, vy: 0, honkCd: 0, lureTimer: 0 });
+      state.currentRoom.toys.push({ kind: "duck", x: ROOM_W / 2 + 34, y: ROOM_H / 2 + 12, vx: 0, vy: 0, honkCd: 0, lureTimer: 0, squeaksLeft: 3, maxLife: 18 });
     }
   }
   // Hide already-owned upgrade pedestals if re-visiting an earlier level
@@ -2116,22 +2116,25 @@ function triggerPulse() {
     firePulseAt(state.timeEcho.x, state.timeEcho.y, Math.round(maxR * 0.9), true);
   }
 
-  // HONK! (CLOWN CARTRIDGE): Every 2nd Pulse fires a bouncing squeaky Rubber Duck that distracts Big Bads!
-  if (state.vhsMods.clown_cartridge && state.pulseCounter % 2 === 0 && room.mode !== "sidescroll") {
+  // HONK! DECOY TAPE: Every 5th Pulse (with 8s cooldown) tosses 1 temporary 3.2s Squeaky Decoy Duck!
+  if (state.vhsMods.clown_cartridge && state.pulseCounter % 5 === 0 && (state.duckModCd || 0) <= 0 && room.mode !== "sidescroll") {
     const aimAng = pl.dir === "up" ? -Math.PI / 2 : pl.dir === "down" ? Math.PI / 2 : pl.dir === "left" ? Math.PI : 0;
     room.toys = room.toys || [];
-    if (room.toys.length >= 3) room.toys.shift();
+    if (room.toys.length >= 1) room.toys.shift();
+    state.duckModCd = 8.0;
     room.toys.push({
       kind: "duck",
       x: pl.x + Math.cos(aimAng) * 14,
       y: pl.y + Math.sin(aimAng) * 14,
-      vx: Math.cos(aimAng) * 215,
-      vy: Math.sin(aimAng) * 215,
+      vx: Math.cos(aimAng) * 195,
+      vy: Math.sin(aimAng) * 195,
       honkCd: 0.15,
-      lureTimer: 7.0,
+      lureTimer: 3.2,
+      squeaksLeft: 3,
+      maxLife: 5.5,
     });
     audio.playRubberDuck();
-    spawnPopup(pl.x, pl.y - 16, "HONK!!", "#ffea48");
+    spawnPopup(pl.x, pl.y - 16, "DECOY HONK!", "#ffea48");
   }
 }
 
@@ -2337,7 +2340,7 @@ function triggerInteract() {
   const pl = state.player;
 
   // 00-G5. GOLDEN FIVE (LV00–LV05) SIGNATURE INTERACTIVE LANDMARKS!
-  if (room.paIntercom && Math.hypot(pl.x - room.paIntercom.x, pl.y - room.paIntercom.y) < 42) {
+  if (room.paIntercom && Math.hypot(pl.x - room.paIntercom.x, pl.y - room.paIntercom.y) < 58) {
     const pa = room.paIntercom;
     const line = LOBBY_PA_LINES[pa.count % LOBBY_PA_LINES.length];
     pa.count += 1;
@@ -2352,7 +2355,7 @@ function triggerInteract() {
     return;
   }
 
-  if (room.megCamp && Math.hypot(pl.x - room.megCamp.x, pl.y - room.megCamp.y) < 46) {
+  if (room.megCamp && Math.hypot(pl.x - room.megCamp.x, pl.y - room.megCamp.y) < 58) {
     const camp = room.megCamp;
     if (!camp.used) {
       camp.used = true;
@@ -2375,9 +2378,11 @@ function triggerInteract() {
     return;
   }
 
-  if (room.steamValve && Math.hypot(pl.x - room.steamValve.x, pl.y - room.steamValve.y) < 44) {
+  if (room.steamValve && Math.hypot(pl.x - room.steamValve.x, pl.y - room.steamValve.y) < 58) {
     const v = room.steamValve;
     if (v.cooldown > 0) {
+      audio.playUiDenied();
+      spawnPopup(v.x, v.y - 12, `WAIT ${Math.ceil(v.cooldown)}s`, "#ff9874");
       showSubtitle(`* The Brass Steam Valve is re-pressurizing (${Math.ceil(v.cooldown)}s)...`, 3.2, false);
       return;
     }
@@ -2419,9 +2424,11 @@ function triggerInteract() {
     return;
   }
 
-  if (room.teslaCoil && Math.hypot(pl.x - room.teslaCoil.x, pl.y - room.teslaCoil.y) < 46) {
+  if (room.teslaCoil && Math.hypot(pl.x - room.teslaCoil.x, pl.y - room.teslaCoil.y) < 58) {
     const c = room.teslaCoil;
     if (c.cooldown > 0) {
+      audio.playUiDenied();
+      spawnPopup(c.x, c.y - 12, `WAIT ${Math.ceil(c.cooldown)}s`, "#7cf6ff");
       showSubtitle(`* Tesla Arc Coil recharging capacitors (${Math.ceil(c.cooldown)}s)...`, 3.2, false);
       return;
     }
@@ -2460,10 +2467,12 @@ function triggerInteract() {
     return;
   }
 
-  if (room.copier && Math.hypot(pl.x - room.copier.x, pl.y - room.copier.y) < 46) {
+  if (room.copier && Math.hypot(pl.x - room.copier.x, pl.y - room.copier.y) < 58) {
     const cp = room.copier;
     if (cp.printsLeft <= 0) {
-      showSubtitle("* HAUNTED PHOTOCOPIER: \"PC LOAD LETTER // OUT OF CYAN TONER.\"", 4.2, true, "hazmat");
+      audio.playUiDenied();
+      spawnPopup(cp.x, cp.y - 12, "OUT OF TONER", "#ff9898");
+      showSubtitle("* HAUNTED PHOTOCOPIER: \"PC LOAD LETTER // OUT OF CYAN TONER.\"", 4.2, false, "hazmat");
       return;
     }
     cp.printsLeft -= 1;
@@ -2482,10 +2491,12 @@ function triggerInteract() {
     return;
   }
 
-  if (room.hotelBell && Math.hypot(pl.x - room.hotelBell.x, pl.y - room.hotelBell.y) < 46) {
+  if (room.hotelBell && Math.hypot(pl.x - room.hotelBell.x, pl.y - room.hotelBell.y) < 58) {
     const hb = room.hotelBell;
     if (hb.dingsLeft <= 0) {
-      showSubtitle("* The brass concierge bell rests silently. Room service has retired for the century.", 4.4, true, "hazmat");
+      audio.playUiDenied();
+      spawnPopup(hb.x, hb.y - 12, "BELL QUIET", "#d8b4a0");
+      showSubtitle("* The brass concierge bell rests silently. Room service has retired for the century.", 4.4, false, "hazmat");
       return;
     }
     hb.dingsLeft -= 1;
@@ -2641,25 +2652,29 @@ function triggerInteract() {
   }
 
   // 00-P2c. EVOLVING LOBBY STICKY NOTE (Milo's cross-run message!)
-  if (room.lobbyNote && Math.hypot(pl.x - room.lobbyNote.x, pl.y - room.lobbyNote.y) < 44) {
+  if (room.lobbyNote && Math.hypot(pl.x - room.lobbyNote.x, pl.y - room.lobbyNote.y) < 58) {
     audio.playPickup(false);
-    showSubtitle(getEvolvingLobbyNote(state.meta), 6.2, true, "hazmat");
+    showSubtitle(getEvolvingLobbyNote(state.meta), 6.2, true, "milo");
     return;
   }
 
   // 00a. CRT-777 BACKROOMS SLOT CABINET (2¢ per spin — Mega Jackpots, Duck Storms, Static Imps!)
-  if (room.slotMachine && Math.hypot(pl.x - room.slotMachine.x, pl.y - room.slotMachine.y) < 48) {
+  if (room.slotMachine && Math.hypot(pl.x - room.slotMachine.x, pl.y - room.slotMachine.y) < 58) {
     const sm = room.slotMachine;
-    if (sm.spinning) return;
+    if (sm.spinning) {
+      audio.playUiDenied();
+      return;
+    }
     if (sm.spinsLeft <= 0) {
-      audio.playHit(false);
-      showSubtitle("* CRT-777 displays: \"JACKPOT LIMIT REACHED. TRY THE NEXT FLOOR!\"", 4.2, false);
+      audio.playUiDenied();
+      spawnPopup(sm.x, sm.y - 12, "LIMIT REACHED", "#ff88a8");
+      showSubtitle("* CRT-777 displays: \"JACKPOT LIMIT REACHED. TRY THE NEXT FLOOR!\"", 4.2, false, "slots");
       return;
     }
     if (state.tokens < sm.cost) {
-      audio.playHit(false);
+      audio.playUiDenied();
       spawnPopup(sm.x, sm.y - 12, `NEED ${sm.cost}¢`, "#ff7288");
-      showSubtitle(`* CRT-777 SLOT CABINET (${sm.cost}¢ per pull — you have ${state.tokens}¢). Grab coins, answer Payphones, or score Chair Strikes!`, 5.0, false);
+      showSubtitle(`* CRT-777 SLOT CABINET (${sm.cost}¢ per pull — you have ${state.tokens}¢). Smash crates, answer Payphones, or bowl chairs for coins!`, 5.0, false, "slots");
       return;
     }
     state.tokens -= sm.cost;
@@ -2677,17 +2692,18 @@ function triggerInteract() {
   }
 
   // 00b. ALMOND-MATIC 9000 VENDING MACHINE! Spend Brass Arcade Tokens for wild loot & Bootleg Tapes!
-  if (room.vendingMachine && Math.hypot(pl.x - room.vendingMachine.x, pl.y - room.vendingMachine.y) < 48) {
+  if (room.vendingMachine && Math.hypot(pl.x - room.vendingMachine.x, pl.y - room.vendingMachine.y) < 58) {
     const vm = room.vendingMachine;
     if (vm.usesLeft <= 0) {
-      audio.playHit(false);
-      showSubtitle("* ALMOND-MATIC 9000 displays: \"SOLD OUT. TRY LEVEL 04 OR SHAKE HARDER.\"", 4.5, false);
+      audio.playUiDenied();
+      spawnPopup(vm.x, vm.y - 12, "SOLD OUT", "#ff88a8");
+      showSubtitle("* ALMOND-MATIC 9000 displays: \"SOLD OUT. TRY THE NEXT FLOOR OR SHAKE HARDER.\"", 4.5, false, "vending");
       return;
     }
     if (state.tokens < vm.cost) {
-      audio.playHit(false);
+      audio.playUiDenied();
       spawnPopup(vm.x, vm.y - 12, `NEED ${vm.cost}¢`, "#ff7288");
-      showSubtitle(`* ALMOND-MATIC 9000 (${vm.cost} Arcade Tokens per vend — you have ${state.tokens}¢).\n  Earn Tokens from monsters, Chair Bowling STRIKES, Payphones, & Flashlight Ghost Switches!`, 5.5, false);
+      showSubtitle(`* ALMOND-MATIC 9000 (${vm.cost}¢ per vend — you have ${state.tokens}¢). Smash crates, defeat monsters, or answer Payphones for Brass Tokens!`, 5.2, false, "vending");
       return;
     }
     state.tokens -= vm.cost;
@@ -2705,7 +2721,7 @@ function triggerInteract() {
       pl.sanity = Math.min(100, pl.sanity + 40);
     } else if (roll.id === "rubber_duck") {
       room.toys = room.toys || [];
-      room.toys.push({ kind: "duck", x: vm.x, y: vm.y + 18, vx: (Math.random() - 0.5) * 90, vy: 85, honkCd: 0.1, lureTimer: 7.0 });
+      room.toys.push({ kind: "duck", x: vm.x, y: vm.y + 18, vx: (Math.random() - 0.5) * 90, vy: 85, honkCd: 0.1, lureTimer: 3.4, squeaksLeft: 3, maxLife: 7.5 });
       audio.playRubberDuck();
     } else if (roll.id === "mystery_treat") {
       state.dog.treats += 2;
@@ -2718,17 +2734,17 @@ function triggerInteract() {
       pl.overchargeTimer = 10;
       addCombo(4, vm.x, vm.y);
     } else if (roll.id === "bootleg_tape") {
-      showSubtitle(roll.receipt, 5.0, false);
+      showSubtitle(roll.receipt, 5.0, false, "vending");
       openVhsDraft(null, "vending");
       return;
     }
     state.visorEmote = { mood: "happy", timer: 1.8 };
-    showSubtitle(roll.receipt, 5.6, true);
+    showSubtitle(roll.receipt, 4.8, false, "vending");
     return;
   }
 
   // 00b. RINGING ROTARY PAYPHONE! Answer for hilarious Backrooms calls & freebies!
-  if (room.payphone && Math.hypot(pl.x - room.payphone.x, pl.y - room.payphone.y) < 48) {
+  if (room.payphone && Math.hypot(pl.x - room.payphone.x, pl.y - room.payphone.y) < 58) {
     const ph = room.payphone;
     const call = ph.call;
     if (!ph.answered) {
@@ -3248,7 +3264,7 @@ function triggerInteract() {
       } else if (state.tapesCollected < state.totalTapes) {
         const need = state.totalTapes - state.tapesCollected;
         showSubtitle(`EXIT CRT TV LOCKED — collect ${need} more VHS tape(s) on this level!`, 3.6);
-        audio.playHit(false);
+        audio.playUiDenied();
         return;
       }
     }
@@ -3284,6 +3300,21 @@ function triggerInteract() {
     } else {
       showSubtitle("* You pet your miniature poodle! (+6 Sanity — 10/10 good dog.)", 3.6, false);
     }
+    return;
+  }
+
+  // Nothing interactable within reach — ALWAYS give crisp tactile denied feedback so taps never feel broken!
+  audio.playUiDenied();
+  triggerHaptic("crank");
+  const nearbyProps = [
+    room.vendingMachine, room.slotMachine, room.paIntercom, room.lobbyNote,
+    room.megCamp, room.steamValve, room.teslaCoil, room.copier, room.hotelBell,
+    room.gary, room.miloCamp, room.miloWalkman, room.fakeExitTv, room.payphone,
+    room.exitPortal, room.terminal, room.circuitRelay, room.circuitVault, room.upgradeGate,
+  ].filter(Boolean);
+  const nearest = nearbyProps.find((pr) => Math.hypot(pl.x - pr.x, pl.y - pr.y) < 118);
+  if (nearest) {
+    spawnPopup(pl.x, pl.y - 16, "WALK CLOSER!", "#ff9898");
   }
 }
 
@@ -3527,8 +3558,20 @@ function updateApexStalker(dt) {
         state.tearBoost = Math.max(state.tearBoost, 0.92);
         showSubtitle(ax.alert || "!! BIG BAD SPOTTED YOU — RUN !!", 4.4, false);
       }
-      // Check if a Squeaky Rubber Duck is distracting the Big Bad (or Phase Cloak makes you invisible)!
-      const activeDuck = curRoom.toys && curRoom.toys.find((t) => t.kind === "duck" && t.lureTimer > 0);
+      // Check if a Squeaky Rubber Duck is distracting the Big Bad (limited window + immunity so it's never permastun OP!)
+      ax.duckImmuneTimer = Math.max(0, (ax.duckImmuneTimer || 0) - dt);
+      const rawDuck = curRoom.toys && curRoom.toys.find((t) => t.kind === "duck" && t.lureTimer > 0);
+      const activeDuck = ax.duckImmuneTimer <= 0 ? rawDuck : null;
+      if (activeDuck) {
+        ax.duckDistractAcc = (ax.duckDistractAcc || 0) + dt;
+        if (ax.duckDistractAcc >= 2.6) {
+          ax.duckImmuneTimer = 7.5;
+          ax.duckDistractAcc = 0;
+          spawnPopup(ax.x, ax.y - 18, "SHAKES IT OFF!", "#ff5868");
+        }
+      } else {
+        ax.duckDistractAcc = 0;
+      }
       const cloaked = state.cloakTimer > 0;
       const targetX = activeDuck ? activeDuck.x : cloaked ? ROOM_W / 2 : pl.x;
       const targetY = activeDuck ? activeDuck.y : cloaked ? ROOM_H / 2 : pl.y;
@@ -4884,38 +4927,51 @@ function update(dt) {
     }
   }
 
-  // Squeaky Rubber Duck Toy Physics! (Bumps, bounces, squeaks, lures monsters & Big Bads!)
+  // Squeaky Rubber Duck Toy Physics! (Temporary tactical decoy — pops into confetti after 3 squeaks or short timer!)
+  state.duckModCd = Math.max(0, (state.duckModCd || 0) - dt);
   if (room.toys) {
-    for (const toy of room.toys) {
+    for (let ti = room.toys.length - 1; ti >= 0; ti--) {
+      const toy = room.toys[ti];
       toy.honkCd = Math.max(0, (toy.honkCd || 0) - dt);
       toy.lureTimer = Math.max(0, (toy.lureTimer || 0) - dt);
+      if (typeof toy.maxLife === "number") {
+        toy.maxLife -= dt;
+      }
+      if (typeof toy.squeaksLeft !== "number") toy.squeaksLeft = 3;
       const pd = Math.hypot(pl.x - toy.x, pl.y - toy.y);
       if (pd < 15 && pd > 0.5) {
         toy.vx = ((toy.x - pl.x) / pd) * 145;
         toy.vy = ((toy.y - pl.y) / pd) * 145;
-        toy.lureTimer = 6.0;
+        toy.lureTimer = Math.max(toy.lureTimer, 2.4);
         if (toy.honkCd <= 0) {
-          toy.honkCd = 0.45;
+          toy.honkCd = 0.55;
+          toy.squeaksLeft -= 1;
           audio.playRubberDuck();
-          spawnPopup(toy.x, toy.y - 10, "SQUEAK!", "#ffea48");
+          spawnPopup(toy.x, toy.y - 10, toy.squeaksLeft <= 0 ? "POP! 🦆" : "SQUEAK!", "#ffea48");
         }
       }
       const nx = toy.x + (toy.vx || 0) * dt;
       const ny = toy.y + (toy.vy || 0) * dt;
       if (nx < 16 || nx > ROOM_W - 16 || isSolidTile(room, nx, toy.y)) {
         toy.vx = -(toy.vx || 0) * 0.82;
-        if (toy.honkCd <= 0) { toy.honkCd = 0.35; audio.playRubberDuck(); }
+        if (toy.honkCd <= 0) { toy.honkCd = 0.45; audio.playRubberDuck(); }
       } else {
         toy.x = nx;
       }
       if (ny < 16 || ny > ROOM_H - 16 || isSolidTile(room, toy.x, ny)) {
         toy.vy = -(toy.vy || 0) * 0.82;
-        if (toy.honkCd <= 0) { toy.honkCd = 0.35; audio.playRubberDuck(); }
+        if (toy.honkCd <= 0) { toy.honkCd = 0.45; audio.playRubberDuck(); }
       } else {
         toy.y = ny;
       }
       toy.vx = (toy.vx || 0) * Math.pow(0.95, dt * 60);
       toy.vy = (toy.vy || 0) * Math.pow(0.95, dt * 60);
+      // Pop temporary decoy duck once its squeaks or lifespan run out!
+      if (toy.squeaksLeft <= 0 || (typeof toy.maxLife === "number" && toy.maxLife <= 0)) {
+        spawnParticles(toy.x, toy.y, ["#ffea48", "#ff9848", "#ffffff"], 14, 68);
+        room.toys.splice(ti, 1);
+        continue;
+      }
       // QUACK+ (COMBAT DUCKS): Bouncing ducks bonk monsters for 1 damage!
       if (state.vhsMods.duck_army && Math.hypot(toy.vx, toy.vy) > 40 && room.enemies) {
         for (const en of room.enemies) {
@@ -5135,12 +5191,20 @@ function update(dt) {
       } else if (p.type === "treat") {
         state.dog.treats += 1;
         audio.playPickup(false);
+        spawnPopup(p.x, p.y - 12, `+1 TREAT (${state.dog.treats})`, "#ffe494");
         if (state.dog.rescued) {
           audio.playDogBark(false);
-          showSubtitle(`* Crunchy Dog Treat (${state.dog.treats} in pocket). Press [T] for Light + Zoomies!`, 5.0, false);
+          showSubtitle(`* Crunchy Dog Treat (${state.dog.treats} in pocket). Use [T] for Light + Zoomies!`, 4.2, false, "poodle");
         } else {
+          // Only pause on the VERY FIRST unique Mysterious Treat pickup — never interrupt on every bone after that!
+          state.meta.seenPickups = state.meta.seenPickups || {};
+          const firstTimeTreat = !state.meta.seenPickups.mystery_treat;
+          if (firstTimeTreat) {
+            state.meta.seenPickups.mystery_treat = true;
+            saveMeta(state.meta);
+          }
           const line = MYSTERIOUS_TREAT_LINES[(state.dog.treats - 1) % MYSTERIOUS_TREAT_LINES.length];
-          showSubtitle(line, 5.8, true);
+          showSubtitle(line, 4.8, firstTimeTreat);
         }
         spawnParticles(p.x, p.y, ["#ffe494", "#ff9b42", "#ffffff"], 12, 58);
       } else {
@@ -5162,6 +5226,7 @@ function update(dt) {
         spawnParticles(p.x, p.y, ["#ffe233", "#3ceeff", "#ff3b14", "#ffffff"], 22, 80);
         const curFl = state.dungeon ? state.dungeon.floorNum : 0;
         const lore = getTapeLore(curFl, Math.max(0, state.tapesCollected - 1));
+        state.meta.seenPickups = state.meta.seenPickups || {};
         if (curFl === 0 && state.tapesCollected === 1 && !state.storyFlags.broadcasterMet) {
           state.storyFlags.broadcasterMet = true;
           startDialogue([
@@ -5172,14 +5237,22 @@ function update(dt) {
             ...getBroadcasterIntroScene(),
           ]);
         } else if (state.tapesCollected >= state.totalTapes) {
-          startDialogue([
-            {
-              speaker: "tape",
-              text: `{gold}REEL ${state.tapesCollected}/${state.totalTapes}: "${lore.title}"{/}\n${lore.snippet}\n{cyan}ALL 3 MEMORY REELS RECOVERED — follow the gold Exit TV marker to override CH-00's signal!{/}`,
-            },
-          ]);
+          spawnPopup(p.x, p.y - 14, "ALL 3 VHS! → EXIT TV", "#ffe848");
+          const firstAllTapes = !state.meta.seenPickups.all_tapes_first;
+          if (firstAllTapes) {
+            state.meta.seenPickups.all_tapes_first = true;
+            saveMeta(state.meta);
+          }
+          showSubtitle(
+            `{gold}REEL ${state.tapesCollected}/${state.totalTapes}: "${lore.title}"{/}\n{cyan}ALL 3 MEMORY REELS RECOVERED — head to the Exit CRT TV!{/}`,
+            5.2,
+            firstAllTapes,
+            "tape"
+          );
         } else {
-          showSubtitle(`{gold}REEL ${state.tapesCollected}/${state.totalTapes}: "${lore.title}"{/}\n${lore.snippet}`, 6.4, true, "tape");
+          // Subsequent VHS tape pickups show their named memory reel as a non-blocking toast (saved in Story Log!)
+          spawnPopup(p.x, p.y - 14, `VHS ${state.tapesCollected}/${state.totalTapes}`, "#62f4ff");
+          showSubtitle(`{gold}REEL ${state.tapesCollected}/${state.totalTapes}: "${lore.title}"{/}\n${lore.snippet}`, 5.0, false, "tape");
         }
         saveAutoResume();
       }
@@ -5876,15 +5949,45 @@ function syncTouchUI() {
     let ready = false;
     let main = "USE";
     let sub = state.dog.rescued ? "TV / PUP" : "TV / LOG";
-    if (room.slotMachine && Math.hypot(pl.x - room.slotMachine.x, pl.y - room.slotMachine.y) < 48) {
+    if (room.miloCamp && Math.hypot(pl.x - room.miloCamp.x, pl.y - room.miloCamp.y) < 58) {
+      ready = true; main = "TALK!"; sub = "MILO CAMP";
+    } else if (room.miloWalkman && Math.hypot(pl.x - room.miloWalkman.x, pl.y - room.miloWalkman.y) < 52) {
+      ready = true; main = "PLAY!"; sub = "WALKMAN";
+    } else if (room.fakeExitTv && !room.fakeExitTv.smashed && Math.hypot(pl.x - room.fakeExitTv.x, pl.y - room.fakeExitTv.y) < 58) {
+      ready = true; main = "EXIT TV?"; sub = "INSPECT";
+    } else if (room.gary && Math.hypot(pl.x - room.gary.x, pl.y - room.gary.y) < 58) {
+      ready = true; main = "TALK!"; sub = "GARY";
+    } else if (room.paIntercom && Math.hypot(pl.x - room.paIntercom.x, pl.y - room.paIntercom.y) < 58) {
+      ready = true; main = "PA CALL"; sub = "INTERCOM";
+    } else if (room.lobbyNote && Math.hypot(pl.x - room.lobbyNote.x, pl.y - room.lobbyNote.y) < 58) {
+      ready = true; main = "READ!"; sub = "MILO NOTE";
+    } else if (room.megCamp && Math.hypot(pl.x - room.megCamp.x, pl.y - room.megCamp.y) < 58) {
+      ready = true; main = room.megCamp.used ? "CAMP" : "ESPRESSO!"; sub = "M.E.G. CAMP";
+    } else if (room.steamValve && Math.hypot(pl.x - room.steamValve.x, pl.y - room.steamValve.y) < 58) {
+      ready = true; main = room.steamValve.cooldown > 0 ? "WAIT" : "BLAST!"; sub = "STEAM VALVE";
+    } else if (room.teslaCoil && Math.hypot(pl.x - room.teslaCoil.x, pl.y - room.teslaCoil.y) < 58) {
+      ready = true; main = room.teslaCoil.cooldown > 0 ? "WAIT" : "ZAP!"; sub = "TESLA COIL";
+    } else if (room.copier && Math.hypot(pl.x - room.copier.x, pl.y - room.copier.y) < 58) {
+      ready = true; main = room.copier.printsLeft > 0 ? "PRINT!" : "EMPTY"; sub = "COPIER";
+    } else if (room.hotelBell && Math.hypot(pl.x - room.hotelBell.x, pl.y - room.hotelBell.y) < 58) {
+      ready = true; main = room.hotelBell.dingsLeft > 0 ? "DING!" : "QUIET"; sub = "CONCIERGE";
+    } else if (room.circuitRelay && Math.hypot(pl.x - room.circuitRelay.x, pl.y - room.circuitRelay.y) < 52) {
+      ready = true; main = "FLIP!"; sub = "RELAY";
+    } else if (room.circuitVault && Math.hypot(pl.x - room.circuitVault.x, pl.y - room.circuitVault.y) < 54) {
+      ready = true; main = "OPEN!"; sub = "VAULT";
+    } else if (room.upgradeGate && !room.upgradeGate.opened && Math.hypot(pl.x - room.upgradeGate.x, pl.y - room.upgradeGate.y) < 54) {
+      ready = true; main = "CHECK"; sub = room.upgradeGate.badge;
+    } else if (room.serviceLift && Math.hypot(pl.x - room.serviceLift.x, pl.y - room.serviceLift.y) < 52) {
+      ready = true; main = "LIFT"; sub = "SERVICE";
+    } else if (room.slotMachine && Math.hypot(pl.x - room.slotMachine.x, pl.y - room.slotMachine.y) < 58) {
       ready = true;
       main = room.slotMachine.spinning ? "SPINNING" : `SPIN ${room.slotMachine.cost}¢`;
       sub = `CRT-777 (${state.tokens}¢)`;
-    } else if (room.vendingMachine && Math.hypot(pl.x - room.vendingMachine.x, pl.y - room.vendingMachine.y) < 48) {
+    } else if (room.vendingMachine && Math.hypot(pl.x - room.vendingMachine.x, pl.y - room.vendingMachine.y) < 58) {
       ready = true;
       main = `VEND ${room.vendingMachine.cost}¢`;
       sub = `YOU HAVE ${state.tokens}¢`;
-    } else if (room.payphone && Math.hypot(pl.x - room.payphone.x, pl.y - room.payphone.y) < 48) {
+    } else if (room.payphone && Math.hypot(pl.x - room.payphone.x, pl.y - room.payphone.y) < 58) {
       ready = true;
       main = room.payphone.answered ? "RECALL" : "ANSWER!";
       sub = "PAYPHONE";
@@ -6719,6 +6822,57 @@ window.addEventListener("keyup", (e) => {
   keys.delete(e.code);
 });
 
+function tryClickPropAtClientPoint(clientX, clientY) {
+  if (state.mode !== "playing" || !state.currentRoom || !state.player) return false;
+  const rect = glCanvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return false;
+  const room = state.currentRoom;
+  const pl = state.player;
+  // Convert screen tap/click into room coordinates (handles both 4:3 desktop & portrait mobile!)
+  const nx = (clientX - rect.left) / rect.width;
+  const ny = (clientY - rect.top) / rect.height;
+  let rx, ry;
+  if (touchInput.active && rect.height > rect.width) {
+    // Portrait camera tracks player centered in viewport
+    const portW = Math.round(rect.width);
+    const portH = Math.round(rect.height);
+    const px = nx * portW;
+    const py = ny * portH;
+    const viewTop = portH * 0.14;
+    const viewBot = portH * 0.72;
+    const scale = Math.max(1.0, Math.min(portW / 240, (viewBot - viewTop) / 180));
+    const camX = Math.max(0, Math.min(ROOM_W - portW / scale, pl.x - (portW / scale) * 0.5));
+    const camY = Math.max(0, Math.min(ROOM_H - (viewBot - viewTop) / scale, pl.y - ((viewBot - viewTop) / scale) * 0.5));
+    rx = camX + px / scale;
+    ry = camY + (py - viewTop) / scale;
+  } else {
+    rx = nx * BASE_W - ROOM_OX;
+    ry = ny * BASE_H - ROOM_OY;
+  }
+
+  const props = [
+    room.vendingMachine, room.slotMachine, room.paIntercom, room.lobbyNote,
+    room.megCamp, room.steamValve, room.teslaCoil, room.copier, room.hotelBell,
+    room.gary, room.miloCamp, room.miloWalkman, room.fakeExitTv, room.payphone,
+    room.exitPortal, room.terminal, room.circuitRelay, room.circuitVault,
+    room.upgradeGate, room.serviceLift, room.noveltyProp, room.easterEgg, room.savePoint, room.rescueDog,
+  ].filter(Boolean);
+
+  for (const pr of props) {
+    if (Math.hypot(rx - pr.x, ry - pr.y) < 30) {
+      if (Math.hypot(pl.x - pr.x, pl.y - pr.y) < 62) {
+        triggerInteract();
+      } else {
+        audio.playUiDenied();
+        triggerHaptic("crank");
+        spawnPopup(pr.x, pr.y - 14, "WALK CLOSER!", "#ff9898");
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
 glCanvas.addEventListener("contextmenu", (e) => e.preventDefault());
 glCanvas.addEventListener("pointerdown", (e) => {
   if (e.pointerType === "touch") return;
@@ -6747,6 +6901,8 @@ glCanvas.addEventListener("pointerdown", (e) => {
     else restoreFromCheckpoint();
     return;
   }
+  // Clicking directly on a Vending Machine, Slot Machine, Sticky Note, Intercom, NPC, etc. interacts with it (or buzzes "WALK CLOSER!")
+  if (tryClickPropAtClientPoint(e.clientX, e.clientY)) return;
   triggerPulse();
 });
 window.addEventListener("pointerup", (e) => {
@@ -6784,8 +6940,14 @@ document.addEventListener("dblclick", (e) => {
 glCanvas.addEventListener("touchstart", (e) => {
   e.preventDefault();
   if (state.paused) return;
+  if (state.dialogPaused && state.subtitle) {
+    if ((state.subtitleAge || 0) >= 0.16) advanceDialogue();
+    return;
+  }
   if (!startIfTitleOrAdvanceCard()) {
-    // Tapping the screen directly in Silo mode also jumps? No — keep buttons crisp, only advance overlays/title!
+    // Tapping directly on a Vending Machine, Slot Machine, or knickknack on mobile interacts (or buzzes "WALK CLOSER!")
+    const t = e.changedTouches && e.changedTouches[0];
+    if (t) tryClickPropAtClientPoint(t.clientX, t.clientY);
   }
 }, { passive: false });
 

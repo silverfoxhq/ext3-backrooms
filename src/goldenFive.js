@@ -9,6 +9,11 @@ export const CRATE_STYLES = {
   3: { name: "CAPACITOR BOX", body: "#3c5472", lid: "#5a7ca2", tape: "#5ceeff", shard: ["#5ceeff", "#9ceeff", "#ffe848"] },
   4: { name: "FILE BANKER", body: "#d2d8de", lid: "#eef4fa", tape: "#ff6892", shard: ["#eef4fa", "#a8c4d8", "#ffe866"] },
   5: { name: "VELVET HATBOX", body: "#8c223c", lid: "#bd3456", tape: "#ffe266", shard: ["#bd3456", "#ffe266", "#ff92b8"] },
+  6: { name: "FUSE BOX", body: "#262c38", lid: "#3e485c", tape: "#74ff9e", shard: ["#74ff9e", "#ffe848", "#687892"] },
+  7: { name: "DRIFTWOOD CHEST", body: "#5c4a38", lid: "#846c54", tape: "#62f4ff", shard: ["#846c54", "#62f4ff", "#ffe296"] },
+  8: { name: "GEODE CRATE", body: "#3e4a44", lid: "#5e7268", tape: "#52ffba", shard: ["#52ffba", "#88ffd4", "#a8c2b6"] },
+  9: { name: "MOVING BOX", body: "#a6845a", lid: "#c8a476", tape: "#ff88c2", shard: ["#c8a476", "#ff88c2", "#ffe87a"] },
+  10: { name: "APPLE BUSHEL", body: "#b87432", lid: "#dc9a50", tape: "#ff5454", shard: ["#dc9a50", "#ff5454", "#ffe268"] },
 };
 
 export const LOBBY_PA_LINES = [

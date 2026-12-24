@@ -818,8 +818,8 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     }
   }
 
-  // GOLDEN FIVE (LV00–LV05): SMASHABLE THEMED CRATES & BESPOKE SIGNATURE LANDMARKS!
-  if (levelConfig.num <= 5) {
+  // GOLDEN TEN (LV00–LV10): SMASHABLE THEMED CRATES & BESPOKE SIGNATURE LANDMARKS!
+  if (levelConfig.num <= 10) {
     const crateStyle = CRATE_STYLES[levelConfig.num] || CRATE_STYLES[0];
     for (const r of gadgetPool) {
       if (r.role === "exit") continue;

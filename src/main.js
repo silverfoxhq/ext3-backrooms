@@ -4123,10 +4123,10 @@ function update(dt) {
     const walkmanMult = state.storyFlags && state.storyFlags.walkmanBuff ? 1.35 : 1.0;
     const chargeRate = (levelRuleId === "voltage" ? 65.0 : 50.0) * walkmanMult;
     pl.battery = Math.min(100, pl.battery + dt * chargeRate);
-    if (!wasFull && pl.crankSfxCd <= 0) {
-      pl.crankSfxCd = 0.28;
-      audio.playCrank();
-      triggerHaptic("crank");
+    if (pl.crankSfxCd <= 0) {
+      pl.crankSfxCd = wasFull ? 0.38 : 0.24;
+      audio.playCrank(wasFull);
+      if (!wasFull) triggerHaptic("crank");
     }
     state.tutorial.lightHeld += dt;
     if (state.tutorial.lightHeld >= 0.75) completeTutorialStep("flashlight");
@@ -7136,12 +7136,14 @@ bindTapButton(btnTouchTreat, () => triggerDogTreat());
 if (btnTouchLight) {
   btnTouchLight.addEventListener("touchstart", (e) => {
     e.preventDefault();
+    audio.unlock();
     startIfTitleOrAdvanceCard();
     const t = e.changedTouches[0];
     if (!t) return;
     touchInput.crankTouchId = t.identifier;
     touchInput.cranking = true;
     btnTouchLight.classList.add("pressed");
+    if (state.player) state.player.crankSfxCd = 0;
   }, { passive: false });
   btnTouchLight.addEventListener("touchend", (e) => {
     e.preventDefault();

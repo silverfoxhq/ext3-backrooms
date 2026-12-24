@@ -7,6 +7,7 @@ import { ROOM_COLS, ROOM_ROWS, TILE, TILE_SIZE } from "./dungeon.js";
 import { THEME_FAMILIES } from "./levels.js";
 import { getComboRank, VHS_MODS } from "./overdrive.js";
 import { getEquippedSkin } from "./phase2.js";
+import { drawArchitecturalShading, drawFloorNoveltyProps } from "./floorCharacter.js";
 
 export const BASE_W = 384;
 export const BASE_H = 288;
@@ -64,6 +65,8 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
   } else {
     drawFloorAndHazards(ctx, room, pal, theme, time, floorStyle, isElectricWater);
     drawRoomDecor(ctx, room, pal, theme, time);
+    drawArchitecturalShading(ctx, room, cfg, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+    drawFloorNoveltyProps(ctx, room, cfg, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
   }
 
   // 3. Recessed Glowing Doorways
@@ -1083,6 +1086,35 @@ function drawLightingAndFlashlight(ctx, room, pal, theme, state, time) {
       darkCtx.fillStyle = wg;
       darkCtx.beginPath();
       darkCtx.arc(wx, wy, 46, 0, Math.PI * 2);
+      darkCtx.fill();
+    }
+
+    // Lived-in Floor Light Sources punch atmospheric light pockets through LV06/LV08 darkness!
+    const curFl = cfg ? cfg.num : -1;
+    if (curFl === 8 && !room.specialRoom) {
+      // Glowing emerald cave mushrooms (bottom-left) + crackling explorer campfire (bottom-right)!
+      for (const [lx, ly, lr] of [
+        [ROOM_OX + 30, ROOM_OY + ROOM_H - 28, 38],
+        [ROOM_OX + ROOM_W - 34, ROOM_OY + ROOM_H - 26, 48],
+      ]) {
+        const cg = darkCtx.createRadialGradient(lx, ly, 4, lx, ly, lr);
+        cg.addColorStop(0, "rgba(255,255,255,0.92)");
+        cg.addColorStop(1, "rgba(255,255,255,0)");
+        darkCtx.fillStyle = cg;
+        darkCtx.beginPath();
+        darkCtx.arc(lx, ly, lr, 0, Math.PI * 2);
+        darkCtx.fill();
+      }
+    } else if (curFl === 6 && !room.specialRoom) {
+      const h6 = ((room.gx * 73856093) ^ (room.gy * 19349663) ^ (23 * 83492791)) >>> 0;
+      const lx = ROOM_OX + 52 + (h6 % 3) * 80;
+      const ly = ROOM_OY + ROOM_H - 34;
+      const gg = darkCtx.createRadialGradient(lx, ly, 3, lx, ly, 32);
+      gg.addColorStop(0, "rgba(255,255,255,0.86)");
+      gg.addColorStop(1, "rgba(255,255,255,0)");
+      darkCtx.fillStyle = gg;
+      darkCtx.beginPath();
+      darkCtx.arc(lx, ly, 32, 0, Math.PI * 2);
       darkCtx.fill();
     }
 

@@ -1255,33 +1255,58 @@ export class LiminalAudio {
     });
   }
 
-  playCrank() {
-    if (!this.started || this.muted) return;
+  playCrank(sustained = false) {
+    if (this.muted) return;
+    if (!this.started) this.unlock();
+    if (!this.ctx) return;
+    if (this.ctx.state === "suspended") {
+      try { this.ctx.resume(); } catch {}
+    }
     const now = this.ctx.currentTime;
-    // Tactile multi-tooth mechanical hand-crank ratchet + dynamo coil whir!
-    [0, 0.045, 0.09].forEach((off, i) => {
-      const src = this.ctx.createBufferSource();
-      src.buffer = this.pinkBuf;
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.setValueAtTime(2200 + i * 320, now + off);
-      bp.Q.value = 4.5;
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.11, now + off);
-      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.03);
-      src.connect(bp);
-      bp.connect(g);
-      g.connect(this.master);
-      src.start(now + off, Math.random() * 2, 0.035);
+    // Crisp tactile multi-tooth mechanical hand-crank ratchet + dynamo coil whir (audible on phone speakers too!)
+    const vol = sustained ? 0.52 : 1.0;
+    const clicks = sustained ? [0, 0.06] : [0, 0.042, 0.084];
+    clicks.forEach((off, i) => {
+      if (this.pinkBuf) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.pinkBuf;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(1950 + i * 340, now + off);
+        bp.Q.value = 2.6;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.24 * vol, now + off);
+        g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.036);
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(this.master);
+        src.start(now + off, Math.random() * 1.8, 0.04);
+      }
+      // Mechanical gear tooth tick oscillator (cuts cleanly through phone speakers!)
+      const tick = this.ctx.createOscillator();
+      const tg = this.ctx.createGain();
+      tick.type = "square";
+      tick.frequency.setValueAtTime(920 + i * 190, now + off);
+      tick.frequency.exponentialRampToValueAtTime(340, now + off + 0.022);
+      tg.gain.setValueAtTime(0.075 * vol, now + off);
+      tg.gain.exponentialRampToValueAtTime(0.001, now + off + 0.025);
+      tick.connect(tg);
+      tg.connect(this.master);
+      tick.start(now + off);
+      tick.stop(now + off + 0.028);
     });
     const whir = this.ctx.createOscillator();
     const wg = this.ctx.createGain();
-    whir.type = "triangle";
-    whir.frequency.setValueAtTime(280, now);
-    whir.frequency.linearRampToValueAtTime(480, now + 0.14);
-    wg.gain.setValueAtTime(0.045, now);
+    whir.type = "sawtooth";
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 980;
+    whir.frequency.setValueAtTime(sustained ? 410 : 250, now);
+    whir.frequency.linearRampToValueAtTime(sustained ? 450 : 490, now + 0.14);
+    wg.gain.setValueAtTime(0.08 * vol, now);
     wg.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-    whir.connect(wg);
+    whir.connect(lp);
+    lp.connect(wg);
     wg.connect(this.master);
     whir.start(now);
     whir.stop(now + 0.17);

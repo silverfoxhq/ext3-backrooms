@@ -1319,16 +1319,17 @@ function syncDialogUI(deckBottomCssPx = null) {
     }
   }
 
+  const isTouch = Boolean(touchInput && touchInput.active);
   const desiredHint = showChoices
-    ? "PICK A RESPONSE (KEYS [1]-[3] OR TAP)"
+    ? (isTouch ? "TAP A RESPONSE" : "PICK A RESPONSE (KEYS [1]-[3] OR CLICK)")
     : !typingDone
-    ? "TAP / [E] / SPACE TO SKIP TYPEWRITER ▶▶"
+    ? (isTouch ? "TAP TO SKIP ▶▶" : "CLICK / [E] / SPACE TO SKIP ▶▶")
     : state.dialogQueue && state.dialogQueue.length > 0
-    ? `⏸ ACTION PAUSED • TAP / [E] / SPACE FOR NEXT (${state.dialogQueue.length} LEFT) ▶`
+    ? (isTouch ? `⏸ PAUSED • TAP FOR NEXT (${state.dialogQueue.length} LEFT) ▶` : `⏸ PAUSED • [E] / SPACE FOR NEXT (${state.dialogQueue.length} LEFT) ▶`)
     : state.dialogPaused
-    ? "⏸ ACTION PAUSED • TAP / [E] / SPACE TO CONTINUE"
+    ? (isTouch ? "⏸ PAUSED • TAP TO CONTINUE" : "⏸ PAUSED • [E] / SPACE TO CONTINUE")
     : state.subtitleSticky
-    ? "SAFE ROOM • TAP / [E] TO DISMISS (SAVED IN 📜 LOG)"
+    ? (isTouch ? "TAP TO DISMISS • SAVED IN 📜 LOG" : "CLICK / [E] TO DISMISS • SAVED IN 📜 LOG")
     : "AUTO-CLEARS ON RUN • SAVED IN 📜 LOG";
 
   if (state.subtitleSticky !== lastDialogSticky || crtDialogHintEl.textContent !== desiredHint) {
@@ -5822,7 +5823,7 @@ function applyTouchMode(mode) {
   document.body.classList.toggle("touch-mode", enable);
   state.tutorial.steps = enable ? TOUCH_TUTORIAL_STEPS : TUTORIAL_STEPS;
   if (btnPauseTouch) {
-    btnPauseTouch.textContent = `TOUCH PAD: ${mode.toUpperCase()}`;
+    btnPauseTouch.textContent = `TOUCH: ${mode.toUpperCase()}`;
   }
   if (!enable) resetTouchState();
   // Re-fit WebGL CRT canvas cleanly after layout shift
@@ -6008,10 +6009,22 @@ function syncTouchUI() {
 }
 
 function syncMuteLabels() {
-  const txt = audio.muted ? "AUDIO: OFF" : "AUDIO: ON";
-  btnMute.textContent = txt;
+  const txt = audio.muted ? "🔇 AUDIO: OFF" : "🔊 AUDIO: ON";
+  btnMute.textContent = audio.muted ? "AUDIO: OFF" : "AUDIO: ON";
   if (btnPauseMute) btnPauseMute.textContent = txt;
-  if (tBtnMute) tBtnMute.textContent = audio.muted ? "MUTE" : "SFX";
+  const mMute = document.getElementById("m-btn-mute");
+  if (mMute) mMute.textContent = txt;
+  if (tBtnMute) tBtnMute.textContent = audio.muted ? "🔇" : "🔊";
+}
+
+function syncPauseMeta() {
+  const cfg = state.dungeon && state.dungeon.levelConfig;
+  const lvLabel = cfg ? `${cfg.code} ${cfg.name}` : "LV00 THE LOBBY";
+  const subTxt = `${lvLabel} • ${state.tokens || 0}¢ • ★${(state.meta && state.meta.tickets) || 0}`;
+  const dSub = document.getElementById("pause-desktop-sub");
+  const mSub = document.getElementById("pause-mobile-sub");
+  if (dSub) dSub.textContent = subTxt;
+  if (mSub) mSub.textContent = subTxt;
 }
 
 function setPaused(val) {
@@ -6023,6 +6036,7 @@ function setPaused(val) {
     resetTouchState();
     toggleTuner(false);
     syncPauseCheckpointBtn();
+    syncPauseMeta();
   }
 }
 
@@ -6077,15 +6091,50 @@ const btnSummaryFresh = document.getElementById("btn-summary-fresh");
 const btnBezelShop = document.getElementById("btn-bezel-shop");
 
 function syncPauseCheckpointBtn() {
-  if (!btnPauseCheckpoint) return;
+  const mCp = document.getElementById("m-btn-checkpoint");
   const cp = state.checkpoint || loadCheckpoint();
   if (cp && typeof cp.level === "number") {
-    btnPauseCheckpoint.classList.remove("hidden");
-    btnPauseCheckpoint.textContent = `LAST CHECKPOINT (LV${String(cp.level).padStart(2, "0")})`;
+    const lbl = `↺ CHECKPOINT (LV${String(cp.level).padStart(2, "0")})`;
+    if (btnPauseCheckpoint) {
+      btnPauseCheckpoint.classList.remove("hidden");
+      btnPauseCheckpoint.textContent = lbl;
+    }
+    if (mCp) {
+      mCp.classList.remove("hidden");
+      mCp.textContent = lbl;
+    }
   } else {
-    btnPauseCheckpoint.classList.add("hidden");
+    if (btnPauseCheckpoint) btnPauseCheckpoint.classList.add("hidden");
+    if (mCp) mCp.classList.add("hidden");
   }
 }
+
+// Wire Dedicated Mobile Pause Menu Controls & Segmented Tabs!
+const bindMobileProxy = (mobileId, desktopEl) => {
+  const mEl = document.getElementById(mobileId);
+  if (mEl && desktopEl) {
+    mEl.addEventListener("click", () => desktopEl.click());
+  }
+};
+document.querySelectorAll(".pm-tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    const target = tab.dataset.pmTab;
+    document.querySelectorAll(".pm-tab").forEach((t) => t.classList.toggle("active", t === tab));
+    document.querySelectorAll(".pm-panel").forEach((p) => p.classList.toggle("hidden", p.dataset.pmPanel !== target));
+  });
+});
+bindMobileProxy("m-btn-resume", btnResume);
+bindMobileProxy("m-btn-shop", btnPauseShop);
+bindMobileProxy("m-btn-log", document.getElementById("btn-pause-log"));
+bindMobileProxy("m-btn-archive", document.getElementById("btn-pause-archive"));
+bindMobileProxy("m-btn-wardrobe", document.getElementById("btn-pause-wardrobe"));
+bindMobileProxy("m-btn-mute", btnPauseMute);
+bindMobileProxy("m-btn-map", document.getElementById("btn-pause-map"));
+bindMobileProxy("m-btn-intro", document.getElementById("btn-pause-intro"));
+bindMobileProxy("m-btn-new", btnPauseNew);
+bindMobileProxy("m-btn-tut", btnReplayTut);
+bindMobileProxy("m-btn-checkpoint", btnPauseCheckpoint);
+bindMobileProxy("m-btn-restart", btnPauseRestart);
 
 if (btnPauseCheckpoint) {
   btnPauseCheckpoint.addEventListener("click", () => {
@@ -7589,6 +7638,9 @@ if (preview) {
       nextLevel: 6,
     };
     syncDescentUI();
+  } else if (preview === "pause") {
+    state.tutorial.active = false;
+    setPaused(true);
   }
 }
 

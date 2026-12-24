@@ -2657,35 +2657,36 @@ export function renderCRTOSD(ctx, state, time) {
   const apexInRoom = apexList.find((a) => a.roomKey === roomKey);
 
   ctx.save();
-  // Top-left amber CRT Input Channel + Level Title
-  ctx.fillStyle = "rgba(8, 6, 16, 0.64)";
-  ctx.fillRect(20, 10, 214, 24);
+  // Top-left amber CRT Input Channel + Level Title (cleanly spaced clear of right score pill!)
+  ctx.fillStyle = "rgba(8, 6, 16, 0.72)";
+  ctx.fillRect(18, 10, 204, 24);
 
   ctx.font = "bold 11px monospace";
   ctx.textAlign = "left";
   ctx.fillStyle = "rgba(255, 96, 16, 0.65)";
-  ctx.fillText("EXT3", 25, 22);
+  ctx.fillText("EXT3", 23, 22);
   ctx.fillStyle = "#ffca42";
-  ctx.fillText("EXT3", 24, 21);
+  ctx.fillText("EXT3", 22, 21);
 
   ctx.font = "bold 8px monospace";
   ctx.fillStyle = "#ffe8ab";
-  ctx.fillText(`${cfg.code} ${cfg.name.slice(0, 18)}`, 58, 20);
+  ctx.fillText(`${cfg.code} ${cfg.name.slice(0, 17)}`, 56, 20);
 
   // Second line: room ID + hazard warning (flashes red if Apex Stalker is here!)
-  ctx.font = "bold 7px monospace";
+  ctx.font = "bold 6.8px monospace";
   if (apexInRoom) {
     ctx.fillStyle = Math.floor(time * 8) % 2 === 0 ? "#ff3b28" : "#ffe266";
-    ctx.fillText(`${room.id} // !! ${apexInRoom.name || "BIG BAD"} - RUN !!`, 24, 31);
+    ctx.fillText(`${room.id} // !! ${apexInRoom.name || "BIG BAD"} - RUN !!`, 22, 31);
   } else {
     ctx.fillStyle = room.isDark ? "#66e8ff" : "#d8c4ff";
-    ctx.fillText(`${room.id} // ${room.hazardTag}${room.isDark ? " [HOLD F]" : ""}`, 24, 31);
+    const anShort = state.dungeon && state.dungeon.anomaly ? ` • ${state.dungeon.anomaly.code.replace(/^[^\w]+/, "")}` : "";
+    ctx.fillText(`${room.id} // ${room.hazardTag}${room.isDark ? " [HOLD F]" : anShort}`.slice(0, 34), 22, 31);
   }
 
-  // Blinking REC dot
+  // Blinking REC dot neatly inside top-left card right edge (zero overlap with score pill!)
   if (Math.floor(time * 2) % 2 === 0) {
     ctx.fillStyle = "#ff3b28";
-    ctx.fillRect(224, 14, 5, 5);
+    ctx.fillRect(212, 14, 4.5, 4.5);
   }
 
   // Bottom Survival HUD: Hearts + Clear 3-VHS Objective Slots + Sanity + Crank Light + Poodle Treats!
@@ -2777,15 +2778,15 @@ export function renderCRTOSD(ctx, state, time) {
   ctx.fillRect(122, BASE_H - 19, Math.round(48 * batPct), 6);
 
   ctx.fillStyle = "rgba(255, 232, 168, 0.85)";
-  ctx.font = "bold 7px monospace";
+  ctx.font = "bold 6.8px monospace";
   const hasDog = !!(dog && dog.rescued);
-  ctx.fillText(
+  const rightHint =
     room.mode === "sidescroll"
-      ? (upgs.spring_boots ? "[SHIFT/W] 2xJUMP  [E] USE" : "[SHIFT/W] JUMP  [E] USE")
-      : (hasDog ? "HOLD [F] LIGHT  [E] USE  [T] PUP" : "HOLD [F] LIGHT  [SPACE] PULSE  [E] USE"),
-    178,
-    BASE_H - 13
-  );
+      ? (upgs.spring_boots ? "[W/SHIFT] 2xJUMP  [E] USE" : "[W/SHIFT] JUMP  [E] USE")
+      : hasDog
+      ? "[F] LIGHT  [SPACE] PULSE  [T] PUP"
+      : "[F] LIGHT  [SPACE] PULSE  [E] USE";
+  ctx.fillText(rightHint, 178, BASE_H - 13);
 
   // Top-right Minimap (with blinking red Apex Stalker sonar dot!)
   drawMinimap(ctx, state, time);
@@ -2812,58 +2813,47 @@ export function renderCRTOSD(ctx, state, time) {
   const comboRank = state.combo ? getComboRank(state.combo.count) : { mult: 1, label: "" };
   ctx.font = "bold 6.8px monospace";
   ctx.textAlign = "right";
-  ctx.fillStyle = "rgba(8, 6, 18, 0.82)";
-  ctx.fillRect(BASE_W - 156, 11, 58, 12);
+  ctx.fillStyle = "rgba(8, 6, 18, 0.78)";
+  ctx.fillRect(BASE_W - 154, 10, 56, 24);
   ctx.fillStyle = "#ffd84d";
   ctx.fillText(`¢${state.tokens || 0} ★${(state.meta && state.meta.tickets) || 0}`, BASE_W - 101, 20);
-  // Live Arcade Score + Floor Anomaly Pill!
+  // Live Arcade Score tucked cleanly inside the unified top-right telemetry box!
   const scoreVal = (state.runStats && state.runStats.score) || 0;
-  ctx.fillStyle = "rgba(8, 6, 18, 0.84)";
-  ctx.fillRect(BASE_W - 156, 24, 58, 10);
   ctx.font = "bold 5.8px monospace";
   ctx.fillStyle = comboRank.mult >= 2 ? comboRank.color : "#8cf6ff";
-  ctx.fillText(comboRank.mult >= 2 ? `x${comboRank.mult} ${scoreVal}` : `SCR ${scoreVal}`, BASE_W - 101, 31.2);
-  if (state.dungeon && state.dungeon.anomaly && room.specialRoom !== "bright_oaks" && room.specialRoom !== "anime_shrine") {
-    const an = state.dungeon.anomaly;
-    ctx.textAlign = "left";
-    ctx.font = "bold 5.5px monospace";
-    const aw = Math.ceil(ctx.measureText(an.code).width) + 8;
-    ctx.fillStyle = "rgba(8, 6, 18, 0.84)";
-    ctx.fillRect(20, 36, aw, 8.5);
-    ctx.fillStyle = an.color;
-    ctx.fillText(an.code, 24, 42.3);
-  }
+  ctx.fillText(comboRank.mult >= 2 ? `x${comboRank.mult} ${scoreVal}` : `SCR ${scoreVal}`, BASE_W - 101, 30.5);
   const ownedCodes = VHS_MODS.filter((m) => state.vhsMods && state.vhsMods[m.id]).slice(0, 4);
   if (ownedCodes.length > 0) {
     ctx.textAlign = "left";
-    ctx.font = "bold 6px monospace";
+    ctx.font = "bold 5.8px monospace";
     let bx = 18;
     for (const m of ownedCodes) {
       const bw = ctx.measureText(m.code).width + 6;
-      ctx.fillStyle = "rgba(8, 6, 18, 0.84)";
-      ctx.fillRect(bx, 39, bw, 9);
+      ctx.fillStyle = "rgba(8, 6, 18, 0.80)";
+      ctx.fillRect(bx, 37, bw, 8.5);
       ctx.strokeStyle = m.color;
-      ctx.lineWidth = 0.8;
-      ctx.strokeRect(bx + 0.4, 39.4, bw - 0.8, 8.2);
+      ctx.lineWidth = 0.7;
+      ctx.strokeRect(bx + 0.4, 37.4, bw - 0.8, 7.7);
       ctx.fillStyle = m.color;
-      ctx.fillText(m.code, bx + 3, 45.8);
+      ctx.fillText(m.code, bx + 3, 43.4);
       bx += bw + 3;
     }
   }
-  // Compact Floor Bonus Dare Pill (top-center under header — hidden inside Bright Oaks & Anime Shrine so signs/scrolls are 100% unobstructed!)
+  // Compact Floor Bonus Dare Pill (only shown when no owned-mod bar crowds it, or tucked neatly top-right!)
   if (state.floorDare && !state.floorDare.done && state.mode === "playing" && state.feverTimer <= 0 && room.specialRoom !== "bright_oaks" && room.specialRoom !== "anime_shrine") {
     const fd = state.floorDare;
-    const dareTxt = `★ DARE: ${fd.desc} (${fd.progress}/${fd.goal})`;
-    ctx.font = "bold 5.8px monospace";
+    const dareTxt = `★ ${fd.desc} (${fd.progress}/${fd.goal})`;
+    ctx.font = "bold 5.6px monospace";
     ctx.textAlign = "center";
     const dw = ctx.measureText(dareTxt).width + 10;
-    ctx.fillStyle = "rgba(10, 8, 22, 0.82)";
-    ctx.fillRect(Math.round(BASE_W / 2 - dw / 2), 39, Math.round(dw), 9);
-    ctx.strokeStyle = "rgba(255, 226, 88, 0.55)";
+    const dxCenter = ownedCodes.length > 0 ? BASE_W - 104 - dw / 2 : BASE_W / 2;
+    ctx.fillStyle = "rgba(10, 8, 22, 0.76)";
+    ctx.fillRect(Math.round(dxCenter - dw / 2), 37, Math.round(dw), 8.5);
+    ctx.strokeStyle = "rgba(255, 226, 88, 0.44)";
     ctx.lineWidth = 0.7;
-    ctx.strokeRect(Math.round(BASE_W / 2 - dw / 2) + 0.4, 39.4, Math.round(dw) - 0.8, 8.2);
+    ctx.strokeRect(Math.round(dxCenter - dw / 2) + 0.4, 37.4, Math.round(dw) - 0.8, 7.7);
     ctx.fillStyle = "#ffe878";
-    ctx.fillText(dareTxt, BASE_W / 2, 45.8);
+    ctx.fillText(dareTxt, Math.round(dxCenter), 43.4);
   }
   ctx.restore();
 

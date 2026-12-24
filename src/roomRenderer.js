@@ -1090,7 +1090,7 @@ function drawLightingAndFlashlight(ctx, room, pal, theme, state, time) {
     }
 
     // Lived-in Floor Light Sources punch atmospheric light pockets through LV06/LV08 darkness!
-    const curFl = cfg ? cfg.num : -1;
+    const curFl = (state && state.dungeon && state.dungeon.levelConfig) ? state.dungeon.levelConfig.num : -1;
     if (curFl === 8 && !room.specialRoom) {
       // Glowing emerald cave mushrooms (bottom-left) + crackling explorer campfire (bottom-right)!
       for (const [lx, ly, lr] of [

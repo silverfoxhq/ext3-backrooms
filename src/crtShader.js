@@ -30,6 +30,9 @@ uniform float u_bloom;
 uniform float u_tearBoost;
 uniform float u_flash;
 uniform float u_curve;
+uniform float u_rewind;
+uniform float u_degauss;
+uniform float u_power;
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -89,12 +92,44 @@ void main() {
     return;
   }
 
+  // CRT Tube Power-On / Channel-Switch horizontal phosphor beam expansion!
+  float powerFlash = 0.0;
+  if (u_power < 0.995) {
+    float p = clamp(u_power, 0.02, 1.0);
+    float yScale = mix(14.0, 1.0, smoothstep(0.0, 0.85, p));
+    float xScale = mix(2.2, 1.0, smoothstep(0.0, 0.45, p));
+    vec2 pUv = (uv - 0.5) * vec2(xScale, yScale) + 0.5;
+    if (pUv.x < 0.0 || pUv.x > 1.0 || pUv.y < 0.0 || pUv.y > 1.0) {
+      float lineGlow = exp(-abs(uv.y - 0.5) * (36.0 + p * 40.0)) * (1.0 - p) * 1.3;
+      outColor = vec4(vec3(0.86, 0.96, 1.0) * lineGlow, 1.0);
+      return;
+    }
+    uv = pUv;
+    powerFlash = (1.0 - p) * 0.65;
+  }
+
+  // Authentic Sony Trinitron Electromagnetic DEGAUSS coil warp!
+  vec3 degaussTint = vec3(0.0);
+  if (u_degauss > 0.005) {
+    vec2 dc = uv - 0.5;
+    float dr = length(dc);
+    float phase = dr * 18.0 - (1.0 - u_degauss) * 20.0;
+    float wave = sin(phase) * u_degauss * u_degauss;
+    float twist = cos(phase * 0.7) * u_degauss * 0.028;
+    uv += normalize(dc + vec2(0.0001)) * wave * 0.036 + vec2(-dc.y, dc.x) * twist;
+    uv = clamp(uv, 0.001, 0.999);
+    // Rainbow magnetic purity ring across phosphor mask (vibrant yet legible!)
+    float ring = smoothstep(0.28, 0.0, abs(dr - (1.0 - u_degauss) * 0.95));
+    vec3 magRainbow = 0.5 + 0.5 * cos(phase * 1.4 + vec3(0.0, 2.094, 4.188));
+    degaussTint = magRainbow * (ring * 0.42 + u_degauss * 0.12);
+  }
+
   vec2 centered = uv - 0.5;
   float edgeDist = length(centered * vec2(1.12, 1.08));
   float cornerFactor = smoothstep(0.28, 0.78, edgeDist);
 
   // Analog horizontal sync jitter (gives jagged live-signal teeth!)
-  float glitchPower = clamp(u_glitch * 0.65 + u_tearBoost, 0.0, 1.6);
+  float glitchPower = clamp(u_glitch * 0.65 + u_tearBoost + u_rewind * 0.9, 0.0, 1.8);
   float rowIdx = floor(uv.y * u_srcRes.y);
   float timeStep = floor(u_time * 18.0);
   float rowJitter = (hash11(rowIdx * 0.37 + timeStep * 13.7) - 0.5) * 2.0;
@@ -107,10 +142,22 @@ void main() {
   float burstOn = step(0.86 - u_tearBoost * 0.75, hash11(floor(u_time * 1.9)));
   float activeBand = bandMask * max(burstOn * u_glitch * 0.85, u_tearBoost);
 
-  // Subtle constant jagged teeth on edges + big tear on activeBand
+  // Authentic 1994 VHS High-Speed Rewind white snow tracking lines scrolling upward!
+  float rewSnow = 0.0;
+  float rewOffset = 0.0;
+  if (u_rewind > 0.01) {
+    float r1 = smoothstep(0.036, 0.0, abs(fract(uv.y * 3.0 - u_time * 2.8) - 0.5));
+    float r2 = smoothstep(0.018, 0.0, abs(fract(uv.y * 5.0 - u_time * 4.2 + 0.3) - 0.5));
+    float snowNoise = hash12(vec2(floor(uv.x * u_srcRes.x * 0.75), rowIdx + floor(u_time * 42.0)));
+    rewSnow = (r1 * 0.95 + r2 * 0.65) * u_rewind * (0.45 + snowNoise * 0.85);
+    rewOffset = rowJitter * (r1 * 0.034 + 0.006) * u_rewind;
+  }
+
+  // Subtle constant jagged teeth on edges + big tear on activeBand + rewind tear
   float jagOffset = rowJitter * (0.00055 * (0.35 + u_glitch))
                   + rowJitter * activeBand * 0.022
-                  + sin(uv.y * 190.0 + u_time * 24.0) * activeBand * 0.008;
+                  + sin(uv.y * 190.0 + u_time * 24.0) * activeBand * 0.008
+                  + rewOffset;
 
   vec2 dUv = uv;
   dUv.x = clamp(dUv.x + jagOffset, 0.001, 0.999);
@@ -186,8 +233,16 @@ void main() {
   float humBar = 1.0 + 0.028 * sin(uv.y * 6.2831 - u_time * 2.1);
   col = col * humBar + grain;
 
-  // Damage/pulse flash tint
+  // Damage/pulse flash tint + VHS Rewind Snow + Degauss Magnetic Rainbow + CRT Power Warmup
   col += vec3(1.0, 0.35, 0.25) * u_flash * 0.38;
+  if (rewSnow > 0.01) {
+    col = mix(col, vec3(0.92, 0.97, 1.0), clamp(rewSnow * 0.82, 0.0, 0.88));
+  }
+  if (u_rewind > 0.01) {
+    col = mix(col, col * vec3(0.86, 0.96, 1.12), u_rewind * 0.32);
+  }
+  col += degaussTint;
+  col += vec3(0.88, 0.96, 1.0) * powerFlash;
 
   // Curved glass vignette + faint glass reflection streak
   float vig = smoothstep(1.04, 0.28, edgeDist);
@@ -285,6 +340,9 @@ export class CRTPostProcessor {
       tearBoost: gl.getUniformLocation(prog, "u_tearBoost"),
       flash: gl.getUniformLocation(prog, "u_flash"),
       curve: gl.getUniformLocation(prog, "u_curve"),
+      rewind: gl.getUniformLocation(prog, "u_rewind"),
+      degauss: gl.getUniformLocation(prog, "u_degauss"),
+      power: gl.getUniformLocation(prog, "u_power"),
     };
   }
 
@@ -301,7 +359,7 @@ export class CRTPostProcessor {
     }
   }
 
-  render(sourceCanvas, time, tearBoost = 0, flash = 0, curveAmt = 1.0) {
+  render(sourceCanvas, time, tearBoost = 0, flash = 0, curveAmt = 1.0, rewindAmt = 0, degaussAmt = 0, powerAmt = 1.0) {
     this.resize();
     if (!this.gl) {
       if (this.fallbackCtx) {
@@ -329,6 +387,9 @@ export class CRTPostProcessor {
     gl.uniform1f(this.u.tearBoost, tearBoost);
     gl.uniform1f(this.u.flash, flash);
     gl.uniform1f(this.u.curve, curveAmt);
+    gl.uniform1f(this.u.rewind, rewindAmt);
+    gl.uniform1f(this.u.degauss, degaussAmt);
+    gl.uniform1f(this.u.power, powerAmt);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }

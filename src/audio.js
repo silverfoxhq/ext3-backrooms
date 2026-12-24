@@ -3070,6 +3070,114 @@ export class LiminalAudio {
     });
   }
 
+  playVcrRewind() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // 1) Mechanical VCR solenoid CLUNK!
+    const clunk = this.ctx.createOscillator();
+    const cg = this.ctx.createGain();
+    clunk.type = "triangle";
+    clunk.frequency.setValueAtTime(165, now);
+    clunk.frequency.exponentialRampToValueAtTime(48, now + 0.065);
+    cg.gain.setValueAtTime(0.24, now);
+    cg.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+    clunk.connect(cg); cg.connect(this.master);
+    clunk.start(now); clunk.stop(now + 0.08);
+
+    // 2) High-speed reverse tape motor whirr + pitch-up squeal
+    const motor = this.ctx.createOscillator();
+    const bp = this.ctx.createBiquadFilter();
+    const mg = this.ctx.createGain();
+    motor.type = "sawtooth";
+    motor.frequency.setValueAtTime(260, now + 0.03);
+    motor.frequency.exponentialRampToValueAtTime(1180, now + 0.24);
+    motor.frequency.exponentialRampToValueAtTime(740, now + 0.40);
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(920, now + 0.03);
+    bp.frequency.exponentialRampToValueAtTime(2400, now + 0.25);
+    bp.Q.value = 3.2;
+    mg.gain.setValueAtTime(0.001, now + 0.02);
+    mg.gain.linearRampToValueAtTime(0.14, now + 0.09);
+    mg.gain.exponentialRampToValueAtTime(0.001, now + 0.43);
+    motor.connect(bp); bp.connect(mg); mg.connect(this.master);
+    motor.start(now + 0.02); motor.stop(now + 0.45);
+
+    // 3) Rapid reverse cassette counter reel ticks + end snap!
+    for (let i = 0; i < 6; i++) {
+      const t = now + 0.06 + i * 0.055;
+      const tk = this.ctx.createOscillator();
+      const tg = this.ctx.createGain();
+      tk.type = "square";
+      tk.frequency.setValueAtTime(1400 - i * 95, t);
+      tg.gain.setValueAtTime(0.045, t);
+      tg.gain.exponentialRampToValueAtTime(0.0008, t + 0.022);
+      tk.connect(tg); tg.connect(this.master);
+      tk.start(t); tk.stop(t + 0.025);
+    }
+    const endClunk = this.ctx.createOscillator();
+    const ecg = this.ctx.createGain();
+    endClunk.type = "triangle";
+    endClunk.frequency.setValueAtTime(140, now + 0.39);
+    endClunk.frequency.exponentialRampToValueAtTime(52, now + 0.46);
+    ecg.gain.setValueAtTime(0.20, now + 0.39);
+    ecg.gain.exponentialRampToValueAtTime(0.001, now + 0.47);
+    endClunk.connect(ecg); ecg.connect(this.master);
+    endClunk.start(now + 0.39); endClunk.stop(now + 0.48);
+  }
+
+  playDegauss() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Authentic 1994 Sony Trinitron relay K-TUNK! + resonant 60Hz/120Hz electromagnetic BWOOOONG!
+    const relay = this.ctx.createOscillator();
+    const rg = this.ctx.createGain();
+    relay.type = "square";
+    relay.frequency.setValueAtTime(240, now);
+    relay.frequency.exponentialRampToValueAtTime(62, now + 0.032);
+    rg.gain.setValueAtTime(0.22, now);
+    rg.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+    relay.connect(rg); rg.connect(this.master);
+    relay.start(now); relay.stop(now + 0.045);
+
+    // Dual detuned 60Hz & 120Hz coil swell with metallic thermistor decay
+    [60, 120.8, 181.5, 302].forEach((hz, idx) => {
+      const o = this.ctx.createOscillator();
+      const lp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      o.type = idx < 2 ? "sawtooth" : "triangle";
+      o.frequency.setValueAtTime(hz * 1.18, now + 0.015);
+      o.frequency.exponentialRampToValueAtTime(hz, now + 0.22);
+      o.frequency.linearRampToValueAtTime(hz * 0.96, now + 1.05);
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(980, now + 0.015);
+      lp.frequency.exponentialRampToValueAtTime(190, now + 1.05);
+      const peak = idx === 0 ? 0.19 : idx === 1 ? 0.14 : 0.055;
+      g.gain.setValueAtTime(0.001, now + 0.015);
+      g.gain.linearRampToValueAtTime(peak, now + 0.09);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 1.08);
+      o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + 0.015); o.stop(now + 1.12);
+    });
+  }
+
+  playPhantomTune() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Ethereal 1994 UHF analog dial lock-on chord!
+    [523.25, 659.25, 783.99, 1046.5].forEach((hz, idx) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(hz * 0.94, now + idx * 0.045);
+      o.frequency.exponentialRampToValueAtTime(hz, now + idx * 0.045 + 0.12);
+      g.gain.setValueAtTime(0.001, now + idx * 0.045);
+      g.gain.linearRampToValueAtTime(0.085, now + idx * 0.045 + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.045 + 0.72);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + idx * 0.045); o.stop(now + idx * 0.045 + 0.76);
+    });
+  }
+
   playHotelBell() {
     if (!this.started || this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;

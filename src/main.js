@@ -34,6 +34,16 @@ import {
   SPEAKER_META,
 } from "./story.js";
 import { drawDescentScene, renderDialogMarkup, stripDialogMarkup } from "./descentCanvas.js";
+import {
+  boostVcrRewindCharge,
+  createVcrDeckState,
+  drawVcrOsdOverlay,
+  noteVcrDamage,
+  resetVcrDeckForFloor,
+  triggerDegaussWave,
+  triggerTapeRewind,
+  updateVcrDeck,
+} from "./vcrDeck.js";
 import { detectSpeaker, drawDialogPortrait } from "./portraits.js";
 import { drawIntroScene, INTRO_SEEN_KEY, INTRO_SLIDES } from "./intro.js";
 import {
@@ -578,6 +588,7 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
   state.dungeon = dungeon;
   state.currentRoom = dungeon.rooms.get(dungeon.startKey);
   state.prevRoom = null;
+  resetVcrDeckForFloor(state);
   state.transition = null;
   state.storyCard = null;
   state.tapesCollected = 0;
@@ -1356,8 +1367,8 @@ function syncDialogUI(deckBottomCssPx = null) {
     : state.dialogPaused
     ? (isTouch ? "⏸ PAUSED • TAP TO CONTINUE" : "⏸ PAUSED • [E] / SPACE TO CONTINUE")
     : state.subtitleSticky
-    ? (isTouch ? "TAP TO DISMISS • SAVED IN 📜 LOG" : "CLICK / [E] TO DISMISS • SAVED IN 📜 LOG")
-    : "AUTO-CLEARS ON RUN • SAVED IN 📜 LOG";
+    ? (isTouch ? "TAP TO DISMISS • SAVED IN [≡] LOG" : "CLICK / [E] TO DISMISS • SAVED IN [≡] LOG")
+    : "AUTO-CLEARS ON RUN • SAVED IN [≡] LOG";
 
   if (state.subtitleSticky !== lastDialogSticky || crtDialogHintEl.textContent !== desiredHint) {
     crtDialogEl.classList.toggle("sticky", state.subtitleSticky);
@@ -1821,6 +1832,7 @@ function damagePlayer(amount = 1, msg = null) {
     return;
   }
 
+  noteVcrDamage(state, pl.hp);
   pl.hp -= amount;
   if (state.floorMetrics) state.floorMetrics.damage += amount;
   pl.invuln = 1.5;
@@ -1893,6 +1905,8 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
     triggerHaptic("vhs");
     state.shake = Math.max(state.shake, 5.5);
     state.tearBoost = Math.max(state.tearBoost, 0.72);
+    if (state.vcr) state.vcr.degaussFx = 1.0;
+    audio.playDegauss();
     spawnParticles(tv.x, tv.y, ["#ff3e68", "#ffe848", "#62f4ff", "#ffffff"], 28, 96);
     spawnPopup(tv.x, tv.y - 12, "DECOY SMASHED!! +14★", "#ff4c6a");
     awardTokens(6, tv.x - 8, tv.y);
@@ -2157,6 +2171,11 @@ function triggerPulse() {
   const maxR = Math.round((hasSoda ? 84 : 58) * (overclock ? 1.38 : 1.0) * feverScale);
 
   firePulseAt(pl.x, pl.y, maxR, false);
+
+  // TRINITRON OVERCHARGE: Pulsing with a FULL (>=95%) Crank Flashlight automatically fires a FREE DEGAUSS WAVE!
+  if (pl.battery >= 95 && (!state.vcr || (state.vcr.degaussCd || 0) <= 0)) {
+    doDegaussWave(true);
+  }
 
   // SUB-80 (BASS DROP ECHO): Queue a delayed seismic 2nd shockwave 0.42s later!
   if (state.vhsMods.bass_drop) {
@@ -3979,6 +3998,7 @@ function update(dt) {
   state.tearBoost = Math.max(0, state.tearBoost - dt * 1.45);
   state.flash = Math.max(0, state.flash - dt * 3.2);
   state.shake = Math.max(0, (state.shake || 0) - dt * 22);
+  const vcrIsRewinding = updateVcrDeck(dt, state, audio, getVcrHelpers());
   if (state.subtitle && !state.paused) {
     state.subtitleAge = (state.subtitleAge || 0) + dt;
     // Undertale/Deltarune Typewriter Tick + Per-Character Voice Blips!
@@ -4049,6 +4069,7 @@ function update(dt) {
     state.hitstop = Math.max(0, state.hitstop - dt);
     return;
   }
+  if (vcrIsRewinding) return;
   state.elapsed += dt;
   if (state.feverTimer > 0) {
     state.feverTimer = Math.max(0, state.feverTimer - dt);
@@ -5263,6 +5284,7 @@ function update(dt) {
         spawnParticles(p.x, p.y, ["#ffe494", "#ff9b42", "#ffffff"], 12, 58);
       } else {
         state.tapesCollected++;
+        boostVcrRewindCharge(state, 0.45);
         if (state.floorMetrics) state.floorMetrics.sinceTape = 0;
         state.tapeWayfinderDir = null;
         state.runStats.tapes = (state.runStats.tapes || 0) + 1;
@@ -5833,28 +5855,38 @@ function render(time) {
 
     // Crisp portrait-native CRT OSD (HUD hugs right under top pills; subtitles render in crisp Retina DOM!)
     renderPortraitCRTOSD(portCtx, state, time, portW, portH, { hudTopY, viewTop, deckTopY });
+    drawVcrOsdOverlay(portCtx, state, time, 0, viewTop, portW, viewH);
 
     // Lighter blur & chroma split on small vertical mobile screens so HUD & pixel art stay razor-sharp!
     const savedBlur = crt.params.edgeBlur;
     const savedChroma = crt.params.chroma;
     crt.params.edgeBlur = savedBlur * 0.42;
     crt.params.chroma = savedChroma * 0.45;
-    crt.render(portCanvas, time, state.tearBoost, state.flash, 0.16);
+    const vcr = state.vcr || {};
+    crt.render(portCanvas, time, state.tearBoost, state.flash, 0.16, vcr.rewindFx || 0, vcr.degaussFx || 0, vcr.powerFx ?? 1.0);
     crt.params.edgeBlur = savedBlur;
     crt.params.chroma = savedChroma;
   } else {
     renderCRTOSD(bufCtx, state, time);
+    drawVcrOsdOverlay(bufCtx, state, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+    const vcr = state.vcr || {};
     if (outCanvas.width !== BASE_W || outCanvas.height !== BASE_H) {
       outCtx.imageSmoothingEnabled = false;
       outCtx.clearRect(0, 0, outCanvas.width, outCanvas.height);
       outCtx.drawImage(bufCanvas, 0, 0, outCanvas.width, outCanvas.height);
-      crt.render(outCanvas, time, state.tearBoost, state.flash, 1.0);
+      crt.render(outCanvas, time, state.tearBoost, state.flash, 1.0, vcr.rewindFx || 0, vcr.degaussFx || 0, vcr.powerFx ?? 1.0);
     } else {
-      crt.render(bufCanvas, time, state.tearBoost, state.flash, 1.0);
+      crt.render(bufCanvas, time, state.tearBoost, state.flash, 1.0, vcr.rewindFx || 0, vcr.degaussFx || 0, vcr.powerFx ?? 1.0);
     }
   }
 
-  if (touchInput.active) syncTouchUI();
+  if (touchInput.active) {
+    syncTouchUI();
+  } else if (btnBezelDegauss && state.vcr) {
+    const degReady = (state.vcr.degaussCd || 0) <= 0.05;
+    btnBezelDegauss.classList.toggle("degauss-ready", degReady);
+    btnBezelDegauss.textContent = degReady ? "[◎] DEGAUSS [G]" : `[◎] COIL ${Math.ceil(state.vcr.degaussCd)}s`;
+  }
   if (lastDialogVisible && crtDialogPortraitEl) {
     const isTypingNow = (state.dialogCharPos || 0) < (state.dialogPlainLen || 0);
     drawDialogPortrait(crtDialogPortraitEl, state.subtitleSpeaker || "hazmat", time, isTypingNow, state.dialogMood || "normal");
@@ -5915,6 +5947,22 @@ const tBtnTuner = document.getElementById("t-btn-tuner");
 const tBtnLvlPrev = document.getElementById("t-btn-lvl-prev");
 const tBtnLvlNext = document.getElementById("t-btn-lvl-next");
 const tBtnMute = document.getElementById("t-btn-mute");
+const tBtnRew = document.getElementById("t-btn-rew");
+const btnBezelDegauss = document.getElementById("btn-bezel-degauss");
+const mBtnDegauss = document.getElementById("m-btn-degauss");
+const mBtnRew = document.getElementById("m-btn-rew");
+
+function getVcrHelpers() {
+  return { spawnPopup, showSubtitle, triggerHaptic };
+}
+
+function doTapeRewind() {
+  return triggerTapeRewind(state, audio, getVcrHelpers());
+}
+
+function doDegaussWave(freeTrigger = false) {
+  return triggerDegaussWave(state, audio, getVcrHelpers(), freeTrigger);
+}
 
 const stickRing = stickZone ? stickZone.querySelector(".stick-ring") : null;
 let stickOriginX = 0;
@@ -6139,6 +6187,18 @@ function syncTouchUI() {
   }
   if (tBtnPause) {
     tBtnPause.textContent = canUpgradeShop ? "▌▌ PAUSE ★" : "▌▌ PAUSE";
+  }
+  if (state.vcr) {
+    const rewReady = (state.vcr.charge || 0) >= 0.99;
+    const degReady = (state.vcr.degaussCd || 0) <= 0.05;
+    if (tBtnRew) {
+      tBtnRew.classList.toggle("rew-ready", rewReady);
+      tBtnRew.textContent = rewReady ? "<< REW" : `<< ${Math.round((state.vcr.charge || 0) * 100)}%`;
+    }
+    if (btnBezelDegauss) {
+      btnBezelDegauss.classList.toggle("degauss-ready", degReady);
+      btnBezelDegauss.textContent = degReady ? "[◎] DEGAUSS [G]" : `[◎] COIL ${Math.ceil(state.vcr.degaussCd)}s`;
+    }
   }
 
   // Live Mysterious Treats / Poodle Button (ZERO spoilers before Level 03 rescue!)
@@ -6871,6 +6931,8 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "ShiftLeft" || e.code === "ShiftRight") triggerDash();
   if (e.code === "KeyE") triggerInteract();
   if (e.code === "KeyT") triggerDogTreat();
+  if (e.code === "KeyQ") doTapeRewind();
+  if (e.code === "KeyG") doDegaussWave(false);
   if (e.code === "BracketLeft") tryJumpToLevel(state.dungeon.floorNum - 1);
   if (e.code === "BracketRight") tryJumpToLevel(state.dungeon.floorNum + 1);
 });
@@ -7265,6 +7327,33 @@ if (tBtnMute) {
   });
 }
 
+if (tBtnRew) {
+  tBtnRew.addEventListener("click", () => {
+    audio.unlock();
+    doTapeRewind();
+  });
+}
+if (btnBezelDegauss) {
+  btnBezelDegauss.addEventListener("click", () => {
+    audio.unlock();
+    doDegaussWave(false);
+  });
+}
+if (mBtnDegauss) {
+  mBtnDegauss.addEventListener("click", () => {
+    audio.unlock();
+    setPaused(false);
+    doDegaussWave(false);
+  });
+}
+if (mBtnRew) {
+  mBtnRew.addEventListener("click", () => {
+    audio.unlock();
+    setPaused(false);
+    doTapeRewind();
+  });
+}
+
 // Auto-activate touch deck on first real touch if in "auto" mode
 window.addEventListener("touchstart", () => {
   audio.unlock();
@@ -7273,7 +7362,7 @@ window.addEventListener("touchstart", () => {
   }
 }, { passive: true });
 
-window.__EXT3__ = { state, crt, startNewRun, getLevelConfig, triggerPulse, triggerCrank, triggerInteract, triggerDogTreat, applyTouchMode };
+window.__EXT3__ = { state, crt, startNewRun, getLevelConfig, triggerPulse, triggerCrank, triggerInteract, triggerDogTreat, triggerTapeRewind: doTapeRewind, triggerDegaussWave: doDegaussWave, applyTouchMode };
 
 // Start on iconic Level 00: THE LOBBY!
 startNewRun(0);

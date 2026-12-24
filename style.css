@@ -3551,6 +3551,24 @@ body.touch-mode .dlg-choice-tag {
   color: #fce088 !important;
 }
 
+.t-rew {
+  opacity: 0.72;
+  color: #9ba8b4 !important;
+}
+
+.t-rew.rew-ready {
+  opacity: 1;
+  border-color: #4dc0be !important;
+  border-left: 4px solid #4dc0be !important;
+  background: #12282d !important;
+  color: #b4f8f4 !important;
+}
+
+#btn-bezel-degauss.degauss-ready {
+  border-color: #c88ce6 !important;
+  color: #f4d6ff !important;
+}
+
 /* Tactile 1994 Handheld Deck Keys (replace glass pills with physical hardware caps) */
 .t-act {
   border-radius: 2px !important;

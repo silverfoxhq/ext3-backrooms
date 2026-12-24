@@ -213,6 +213,8 @@
                   <li><kbd>SHIFT</kbd> <span>Phase Dash over pitfalls &amp; water</span></li>
                   <li><kbd>HOLD F</kbd> / <kbd>R-CLICK</kbd> <span>Crank Flashlight (blinds &amp; repels monsters)</span></li>
                   <li><kbd>E</kbd> <span>Interact (Exit TV, Milo, Gary, Secrets)</span></li>
+                  <li><kbd>Q</kbd> <span><strong>&lt;&lt; REW</strong> Tape Rewind 2.5s (undo hit + static decoy!)</span></li>
+                  <li><kbd>G</kbd> <span><strong>DEGAUSS</strong> CRT Coil (unmasks Mimics, tunes B-Sides!)</span></li>
                   <li><kbd>T</kbd> <span>Pocket Treats / Biscuit Zoomies</span></li>
                   <li><kbd>1–3</kbd> <span>Pick Dialogue Responses &amp; VHS Drafts</span></li>
                   <li><kbd>M</kbd> <span>Floor Map • <kbd>TAB</kbd> CRT Tuner • <kbd>[</kbd><kbd>]</kbd> Floor</span></li>
@@ -274,7 +276,8 @@
                 <li><strong class="c-cyan">STICK</strong> — Move rooms &amp; climb Silo ladders.</li>
                 <li><strong class="c-red">PULSE</strong> — Attack monsters, shove chairs, smash crates.</li>
                 <li><strong class="c-mint">DASH</strong> — Vault pitfalls &amp; water (jumps in Silos).</li>
-                <li><strong class="c-gold">LIGHT</strong> — Hold to crank beam &amp; blind monsters.</li>
+                <li><strong class="c-gold">LIGHT</strong> — Hold to crank beam (100% + Pulse = Degauss!).</li>
+                <li><strong class="c-cyan">&lt;&lt; REW</strong> — Topbar key rewinds 2.5s &amp; splices away recent hits!</li>
                 <li><strong class="c-pink">GOAL</strong> — Collect 3 VHS Reels &amp; plug into Exit TV.</li>
               </ul>
             </div>
@@ -285,6 +288,8 @@
                 <button id="btn-pause-lefthand" type="button" class="pm-setting-btn">LEFT-HAND: OFF</button>
                 <button id="btn-pause-btnsize" type="button" class="pm-setting-btn">BTN SIZE: STD</button>
                 <button id="t-btn-tuner" type="button" class="pm-setting-btn">CRT TUNER</button>
+                <button id="m-btn-degauss" type="button" class="pm-setting-btn">[◎] DEGAUSS COIL</button>
+                <button id="m-btn-rew" type="button" class="pm-setting-btn">&lt;&lt; REW TAPE</button>
               </div>
               <div class="pm-floor-row">
                 <span class="pm-floor-label">CHANNEL DIAL</span>
@@ -372,6 +377,7 @@
         <div class="controls-hint">
           <button id="btn-bezel-map" type="button">[+] MAP [M]</button>
           <button id="btn-bezel-shop" type="button">[★] SHOP</button>
+          <button id="btn-bezel-degauss" type="button">[◎] DEGAUSS [G]</button>
           <button id="btn-pause" type="button">▌▌ PAUSE [ESC]</button>
           <button id="btn-tuner" type="button">[≡] CRT [TAB]</button>
         </div>
@@ -382,6 +388,7 @@
         <div class="touch-topbar">
           <button id="t-btn-pause" type="button" class="t-util t-pill-primary">▌▌ PAUSE</button>
           <div class="touch-top-right">
+            <button id="t-btn-rew" type="button" class="t-util t-rew rew-ready">&lt;&lt; REW</button>
             <button id="t-btn-map" type="button" class="t-util">[+] MAP</button>
             <button id="t-btn-mute" type="button" class="t-util">SFX</button>
           </div>

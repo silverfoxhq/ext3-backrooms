@@ -8,6 +8,7 @@ import { THEME_FAMILIES } from "./levels.js";
 import { getComboRank, VHS_MODS } from "./overdrive.js";
 import { getEquippedSkin } from "./phase2.js";
 import { drawArchitecturalShading, drawFloorNoveltyProps } from "./floorCharacter.js";
+import { drawVcrRoomFX } from "./vcrDeck.js";
 
 export const BASE_W = 384;
 export const BASE_H = 288;
@@ -349,6 +350,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
   if (room.fakeExitTv) {
     drawFakeExitTv(ctx, room.fakeExitTv, state, time);
   }
+  drawVcrRoomFX(ctx, room, state, time);
   if (state.tapeWayfinderDir && state.tapesCollected < state.totalTapes && room.mode === "topdown") {
     drawTapeCompassArrow(ctx, state.tapeWayfinderDir, time);
   }

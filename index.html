@@ -20,11 +20,32 @@
       <div id="screen-frame">
         <canvas id="gl-canvas"></canvas>
         <button id="btn-minimap-hit" type="button" aria-label="Expand Floor Map" title="Expand Floor Map [M]"></button>
-        <div id="crt-dialog" class="hidden" role="button" tabindex="0" aria-label="Dismiss message">
-          <canvas id="crt-dialog-portrait" width="44" height="44"></canvas>
+        <div id="crt-dialog" class="hidden" role="dialog" tabindex="0" aria-label="Dialogue transmission">
+          <canvas id="crt-dialog-portrait" width="52" height="52"></canvas>
           <div class="crt-dialog-body">
+            <div class="crt-dialog-head">
+              <span id="crt-dialog-speaker" class="crt-dialog-speaker">EXT3 // FIELD LOG</span>
+              <span id="crt-dialog-badge" class="crt-dialog-badge">● REC</span>
+            </div>
             <div id="crt-dialog-text"></div>
-            <div id="crt-dialog-hint">TAP TO DISMISS ×</div>
+            <div id="crt-dialog-choices" class="crt-dialog-choices hidden"></div>
+            <div id="crt-dialog-hint">TAP / [E] TO CONTINUE ▶</div>
+          </div>
+        </div>
+        <div id="descent-overlay" class="hidden" role="dialog" aria-label="Floor Breach Cutscene">
+          <div class="descent-box">
+            <div class="descent-top">
+              <span id="descent-tag" class="descent-tag">BREACH 00 → 01</span>
+              <span id="descent-grade" class="descent-grade">RANK S</span>
+            </div>
+            <canvas id="descent-canvas" width="384" height="156"></canvas>
+            <div id="descent-heading" class="descent-heading">SIGNAL OVERRIDDEN</div>
+            <div id="descent-text" class="descent-text"></div>
+            <div id="descent-bonus" class="descent-bonus"></div>
+            <div class="descent-foot">
+              <span id="descent-next" class="descent-next">NEXT FLOOR</span>
+              <button id="btn-descent-continue" type="button" class="primary-btn descent-btn">CONTINUE ▶</button>
+            </div>
           </div>
         </div>
         <div id="title-overlay" class="hidden" role="dialog" aria-label="EXT3 Title Menu">

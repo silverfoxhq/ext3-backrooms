@@ -2853,16 +2853,49 @@ export class LiminalAudio {
 
   playIntroBlip() {
     // Soft nostalgic Undertale-style typewriter tick!
+    this.playVoiceBlip("hazmat");
+  }
+
+  playVoiceBlip(speaker = "hazmat") {
+    // Undertale/Deltarune per-character typewriter voice synth!
+    if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const profiles = {
+      broadcaster: { type: "sawtooth", base: 148, jitter: 36, gain: 0.048, dur: 0.048, slide: -22 },
+      milo:        { type: "square",   base: 420, jitter: 42, gain: 0.032, dur: 0.036, slide: 18 },
+      poodle:      { type: "sine",     base: 760, jitter: 90, gain: 0.046, dur: 0.032, slide: 80 },
+      gary:        { type: "triangle", base: 195, jitter: 22, gain: 0.056, dur: 0.042, slide: -10 },
+      tape:        { type: "triangle", base: 510, jitter: 25, gain: 0.038, dur: 0.028, slide: 0 },
+      bacteria:    { type: "sawtooth", base: 112, jitter: 34, gain: 0.045, dur: 0.052, slide: -18 },
+      eva01:       { type: "square",   base: 580, jitter: 45, gain: 0.028, dur: 0.034, slide: 24 },
+      hazmat:      { type: "triangle", base: 340, jitter: 28, gain: 0.048, dur: 0.035, slide: 0 },
+    };
+    const p = profiles[speaker] || profiles.hazmat;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = p.type;
+    const f = p.base + (Math.random() - 0.5) * p.jitter;
+    o.frequency.setValueAtTime(f, now);
+    if (p.slide) o.frequency.linearRampToValueAtTime(Math.max(60, f + p.slide), now + p.dur);
+    g.gain.setValueAtTime(p.gain, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + p.dur);
+    o.connect(g); g.connect(this.master);
+    o.start(now); o.stop(now + p.dur + 0.006);
+  }
+
+  playSignalHijack() {
+    // Dramatic crimson VHS rewind screech + power-down drop for Broadcaster twists & LV05 tragedy!
     if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
     const o = this.ctx.createOscillator();
     const g = this.ctx.createGain();
-    o.type = "triangle";
-    o.frequency.setValueAtTime(340 + (Math.random() - 0.5) * 28, now);
-    g.gain.setValueAtTime(0.055, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(640, now);
+    o.frequency.exponentialRampToValueAtTime(72, now + 0.55);
+    g.gain.setValueAtTime(0.14, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
     o.connect(g); g.connect(this.master);
-    o.start(now); o.stop(now + 0.04);
+    o.start(now); o.stop(now + 0.6);
   }
 
   playIntroChord(slideIdx = 0) {

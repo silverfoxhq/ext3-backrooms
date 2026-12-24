@@ -73,47 +73,305 @@ html, body {
   cursor: crosshair;
 }
 
-/* Crisp Retina Retro CRT Dialog Box (Zero WebGL Blur + Deltarune Portrait + Tap-to-Dismiss!) */
+/* Crisp Retina Retro CRT Dialog Box (Undertale/Deltarune Typewriter + Faction Frames + Choices!) */
 #crt-dialog {
   position: absolute;
   left: 50%;
   bottom: 84px;
   transform: translateX(-50%);
-  width: min(92%, 620px);
+  width: min(93%, 648px);
   z-index: 16;
   display: flex;
-  align-items: center;
-  gap: 11px;
-  background: rgba(8, 7, 18, 0.94);
-  border: 1.5px solid rgba(114, 240, 255, 0.78);
+  align-items: flex-start;
+  gap: 12px;
+  background: linear-gradient(180deg, rgba(11, 9, 24, 0.96) 0%, rgba(6, 5, 16, 0.97) 100%);
+  border: 2px solid rgba(114, 240, 255, 0.84);
   border-radius: 10px;
-  padding: 9px 13px 8px;
+  padding: 10px 14px 9px;
   box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.82),
-    0 0 18px rgba(82, 232, 255, 0.24),
-    inset 0 0 0 1px rgba(255, 206, 88, 0.18);
+    0 12px 32px rgba(0, 0, 0, 0.86),
+    0 0 22px rgba(82, 232, 255, 0.28),
+    inset 0 0 0 1px rgba(255, 206, 88, 0.16);
   color: #fff9ee;
   font-family: ui-monospace, "SF Mono", Menlo, Monaco, "Courier New", monospace;
   cursor: pointer;
   pointer-events: auto;
   touch-action: manipulation;
   -webkit-font-smoothing: antialiased;
+  animation: dlgPopIn 0.14s ease-out;
+}
+
+@keyframes dlgPopIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.985); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+/* Faction-colored CRT Dialogue Themes! */
+#crt-dialog.theme-broadcaster {
+  background: linear-gradient(180deg, rgba(28, 6, 18, 0.97) 0%, rgba(14, 3, 10, 0.98) 100%);
+  border-color: rgba(255, 62, 104, 0.95);
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.9),
+    0 0 26px rgba(255, 42, 92, 0.42),
+    inset 0 0 16px rgba(255, 42, 92, 0.14);
+}
+#crt-dialog.theme-milo {
+  border-color: rgba(255, 216, 98, 0.92);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.86), 0 0 22px rgba(255, 204, 72, 0.30);
+}
+#crt-dialog.theme-poodle {
+  border-color: rgba(255, 138, 198, 0.92);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.86), 0 0 22px rgba(255, 128, 192, 0.32);
+}
+#crt-dialog.theme-gary {
+  border-color: rgba(255, 224, 72, 0.88);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.86), 0 0 20px rgba(255, 214, 64, 0.24);
+}
+#crt-dialog.theme-tape {
+  border-color: rgba(98, 244, 255, 0.92);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.86), 0 0 22px rgba(98, 244, 255, 0.32);
+}
+#crt-dialog.theme-eva01 {
+  border-color: rgba(184, 116, 255, 0.92);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.86), 0 0 22px rgba(154, 86, 255, 0.34);
 }
 
 #crt-dialog-portrait {
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
   image-rendering: pixelated;
-  border-radius: 6px;
-  border: 1.5px solid rgba(255, 218, 102, 0.72);
+  border-radius: 7px;
+  border: 1.5px solid rgba(255, 218, 102, 0.78);
   background: #0e0c1d;
-  box-shadow: 0 0 10px rgba(82, 232, 255, 0.22);
+  box-shadow: 0 0 12px rgba(82, 232, 255, 0.24);
+  margin-top: 2px;
+}
+
+#crt-dialog.theme-broadcaster #crt-dialog-portrait {
+  border-color: #ff446e;
+  box-shadow: 0 0 14px rgba(255, 42, 92, 0.52);
 }
 
 .crt-dialog-body {
   flex: 1;
   min-width: 0;
+}
+
+.crt-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+}
+
+.crt-dialog-speaker {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.11em;
+  color: #7cf6ff;
+  text-shadow: 0 0 8px rgba(114, 240, 255, 0.4);
+}
+
+.crt-dialog-badge {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffe278;
+}
+
+#crt-dialog.theme-broadcaster .crt-dialog-badge {
+  background: rgba(255, 42, 88, 0.25);
+  color: #ff6c8e;
+  animation: ledPulse 1.1s ease-in-out infinite;
+}
+
+/* Expressive RPG Inline Text Effects */
+.dlg-accent {
+  font-weight: 900;
+}
+.dlg-shake {
+  display: inline-block;
+  animation: dlgShake 0.14s steps(2) infinite;
+  animation-delay: calc(var(--ci, 0) * -0.025s);
+}
+@keyframes dlgShake {
+  0% { transform: translate(0px, 0px); }
+  25% { transform: translate(-1px, 0.8px); }
+  50% { transform: translate(1px, -0.8px); }
+  75% { transform: translate(-0.6px, -0.8px); }
+  100% { transform: translate(0.8px, 0.6px); }
+}
+.dlg-wave {
+  display: inline-block;
+  animation: dlgWave 1.3s ease-in-out infinite;
+  animation-delay: calc(var(--ci, 0) * -0.08s);
+}
+@keyframes dlgWave {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2.4px); }
+}
+
+/* Interactive Dialogue Choice Buttons */
+.crt-dialog-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+}
+.crt-dialog-choices.hidden {
+  display: none;
+}
+.dlg-choice-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(114, 240, 255, 0.52);
+  background: rgba(20, 26, 48, 0.88);
+  color: #fffaf0;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+}
+.dlg-choice-btn:hover,
+.dlg-choice-btn:focus-visible {
+  background: rgba(42, 62, 98, 0.96);
+  border-color: #ffe258;
+  transform: translateX(3px);
+  outline: none;
+}
+.dlg-choice-tag {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #ffe258;
+  background: rgba(255, 226, 88, 0.14);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+/* Bespoke Floor Descent Cutscene Overlay (Player-Paced Retina Story Card!) */
+#descent-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(4, 3, 10, 0.90);
+  backdrop-filter: blur(4px);
+}
+#descent-overlay.hidden {
+  display: none;
+}
+.descent-box {
+  width: min(94%, 560px);
+  background: linear-gradient(180deg, rgba(16, 12, 28, 0.98) 0%, rgba(8, 6, 16, 0.99) 100%);
+  border: 2px solid rgba(114, 240, 255, 0.78);
+  border-radius: 12px;
+  padding: 13px 16px 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.92), 0 0 32px rgba(92, 238, 255, 0.22);
+  color: #fff8ea;
+  font-family: ui-monospace, "SF Mono", Menlo, Monaco, "Courier New", monospace;
+}
+#descent-overlay.tragedy .descent-box {
+  border-color: #ff3860;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.95), 0 0 38px rgba(255, 42, 88, 0.45);
+}
+.descent-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.descent-tag {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #7cf6ff;
+}
+#descent-overlay.tragedy .descent-tag {
+  color: #ff587a;
+}
+.descent-grade {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 2px 9px;
+  border-radius: 5px;
+  border: 1.5px solid #ffe848;
+  color: #ffe848;
+  background: rgba(255, 232, 72, 0.14);
+  transform: rotate(-3deg);
+}
+#descent-canvas {
+  width: 100%;
+  aspect-ratio: 384 / 156;
+  display: block;
+  border-radius: 7px;
+  image-rendering: pixelated;
+  margin-bottom: 9px;
+}
+.descent-heading {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  color: #ffe268;
+  margin-bottom: 5px;
+}
+#descent-overlay.tragedy .descent-heading {
+  color: #ff5278;
+}
+.descent-text {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.44;
+  color: #fffaf0;
+  white-space: pre-wrap;
+  min-height: 62px;
+}
+.descent-bonus {
+  margin-top: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #74ffaa;
+  letter-spacing: 0.05em;
+}
+.descent-foot {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.descent-next {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #9cecff;
+  flex: 1;
+}
+.descent-btn {
+  flex-shrink: 0;
+  padding: 7px 14px;
+  font-size: 12px;
 }
 
 /* Invisible click/tap hitbox directly over the top-right minimap to expand Floor Blueprint! */
@@ -151,6 +409,21 @@ body.touch-mode #btn-minimap-hit {
   box-shadow:
     0 10px 28px rgba(0, 0, 0, 0.85),
     0 0 20px rgba(255, 206, 86, 0.28);
+}
+#crt-dialog.sticky.theme-broadcaster {
+  border-color: rgba(255, 62, 104, 0.96);
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.9),
+    0 0 28px rgba(255, 42, 92, 0.46),
+    inset 0 0 16px rgba(255, 42, 92, 0.14);
+}
+#crt-dialog.sticky.theme-poodle {
+  border-color: rgba(255, 138, 198, 0.94);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.86), 0 0 24px rgba(255, 128, 192, 0.34);
+}
+#crt-dialog.sticky.theme-tape {
+  border-color: rgba(98, 244, 255, 0.94);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.86), 0 0 24px rgba(98, 244, 255, 0.34);
 }
 
 #crt-dialog-text {

@@ -8,37 +8,37 @@ export const INTRO_SLIDES = [
   {
     id: "culdesac_1994",
     tag: "BRIGHT OAKS BLVD // NOV 1994",
-    text: "Long ago—well, November 1994—a kid on Bright Oaks Blvd jammed a blank VHS tape into Channel EXT3... and accidentally tuned into the space behind the walls.",
+    text: "November 1994. On Bright Oaks Blvd, your friend Milo slid a blank VHS into Channel EXT3... and woke up a parasitic broadcast living behind the static.",
   },
   {
     id: "milo_fall",
-    tag: "SIGNAL BREACH // TAPE #00",
-    text: "That kid was Milo. He dropped his yellow backpack, a cracked Walkman, and three unmarked cassettes right as the garage carpet opened beneath his sneakers.",
+    tag: "SIGNAL BREACH // CH-00",
+    text: "Something smiled back from the glass—THE BROADCASTER. It feeds on 1994 memories, copying people and places onto magnetic tape. It pulled Milo straight through the screen.",
   },
   {
     id: "yellow_hall",
     tag: "LEVEL 00 // THE LOBBY",
-    text: "They called it the Backrooms. Ninety-nine tangled floors of buzzing fluorescent lights, damp yellow carpet, echoing poolrooms, and quiet streets that shouldn't exist.",
+    text: "Ninety-nine endless floors of damp yellow carpet, buzzing tubes, rain-soaked towers, and stolen hometowns. You zipped up a yellow Hazmat Suit and stepped in after him.",
   },
   {
     id: "static_shadow",
-    tag: "SIGNAL WARNING // STAY SHARP",
-    text: "Most things down here just want to be left alone. Some things—tall, wire-thin, humming in red static—never stop listening when your flashlight dies.",
+    tag: "WARNING // STAY IN THE LIGHT",
+    text: "The Broadcaster watches through every Exit TV and decoy screen. Its wire-thin static hounds prowl the dark whenever your crank flashlight starts to fade.",
   },
   {
     id: "three_tapes",
-    tag: "HOW TO ESCAPE EACH FLOOR",
-    text: "Every floor locks your signal until you recover THREE missing VHS tapes and feed them into its glowing Exit CRT TV. Deeper floors hide ancient puzzles & gear.",
+    tag: "WHY YOU COLLECT 3 VHS TAPES",
+    text: "Every floor is locked by THREE stolen Memory Reels. Recover all 3 and jam them into the Exit CRT TV to overload CH-00's signal and punch deeper toward Floor 20's Master Deck.",
   },
   {
     id: "small_friend",
-    tag: "LOST ON FLOOR 03",
-    text: "You aren't the only one trapped in the broadcast. Somewhere down on Floor 03, a tiny shivering black-and-white poodle is still waiting for someone kind...",
+    tag: "LOST ON FLOOR 03 // BISCUIT",
+    text: "You aren't alone. Milo's tiny black-and-white poodle BISCUIT bolted into the static after him—somewhere down on Floor 03, he's still shivering and waiting for a friend...",
   },
   {
     id: "title_slam",
-    tag: "CHANNEL EXT3 // SIGNAL LOCKED",
-    text: "Zip up your Hazmat Suit. Crank your flashlight. Trust the Almond Water—and whatever you do, don't lose the tape.\n\nEXT3 // BACKROOMS 99 — PRESS PLAY.",
+    tag: "CHANNEL EXT3 // RESCUE MISSION",
+    text: "Find Biscuit. Track down Milo. Defy The Broadcaster—and shatter the Master Deck on Floor 20.\n\nEXT3 // BACKROOMS 99 — PRESS PLAY.",
   },
 ];
 

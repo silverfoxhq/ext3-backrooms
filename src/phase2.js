@@ -191,37 +191,37 @@ export const FLASHBACK_TAPES = {
   lv03: [
     {
       scene: "biscuit_lost",
-      tag: "FLASHBACK TAPE // FLOOR 03",
-      text: "The tape flickers back to 1994. A tiny black-and-white poodle chases a rolling VHS cassette straight through a glowing yellow garage door...",
+      tag: "MEMORY REEL // NOVEMBER 1994",
+      text: "The static parts. A tiny black-and-white poodle bolts straight through a glowing blue garage TV—chasing after Milo into the humming yellow dark...",
     },
     {
       scene: "biscuit_found",
-      tag: "FLASHBACK TAPE // REUNITED ♥",
-      text: "Milo dropped a whole trail of peanut-butter treats hoping someone gentle would find Biscuit first.\nBiscuit wags furiously—he's staying by your side for every floor ahead!",
+      tag: "MEMORY REEL // BISCUIT FOUND ♥",
+      text: "Milo left a trail of peanut-butter treats hoping someone kind would reach Biscuit first.\nBiscuit wags furiously—his nose can track Milo straight to Floor 04!",
     },
   ],
   lv10: [
     {
       scene: "memory_splice",
-      tag: "FLASHBACK TAPE // FLOOR 10",
-      text: "Halfway down the reel, the static parts. Bright Oaks Boulevard... Navarre Beach... the hotel hallway...\nChannel EXT3 isn't generating random rooms.",
+      tag: "MEMORY REEL // FLOOR 10",
+      text: "Halfway down the spool, the Broadcaster's secret unravels. Bright Oaks Blvd... Navarre Beach... the Terror Hotel...\nCH-00 isn't inventing worlds—it's hoarding 1994 so nobody ever leaves.",
     },
     {
       scene: "memory_truth",
-      tag: "FLASHBACK TAPE // MILO'S MESSAGE",
-      text: "It's copying home movies off every VHS tape ever fed into the living room VCR.\nKeep climbing toward Floor 20—the Master Tape is waiting at the end of the spool!",
+      tag: "MEMORY REEL // MILO IS STILL AWAKE",
+      text: "Through the golden wheat static, Milo's voice breaks through: \"Gary jammed the repeater! Keep climbing to Floor 20—I'm locked inside the Master Deck!\"",
     },
   ],
   lv20: [
     {
       scene: "finale_1994",
-      tag: "MASTER TAPE // NOVEMBER 1994",
-      text: "The Master Tape clicks into place. Through the glowing cyan glass, you finally see the kid who tuned Channel EXT3 in 1994—and the handwriting on the tape spine is YOURS.",
+      tag: "MASTER DECK SHATTERED // MILO FREED ★",
+      text: "The Master Tape explodes in blinding cyan-gold phosphor! Static unspools like confetti—and Milo tumbles straight out into Biscuit's ecstatic leaps!",
     },
     {
       scene: "finale_unlock",
-      tag: "CHANNEL EXT3 // ALL 99 FLOORS UNLOCKED ★",
-      text: "The signal lock shatters in golden phosphor! Every floor from LV00 to LV99 is now yours to explore—with Biscuit right beside you!",
+      tag: "ALL 99 CHANNELS OPEN // TRUE CORE ON LV99",
+      text: "The Broadcaster's grip shatters across every floor! Levels 00–99 are now unlocked—dive all the way to Floor 99 to eject CH-00's True Core forever!",
     },
   ],
 };

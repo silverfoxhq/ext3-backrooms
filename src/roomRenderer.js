@@ -337,6 +337,15 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
   if (room.hotelBell) {
     drawHotelServiceBell(ctx, room.hotelBell, state, time);
   }
+  if (room.miloCamp) {
+    drawMiloSignalCamp(ctx, room.miloCamp, state, time);
+  }
+  if (room.miloWalkman) {
+    drawMiloWalkmanProp(ctx, room.miloWalkman, state, time);
+  }
+  if (room.fakeExitTv) {
+    drawFakeExitTv(ctx, room.fakeExitTv, state, time);
+  }
   if (state.tapeWayfinderDir && state.tapesCollected < state.totalTapes && room.mode === "topdown") {
     drawTapeCompassArrow(ctx, state.tapeWayfinderDir, time);
   }
@@ -1061,6 +1070,19 @@ function drawLightingAndFlashlight(ctx, room, pal, theme, state, time) {
       darkCtx.fillStyle = eg;
       darkCtx.beginPath();
       darkCtx.arc(ex, ey, er, 0, Math.PI * 2);
+      darkCtx.fill();
+    }
+
+    // Milo's Cracked Walkman glows warm gold in LV06 pitch blackout!
+    if (room.miloWalkman) {
+      const wx = ROOM_OX + room.miloWalkman.x;
+      const wy = ROOM_OY + room.miloWalkman.y;
+      const wg = darkCtx.createRadialGradient(wx, wy, 4, wx, wy, 46);
+      wg.addColorStop(0, "rgba(255,255,255,0.94)");
+      wg.addColorStop(1, "rgba(255,255,255,0)");
+      darkCtx.fillStyle = wg;
+      darkCtx.beginPath();
+      darkCtx.arc(wx, wy, 46, 0, Math.PI * 2);
       darkCtx.fill();
     }
 
@@ -2889,7 +2911,7 @@ export function renderCRTOSD(ctx, state, time) {
   if (state.mode === "title") {
     // live animated Backrooms attract screen behind #title-overlay
   } else if (state.storyCard) {
-    drawStoryCardOverlay(ctx, state.storyCard, time);
+    // Rendered crisply in the Retina #descent-overlay!
   } else if (state.mode === "gameover") {
     drawEndOverlay(ctx, "SIGNAL LOST", "PRESS SPACE OR CLICK TO REWIND", time);
   } else if (state.mode === "victory") {
@@ -3350,31 +3372,7 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
   if (state.mode === "title") {
     // #title-overlay renders interactive menu above live CRT
   } else if (state.storyCard) {
-    const card = state.storyCard;
-    ctx.fillStyle = "rgba(5, 6, 14, 0.88)";
-    ctx.fillRect(0, 0, W, H);
-    const cy = Math.round(H * 0.34);
-    ctx.fillStyle = "rgba(82, 236, 255, 0.08)";
-    ctx.fillRect(10, cy - 20, W - 20, 128);
-    ctx.strokeStyle = "rgba(110, 240, 255, 0.65)";
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(10.5, cy - 19.5, W - 21, 127);
-    ctx.textAlign = "center";
-    ctx.font = "bold 7px monospace";
-    ctx.fillStyle = "#ffca48";
-    ctx.fillText(card.heading.slice(0, 30), W / 2, cy - 4);
-    ctx.font = "bold 7.2px monospace";
-    const lines = wrapTextLines(ctx, card.text, W - 32);
-    lines.forEach((line, i) => {
-      const y = cy + 18 + i * 13;
-      ctx.fillStyle = "#f2fbff";
-      ctx.fillText(line, W / 2, y);
-    });
-    if (Math.floor(time * 2.5) % 2 === 0) {
-      ctx.font = "bold 7px monospace";
-      ctx.fillStyle = "#7cf6ff";
-      ctx.fillText("[ TAP TO CONTINUE ]", W / 2, cy + 96);
-    }
+    // Rendered crisply in the Retina #descent-overlay!
   } else if (state.mode === "gameover" || state.mode === "victory") {
     const title = state.mode === "gameover" ? "SIGNAL LOST" : "ESCAPED LV99";
     const sub = state.mode === "gameover" ? "TAP TO REWIND" : "END OF TAPE — TAP TO REPLAY";
@@ -6537,5 +6535,165 @@ function drawTapeCompassArrow(ctx, dir, time) {
   ctx.fillRect(Math.round(x - tw / 2), Math.round(y - 6), Math.round(tw), 9);
   ctx.fillStyle = "#ffe848";
   ctx.fillText(txt, Math.round(x), Math.round(y + 1));
+  ctx.restore();
+}
+
+// ===== STORY SAGA SET-PIECES: MILO'S LV04 SIGNAL CAMP, LV06 CRACKED WALKMAN, & FAKE EXIT TV! =====
+function drawMiloSignalCamp(ctx, camp, state, time) {
+  ctx.save();
+  const x = ROOM_OX + camp.x;
+  const y = ROOM_OY + camp.y;
+  const close = state.player && Math.hypot(state.player.x - camp.x, state.player.y - camp.y) < 52;
+  const pulse = 0.72 + 0.28 * Math.sin(time * 4.2);
+
+  // Warm amber radio-camp lantern glow
+  const g = ctx.createRadialGradient(x, y - 4, 3, x, y - 4, 42);
+  g.addColorStop(0, `rgba(255, 214, 96, ${0.42 * pulse})`);
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - 42, y - 46, 84, 84);
+
+  // Folding metal radio table + cassette deck
+  ctx.fillStyle = "#2b303c";
+  ctx.fillRect(x - 20, y + 2, 24, 10);
+  ctx.strokeStyle = "#8aa0b8";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - 19.5, y + 2.5, 23, 9);
+  ctx.fillStyle = "#141824";
+  ctx.fillRect(x - 17, y - 4, 16, 7);
+  ctx.fillStyle = Math.sin(time * 8) > 0 ? "#62f4ff" : "#ffe248";
+  ctx.fillRect(x - 14, y - 2, 4, 2);
+  ctx.fillStyle = "#ff4e78";
+  ctx.fillRect(x - 6, y - 2, 2, 2);
+
+  // Animated Pixel Milo waving beside his radio desk!
+  const bob = Math.sin(time * 5.2) * 1.1;
+  const mx = x + 10;
+  const my = y + bob;
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath(); ctx.ellipse(mx, y + 12, 8, 3, 0, 0, Math.PI * 2); ctx.fill();
+  // Jeans & green flannel
+  ctx.fillStyle = "#2b4270";
+  ctx.fillRect(mx - 4, my + 4, 3.5, 7);
+  ctx.fillRect(mx + 0.5, my + 4, 3.5, 7);
+  ctx.fillStyle = "#2e6b48";
+  ctx.fillRect(mx - 6, my - 5, 12, 10);
+  // Yellow Walkman headphones around neck!
+  ctx.fillStyle = "#f2c629";
+  ctx.fillRect(mx - 4, my - 5, 2.5, 2.5);
+  ctx.fillRect(mx + 1.5, my - 5, 2.5, 2.5);
+  // Waving hand!
+  const waveY = Math.sin(time * 11) * 2;
+  ctx.fillStyle = "#f4cfb4";
+  ctx.fillRect(mx + 6, my - 7 + waveY, 3, 4);
+  // Head & messy brown hair
+  ctx.fillRect(mx - 4.5, my - 13, 9, 8);
+  ctx.fillStyle = "#4d2f1a";
+  ctx.fillRect(mx - 5.5, my - 15.5, 11, 4);
+  ctx.fillStyle = "#181d26";
+  ctx.fillRect(mx - 2.5, my - 10, 1.5, 1.8);
+  ctx.fillRect(mx + 1, my - 10, 1.5, 1.8);
+
+  const label = camp.talked ? "[E] TALK TO MILO" : close ? "[E] MILO'S LIVE CAMP!" : "★ MILO (SIGNAL CAMP)";
+  ctx.font = "bold 5.5px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.90)";
+  ctx.fillRect(Math.round(x - tw / 2), y - 28, Math.round(tw), 8.5);
+  ctx.fillStyle = "#ffe262";
+  ctx.fillText(label, x, y - 21.5);
+  ctx.restore();
+}
+
+function drawMiloWalkmanProp(ctx, wm, state, time) {
+  ctx.save();
+  const x = ROOM_OX + wm.x;
+  const y = ROOM_OY + wm.y;
+  const close = state.player && Math.hypot(state.player.x - wm.x, state.player.y - wm.y) < 42;
+  const pulse = 0.55 + 0.45 * Math.sin(time * 6);
+
+  // Soft golden spotlight ring so it gleams in pitch-black Floor 06!
+  const g = ctx.createRadialGradient(x, y, 2, x, y, 28);
+  g.addColorStop(0, `rgba(255, 212, 82, ${0.55 * pulse})`);
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - 28, y - 28, 56, 56);
+
+  ctx.fillStyle = "#f2c629";
+  ctx.fillRect(x - 6, y - 4, 12, 9);
+  ctx.strokeStyle = "#241c12";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - 6, y - 4, 12, 9);
+  ctx.fillStyle = Math.sin(time * 9) > 0 ? "#ff3858" : "#5a1220";
+  ctx.fillRect(x - 3, y - 2, 2.5, 2.5);
+  ctx.fillStyle = "#62f4ff";
+  ctx.fillRect(x + 1, y - 1, 3, 4);
+
+  const label = wm.played ? "[E] REPLAY WALKMAN" : close ? "[E] PLAY MILO'S WALKMAN" : "♪ MILO'S WALKMAN";
+  ctx.font = "bold 5.4px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(8, 6, 18, 0.90)";
+  ctx.fillRect(Math.round(x - tw / 2), y - 16, Math.round(tw), 8);
+  ctx.fillStyle = "#ffe262";
+  ctx.fillText(label, x, y - 10);
+  ctx.restore();
+}
+
+function drawFakeExitTv(ctx, tv, state, time) {
+  ctx.save();
+  const x = ROOM_OX + tv.x;
+  const y = ROOM_OY + tv.y;
+  const close = state.player && Math.hypot(state.player.x - tv.x, state.player.y - tv.y) < 48;
+
+  if (tv.smashed) {
+    // Smashed smoking decoy husk!
+    ctx.fillStyle = "#22141c";
+    ctx.fillRect(x - 14, y - 8, 28, 16);
+    ctx.strokeStyle = "#6e3848";
+    ctx.strokeRect(x - 14, y - 8, 28, 16);
+    ctx.fillStyle = "rgba(255, 80, 110, 0.55)";
+    ctx.font = "bold 5.2px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("DECOY SMASHED", x, y - 12);
+    ctx.restore();
+    return;
+  }
+
+  // Looks almost like the real Exit CRT TV—except with an eerie pulsing crimson-magenta tint!
+  const jx = Math.sin(time * 28) > 0.86 ? (Math.sin(time * 90) * 1.4) : 0;
+  const g = ctx.createRadialGradient(x, y - 2, 4, x, y - 2, 34);
+  g.addColorStop(0, "rgba(255, 52, 98, 0.34)");
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - 34, y - 36, 68, 68);
+
+  // TV Cabinet + VCR
+  ctx.fillStyle = "#2a1c2e";
+  ctx.fillRect(x - 15 + jx, y - 14, 30, 22);
+  ctx.strokeStyle = "#ff4c74";
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(x - 15 + jx, y - 14, 30, 22);
+  // Screen static (subtle red/cyan eye flicker!)
+  ctx.fillStyle = "#120612";
+  ctx.fillRect(x - 12 + jx, y - 11, 24, 15);
+  ctx.fillStyle = Math.sin(time * 12) > 0.2 ? "#ff3e68" : "#5ceeff";
+  ctx.fillRect(x - 7 + jx, y - 6, 4, 3);
+  ctx.fillRect(x + 3 + jx, y - 6, 4, 3);
+  ctx.fillStyle = "#ff688c";
+  ctx.fillRect(x - 6 + jx, y - 1, 12, 2);
+
+  const label = tv.triggered
+    ? "[SPACE] SMASH DECOY TV!"
+    : close
+    ? "[E] EXIT CRT TV?"
+    : "EXIT CRT TV?";
+  ctx.font = "bold 5.4px monospace";
+  ctx.textAlign = "center";
+  const tw = ctx.measureText(label).width + 6;
+  ctx.fillStyle = "rgba(20, 4, 14, 0.90)";
+  ctx.fillRect(Math.round(x - tw / 2), y - 25, Math.round(tw), 8);
+  ctx.fillStyle = tv.triggered ? "#ff4c6a" : "#ff88a8";
+  ctx.fillText(label, x, y - 19);
   ctx.restore();
 }

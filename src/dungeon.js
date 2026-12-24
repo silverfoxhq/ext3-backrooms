@@ -911,6 +911,54 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     }
   }
 
+  // STORY SAGA SET-PIECES:
+  // 1) LV04 MILO'S LIVE SIGNAL CAMP (Reunion with your ally before the Floor 05 Terror Hotel!)
+  if (levelConfig.num === 4) {
+    const miloRoom =
+      gadgetPool.find((r) => r.role !== "start" && !r.copier && !r.upgradePedestal && !r.gary && !r.vendingMachine) ||
+      gadgetPool.find((r) => r.role !== "start" && !r.copier) ||
+      startRoom;
+    if (miloRoom) {
+      miloRoom.grid[2][ROOM_COLS - 3] = TILE.FLOOR;
+      miloRoom.grid[2][ROOM_COLS - 2] = TILE.FLOOR;
+      miloRoom.grid[3][ROOM_COLS - 3] = TILE.FLOOR;
+      miloRoom.miloCamp = {
+        x: (ROOM_COLS - 3) * TILE_SIZE + TILE_SIZE / 2,
+        y: 2 * TILE_SIZE + TILE_SIZE / 2 + 8,
+        talked: false,
+      };
+    }
+  }
+
+  // 2) LV06 START ROOM: MILO'S CRACKED WALKMAN (Emotional aftermath of the LV05 Tragedy!)
+  if (levelConfig.num === 6 && startRoom) {
+    startRoom.miloWalkman = {
+      x: Math.floor(ROOM_COLS / 2) * TILE_SIZE + TILE_SIZE / 2 + 34,
+      y: Math.floor(ROOM_ROWS / 2) * TILE_SIZE + TILE_SIZE / 2 + 12,
+      played: false,
+    };
+  }
+
+  // 3) THE BROADCASTER'S FAKE EXIT TV TWIST (LV02, 05, 08, 11, 14, 17 — Decoy Crimson CRT Ambush!)
+  if ([2, 5, 8, 11, 14, 17].includes(levelConfig.num)) {
+    const decoyRoom =
+      gadgetPool.find(
+        (r) => r.role !== "start" && !r.upgradePedestal && !r.rescueDog && !r.gary && !r.miloCamp && !r.hotelBell
+      ) || gadgetPool.find((r) => r.role !== "start");
+    if (decoyRoom) {
+      const fc = Math.floor(ROOM_COLS / 2);
+      const fr = 2;
+      decoyRoom.grid[fr][fc] = TILE.FLOOR;
+      decoyRoom.grid[fr + 1][fc] = TILE.FLOOR;
+      decoyRoom.fakeExitTv = {
+        x: fc * TILE_SIZE + TILE_SIZE / 2,
+        y: fr * TILE_SIZE + TILE_SIZE / 2 + 4,
+        triggered: false,
+        smashed: false,
+      };
+    }
+  }
+
   // 6. CRT-777 BACKROOMS SLOT CABINET (Risk/Reward 2¢ spins for Mega Jackpots, Duck Storms & Static Imps!)
   const slotRoom =
     gadgetPool.find((r) => r.role === "start" && levelConfig.num === 0) ||

@@ -18,7 +18,22 @@ import {
 } from "./overdrive.js";
 import { BASE_H, BASE_W, renderCRTOSD, renderPortraitCRTOSD, renderRoomLayer, ROOM_H, ROOM_OX, ROOM_W } from "./roomRenderer.js";
 import { SpriteBank } from "./sprites.js";
-import { getTransitionStory, MYSTERIOUS_TREAT_LINES, POODLE_RESCUE_STORY } from "./story.js";
+import {
+  getFloorDescent,
+  getBiscuitRescueScene,
+  getBroadcasterIntroScene,
+  getFakeTvTrapScene,
+  getGaryDialogueScene,
+  getHotelAmbushIntroScene,
+  getMiloReunionScene,
+  getMiloWalkmanScene,
+  getTapeLore,
+  getTransitionStory,
+  MYSTERIOUS_TREAT_LINES,
+  POODLE_RESCUE_STORY,
+  SPEAKER_META,
+} from "./story.js";
+import { drawDescentScene, renderDialogMarkup, stripDialogMarkup } from "./descentCanvas.js";
 import { detectSpeaker, drawDialogPortrait } from "./portraits.js";
 import { drawIntroScene, INTRO_SEEN_KEY, INTRO_SLIDES } from "./intro.js";
 import {
@@ -201,6 +216,20 @@ const state = {
   subtitleSpeaker: null,
   subtitleMoveTime: 0,
   dialogPaused: false,
+  dialogQueue: [],
+  dialogMood: "normal",
+  dialogCharPos: 0,
+  dialogPlainLen: 0,
+  dialogBlipCd: 0,
+  dialogChoices: null,
+  dialogOnFinish: null,
+  storyFlags: {
+    defiance: 0,
+    sync: 0,
+    broadcasterMet: false,
+    miloMet: false,
+    walkmanBuff: false,
+  },
   espressoTimer: 0,
   tapeWayfinderDir: null,
   floorMetrics: { elapsed: 0, damage: 0, crates: 0, maxCombo: 0, secrets: 0, sinceTape: 0 },
@@ -618,6 +647,7 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
     state.tokens = startQuarters;
     state.tokenMilestone = 0;
     state.maxHp = Math.min(6, 3 + armorBonus);
+    state.storyFlags = { defiance: 0, sync: 0, broadcasterMet: false, miloMet: false, walkmanBuff: false };
   } else {
     state.maxHp = Math.min(6, Math.max(state.maxHp || 3, 3 + armorBonus));
     if (clamped === 0 && state.tokens < startQuarters) state.tokens = startQuarters;
@@ -715,19 +745,345 @@ function triggerHaptic(kind) {
 
 const crtDialogEl = document.getElementById("crt-dialog");
 const crtDialogPortraitEl = document.getElementById("crt-dialog-portrait");
+const crtDialogSpeakerEl = document.getElementById("crt-dialog-speaker");
+const crtDialogBadgeEl = document.getElementById("crt-dialog-badge");
 const crtDialogTextEl = document.getElementById("crt-dialog-text");
+const crtDialogChoicesEl = document.getElementById("crt-dialog-choices");
 const crtDialogHintEl = document.getElementById("crt-dialog-hint");
+const descentOverlayEl = document.getElementById("descent-overlay");
+const descentCanvasEl = document.getElementById("descent-canvas");
+const descentTagEl = document.getElementById("descent-tag");
+const descentGradeEl = document.getElementById("descent-grade");
+const descentHeadingEl = document.getElementById("descent-heading");
+const descentTextEl = document.getElementById("descent-text");
+const descentBonusEl = document.getElementById("descent-bonus");
+const descentNextEl = document.getElementById("descent-next");
+const btnDescentContinue = document.getElementById("btn-descent-continue");
+
 let lastDialogVisible = false;
 let lastDialogText = "";
+let lastDialogCharRendered = -1;
 let lastDialogSticky = false;
 let lastDialogBottom = "";
+let lastDialogTheme = "";
+let lastDialogChoicesKey = "";
+let lastDescentVisible = false;
 
 function dismissSubtitle() {
   state.subtitle = "";
   state.subtitleTimer = 0;
   state.subtitleSticky = false;
   state.dialogPaused = false;
+  state.dialogQueue = [];
+  state.dialogChoices = null;
+  state.dialogCharPos = 0;
+  state.dialogPlainLen = 0;
+  lastDialogText = "";
+  lastDialogCharRendered = -1;
+  lastDialogChoicesKey = "";
+  const cb = state.dialogOnFinish;
+  state.dialogOnFinish = null;
   syncDialogUI();
+  if (typeof cb === "function") cb();
+}
+
+function advanceDialogue() {
+  if (!state.subtitle) return;
+  // 1) If still typing out, snap-finish the current beat cleanly!
+  if (state.dialogCharPos < state.dialogPlainLen) {
+    state.dialogCharPos = state.dialogPlainLen;
+    syncDialogUI();
+    return;
+  }
+  // 2) If waiting on an interactive player choice, do NOT close on blank tap—wait for a choice!
+  if (state.dialogChoices && state.dialogChoices.length > 0) {
+    return;
+  }
+  // 3) Advance to next queued beat if available!
+  if (state.dialogQueue && state.dialogQueue.length > 0) {
+    const nextBeat = state.dialogQueue.shift();
+    applyDialogBeat(nextBeat);
+    return;
+  }
+  dismissSubtitle();
+}
+
+function applyDialogBeat(beat) {
+  if (!beat) {
+    dismissSubtitle();
+    return;
+  }
+  const raw = String(beat.text || "");
+  state.subtitle = raw;
+  state.subtitleSpeaker = beat.speaker || detectSpeaker(raw);
+  state.dialogMood = beat.mood || "normal";
+  state.dialogPlainLen = stripDialogMarkup(raw).length;
+  state.dialogCharPos = 0;
+  state.dialogBlipCd = 0;
+  state.dialogChoices = beat.choices || null;
+  state.subtitleSticky = true;
+  state.dialogPaused = state.mode === "playing";
+  state.subtitleTimer = 0;
+  state.subtitleAge = 0;
+  state.subtitleMoveTime = 0;
+  lastDialogText = "";
+  lastDialogCharRendered = -1;
+  lastDialogChoicesKey = "";
+  logStoryEntry(stripDialogMarkup(raw), state.subtitleSpeaker);
+  if (beat.tear) state.tearBoost = Math.max(state.tearBoost, beat.tear);
+  if (beat.shake) state.shake = Math.max(state.shake, beat.shake);
+  if (beat.speaker === "broadcaster" && beat.tear) audio.playSignalHijack();
+  else audio.playVoiceBlip(state.subtitleSpeaker);
+  if (typeof beat.onShow === "function") beat.onShow();
+  syncDialogUI();
+}
+
+function startDialogue(beats, onFinish = null) {
+  if (!Array.isArray(beats) || beats.length === 0) return;
+  state.dialogQueue = beats.slice(1);
+  state.dialogOnFinish = onFinish;
+  applyDialogBeat(beats[0]);
+}
+
+function executeGaryDeal(room, g) {
+  const pl = state.player;
+  if (!pl || !g || g.traded) return;
+  const d = g.deal;
+  if (d.id === "heart_tape") {
+    if (pl.hp <= 1) {
+      audio.playHit(false);
+      startDialogue([{ speaker: "gary", text: "Whoa, you're down to 1 Heart! I'm not taking your last one—grab some {cyan}Almond Water{/} first!" }]);
+      return;
+    }
+    pl.hp -= 1;
+    g.traded = true;
+    awardTickets(12, g.x, g.y);
+    addScore(500, g.x, g.y);
+    audio.playShopBuy();
+    dismissSubtitle();
+    openVhsDraft(null, "vending");
+  } else if (d.id === "sanity_loot") {
+    pl.sanity = Math.max(15, pl.sanity - 35);
+    g.traded = true;
+    awardTokens(10, g.x - 8, g.y);
+    awardTickets(18, g.x + 8, g.y);
+    addScore(650, g.x, g.y);
+    audio.playJackpot();
+    spawnConfettiBurst(24);
+    startDialogue([{ speaker: "gary", text: "Nice! Who needs calm nerves when you're rich? ({gold}+10¢{/} & {pink}+18 ★{/}!)" }]);
+  } else if (d.id === "tokens_heart") {
+    if (state.tokens < 6) {
+      audio.playHit(false);
+      startDialogue([{ speaker: "gary", text: `Need {gold}6 Brass Tokens{/} for the Trauma Kit (you have ${state.tokens}¢).` }]);
+      return;
+    }
+    state.tokens -= 6;
+    g.traded = true;
+    state.maxHp = Math.min(6, (state.maxHp || 3) + 1);
+    pl.maxHp = state.maxHp;
+    pl.hp = pl.maxHp;
+    audio.playPickup(true);
+    spawnParticles(pl.x, pl.y, ["#ff5268", "#ffe866", "#ffffff"], 22, 82);
+    startDialogue([{ speaker: "gary", text: "Patched up and reinforced! ({pink}+1 MAX HEART{/} & {mint}FULL HEAL!{/})" }]);
+  } else {
+    g.traded = true;
+    pl.battery = 100;
+    pl.overchargeTimer = 8.0;
+    pl.sanity = 100;
+    audio.playDrink();
+    spawnParticles(pl.x, pl.y, ["#ffe268", "#6cf6ff", "#ffffff"], 20, 74);
+    startDialogue([{ speaker: "gary", text: "Facilities dark roast—fresh off the boiler! ({cyan}100% Light & Full Sanity!{/})" }]);
+  }
+}
+
+function applyDialogueChoice(choice) {
+  if (!choice) return;
+  const eff = choice.effect;
+  const pl = state.player;
+  const room = state.currentRoom;
+  state.dialogChoices = null;
+  lastDialogChoicesKey = "";
+  audio.playPickup(false);
+  triggerHaptic("crank");
+
+  if (eff === "defy_intro") {
+    state.storyFlags.defiance += 1;
+    awardTickets(5, pl ? pl.x : 156, pl ? pl.y : 120);
+    startDialogue([
+      { speaker: "broadcaster", mood: "sinister", tear: 0.7, text: "{shake}OH! A FIERY ONE!!{/} I LOVE it when they fight back—makes the sweeps-week ratings soar! ({gold}+1 DEFIANCE • +5 ★{/})" },
+    ]);
+    return;
+  }
+  if (eff === "probe_intro") {
+    state.storyFlags.sync += 1;
+    if (pl) { pl.battery = 100; pl.overchargeTimer = 8.0; }
+    startDialogue([
+      { speaker: "broadcaster", mood: "normal", text: "Clever viewer! Each VHS is a slice of 1994—and Milo's waiting up on {cyan}Floor 04{/} if you can keep your light alive! ({cyan}+1 SYNC • 100% OVERCHARGE{/})" },
+    ]);
+    return;
+  }
+  if (eff === "silent_intro") {
+    awardTokens(3, pl ? pl.x : 156, pl ? pl.y : 120);
+    state.espressoTimer = Math.max(state.espressoTimer || 0, 14);
+    startDialogue([
+      { speaker: "broadcaster", mood: "sinister", text: "The strong, silent type? Fine! Have a few arcade tokens on the house—you'll need 'em. ({gold}+3¢ • +SPEED!{/})" },
+    ]);
+    return;
+  }
+  if (eff === "promise_biscuit") {
+    state.storyFlags.defiance += 1;
+    state.dog.treats += 2;
+    audio.playDogHappy();
+    startDialogue([
+      { speaker: "poodle", mood: "happy", text: "{pink}*PROUD YIP!!*{/} Biscuit puffs out his tiny chest! You pocket {gold}+2 Peanut-Butter Treats{/} and feel unstoppable. ({gold}+1 DEFIANCE{/})" },
+    ]);
+    return;
+  }
+  if (eff === "track_scent") {
+    state.storyFlags.sync += 1;
+    awardTokens(4, state.dog.x, state.dog.y);
+    awardTickets(8, state.dog.x, state.dog.y - 10);
+    audio.playDogHappy();
+    startDialogue([
+      { speaker: "poodle", mood: "happy", text: "Biscuit scratches furiously at a loose floor tile and unearths a hidden stash! ({gold}+4¢ • +8 ★ • +1 SYNC{/})" },
+    ]);
+    return;
+  }
+  if (eff === "milo_truth") {
+    if (pl) { pl.hp = pl.maxHp; pl.sanity = 100; }
+    audio.playDrink();
+    startDialogue([
+      { speaker: "milo", mood: "normal", text: "I spliced our Bright Oaks home movie onto a blank tape labeled {cyan}EXT3{/}. {red}The Broadcaster{/} latched onto my nostalgia like a magnet—it's scared of being turned off." },
+      { speaker: "milo", mood: "happy", text: "Here—split my last cold Almond Water. See you at the {gold}Floor 05 Terror Hotel{/}! ({mint}FULL HP & SANITY!{/})" },
+    ]);
+    return;
+  }
+  if (eff === "milo_gear") {
+    awardTokens(6, pl ? pl.x : 156, pl ? pl.y : 120);
+    awardTickets(12, pl ? pl.x : 156, pl ? pl.y - 10 : 110);
+    state.dog.treats += 2;
+    audio.playJackpot();
+    startDialogue([
+      { speaker: "milo", mood: "happy", text: "Take everything from my backpack—quarters from the Bright Oaks payphone, arcade tickets, and Biscuit's favorite treats! ({gold}+6¢ • +12 ★ • +2 TREATS{/})" },
+    ]);
+    return;
+  }
+  if (eff === "milo_promise") {
+    state.storyFlags.defiance += 1;
+    state.maxHp = Math.min(6, (state.maxHp || 3) + 1);
+    if (pl) { pl.maxHp = state.maxHp; pl.hp = pl.maxHp; }
+    audio.playPickup(true);
+    spawnConfettiBurst(24);
+    startDialogue([
+      { speaker: "milo", mood: "happy", text: "Deal. You, me, and {pink}Biscuit{/}—we're shutting down Channel EXT3 for good! ({pink}+1 MAX HEART • +1 DEFIANCE{/})" },
+    ]);
+    return;
+  }
+  if (eff === "fake_tv_smash") {
+    state.storyFlags.defiance += 1;
+    if (room && room.fakeExitTv) {
+      room.fakeExitTv.smashed = true;
+      spawnParticles(room.fakeExitTv.x, room.fakeExitTv.y, ["#ff3e68", "#ffe848", "#62f4ff", "#ffffff"], 28, 95);
+    }
+    audio.playCrateSmash();
+    audio.playJackpot();
+    awardTokens(6, pl ? pl.x : 156, pl ? pl.y : 120);
+    awardTickets(14, pl ? pl.x : 156, pl ? pl.y - 10 : 110);
+    state.shake = Math.max(state.shake, 6.0);
+    startDialogue([
+      { speaker: "broadcaster", mood: "sinister", tear: 0.85, text: "{shake}{red}HEY!! DO YOU KNOW WHAT A 1994 TRINITRON COSTS?!{/}{/} Fine—take your bounty and go! ({gold}+14 ★ • +6¢ • +1 DEFIANCE{/})" },
+    ]);
+    return;
+  }
+  if (eff === "fake_tv_hijack") {
+    state.storyFlags.sync += 1;
+    if (room && room.fakeExitTv) room.fakeExitTv.smashed = true;
+    if (state.dungeon) {
+      for (const r of state.dungeon.rooms.values()) r.visited = true;
+    }
+    if (pl) { pl.battery = 100; pl.overchargeTimer = 10; }
+    state.exitWayfinderDir = computeExitWayfinderDir();
+    audio.playPickup(true);
+    startDialogue([
+      { speaker: "tape", mood: "normal", text: "You reverse-wire the Broadcaster's antenna! {cyan}ENTIRE FLOOR BLUEPRINT REVEALED{/} on your map + {gold}100% Overcharged Light!{/} ({cyan}+1 SYNC{/})" },
+    ]);
+    return;
+  }
+  if (eff === "gary_trade") {
+    if (room && room.gary) executeGaryDeal(room, room.gary);
+    return;
+  }
+  if (eff === "gary_lore") {
+    if (pl) { pl.battery = 100; pl.sanity = Math.min(100, pl.sanity + 35); }
+    audio.playDrink();
+    startDialogue([
+      { speaker: "gary", mood: "normal", text: "Look, kid—{red}The Broadcaster{/} showed up in '89 right after we installed the Master Deck on {gold}Floor 20{/}. It can't stand when you break its script. Have a hot coffee on me! ({cyan}100% Light & +35 Sanity{/})" },
+    ]);
+    return;
+  }
+  dismissSubtitle();
+}
+
+function finishDescentOverlay() {
+  if (!state.storyCard) return;
+  const nextLvl = state.storyCard.nextLevel;
+  state.storyCard = null;
+  syncDescentUI();
+  if (nextLvl > 99) {
+    state.mode = "victory";
+    showSubtitle("TAPE EJECTED — YOU ESCAPED CHANNEL EXT3!", 10, true, "milo");
+  } else {
+    openVhsDraft(nextLvl, "floor");
+  }
+}
+
+function syncDescentUI() {
+  if (!descentOverlayEl) return;
+  const card = state.storyCard;
+  const visible = Boolean(card);
+  if (visible !== lastDescentVisible) {
+    descentOverlayEl.classList.toggle("hidden", !visible);
+    lastDescentVisible = visible;
+    if (visible && card) {
+      const desc = card.descent || {};
+      descentOverlayEl.classList.toggle("tragedy", desc.anim === "milo_tragedy");
+      if (descentTagEl) descentTagEl.textContent = desc.tag || card.heading || "BREACH";
+      if (descentGradeEl) {
+        const g = card.gradeInfo;
+        descentGradeEl.textContent = g ? `RANK ${g.grade} • ${g.title}` : "SIGNAL LOCKED";
+        if (g) {
+          descentGradeEl.style.color = g.color;
+          descentGradeEl.style.borderColor = g.color;
+        }
+      }
+      if (descentHeadingEl) descentHeadingEl.textContent = desc.heading || card.heading || "";
+      if (descentTextEl) renderDialogMarkup(descentTextEl, desc.text || card.text || "", Infinity);
+      if (descentBonusEl) {
+        const g = card.gradeInfo;
+        descentBonusEl.textContent = g
+          ? `★ FLOOR BONUS: +${g.bonusTickets} ARCADE TICKETS  •  +${g.bonusScore} SCORE`
+          : "";
+      }
+      if (descentNextEl) descentNextEl.textContent = desc.nextHook || "NEXT CHANNEL READY";
+      drawDescentScene(descentCanvasEl, desc.anim || "vhs_warp", performance.now() / 1000);
+    }
+  }
+}
+
+if (btnDescentContinue) {
+  btnDescentContinue.addEventListener("click", (e) => {
+    e.stopPropagation();
+    audio.playPickup(false);
+    finishDescentOverlay();
+  });
+}
+if (descentOverlayEl) {
+  descentOverlayEl.addEventListener("click", (e) => {
+    if (e.target === descentOverlayEl) {
+      audio.playPickup(false);
+      finishDescentOverlay();
+    }
+  });
 }
 
 function unlockAchievement(id) {
@@ -839,57 +1195,46 @@ function smashSupplyCrate(room, cr) {
 }
 
 function logStoryEntry(text, speaker) {
-  const clean = String(text || "").trim();
+  const clean = stripDialogMarkup(text).trim();
   if (!clean || clean.length < 14) return;
   if (state.storyLog.length > 0 && state.storyLog[0].text === clean) return;
   const fl = state.dungeon ? `LV${String(state.dungeon.floorNum).padStart(2, "0")}` : "LV00";
   const rm = state.currentRoom ? state.currentRoom.id : "";
-  const labels = {
-    fatGuy: "BRIGHT OAKS NEIGHBOR",
-    fireBoy: "HOODIE KID",
-    bear: "PET BEAR",
-    streakGuy: "WHITE-STREAK GUY",
-    blondGuy: "BUBBA",
-    goldenDog: "GOLDEN RETRIEVER",
-    poodle: "BISCUIT (POODLE)",
-    payphone: "ROTARY PAYPHONE",
-    eva01: "ANIME DEN // EVA-01",
-    mimic: "THE MIMIC",
-    partyhost: "PARTYGOER =)",
-    voidwarden: "SIGNAL LOCKDOWN",
-    bacteria: "THE BACTERIA",
-    slots: "CRT-777 SLOTS",
-    vending: "ALMOND-MATIC 9000",
-    brightoaks: "BRIGHT OAKS BLVD",
-    hazmat: "ARCHIVE TRANSCRIPT",
-  };
+  const meta = SPEAKER_META[speaker] || SPEAKER_META.hazmat;
   state.storyLog.unshift({
     text: clean,
     floorTag: rm ? `${fl} // ${rm}` : fl,
-    speakerLabel: labels[speaker] || "ARCHIVE TRANSCRIPT",
+    speakerLabel: meta.name || "ARCHIVE TRANSCRIPT",
   });
   if (state.storyLog.length > 40) state.storyLog.pop();
 }
 
-function showSubtitle(text, duration = 3.4, sticky = false, speaker = null) {
-  state.subtitle = String(text || "");
-  state.subtitleSpeaker = speaker || detectSpeaker(state.subtitle);
-  logStoryEntry(state.subtitle, state.subtitleSpeaker);
+function showSubtitle(text, duration = 3.4, sticky = false, speaker = null, mood = "normal") {
+  const raw = String(text || "");
+  state.subtitle = raw;
+  state.subtitleSpeaker = speaker || detectSpeaker(raw);
+  state.dialogMood = mood || "normal";
+  state.dialogQueue = [];
+  state.dialogChoices = null;
+  state.dialogOnFinish = null;
+  state.dialogPlainLen = stripDialogMarkup(raw).length;
+  // Sticky/story dialogue types out with Undertale character voice blips; quick combat alerts snap fast!
+  state.dialogCharPos = sticky === true ? 0 : state.dialogPlainLen;
+  state.dialogBlipCd = 0;
+  lastDialogText = "";
+  lastDialogCharRendered = -1;
+  lastDialogChoicesKey = "";
+  logStoryEntry(raw, state.subtitleSpeaker);
   const isSafeRoom = Boolean(
     state.currentRoom &&
     (state.currentRoom.specialRoom === "bright_oaks" || state.currentRoom.specialRoom === "anime_shrine")
   );
   if (sticky === true) {
-    // Deliberate Easter Egg / NPC / Lore / Puzzle read:
-    // - In combat/normal rooms: PAUSES ACTION completely until you tap or press [E]/[SPACE]/[ENTER]!
-    // - In safe sanctuary rooms (Bright Oaks / Anime Den): stays comfortably readable (~10s or tap to dismiss)
-    //   while letting the hilarious visual animations keep playing live in front of you!
     state.subtitleSticky = true;
     state.dialogPaused = !isSafeRoom && state.mode === "playing";
     state.subtitleTimer = state.dialogPaused ? 0 : Math.max(9.5, duration * 1.55);
   } else {
-    // Non-blocking combat / pickup alerts: auto-clear smoothly when sprinting or chased!
-    const isLongStory = state.subtitle.includes("\n") || duration >= 5.5;
+    const isLongStory = raw.includes("\n") || duration >= 5.5;
     state.subtitleSticky = false;
     state.dialogPaused = false;
     state.subtitleTimer = isLongStory ? Math.min(5.2, Math.max(3.8, duration * 0.72)) : Math.min(3.5, Math.max(2.4, duration * 0.65));
@@ -913,15 +1258,79 @@ function syncDialogUI(deckBottomCssPx = null) {
     lastDialogVisible = visible;
   }
   if (!visible) return;
-  if (state.subtitle !== lastDialogText) {
-    crtDialogTextEl.textContent = state.subtitle;
-    lastDialogText = state.subtitle;
+
+  // Update Speaker Nameplate, Live Status Badge & Faction CRT Theme!
+  const sp = state.subtitleSpeaker || "hazmat";
+  const meta = SPEAKER_META[sp] || SPEAKER_META.hazmat;
+  const themeCls = `theme-${meta.theme || "hazmat"}`;
+  if (themeCls !== lastDialogTheme) {
+    crtDialogEl.classList.remove("theme-broadcaster", "theme-milo", "theme-poodle", "theme-gary", "theme-tape", "theme-eva01", "theme-hazmat");
+    crtDialogEl.classList.add(themeCls);
+    lastDialogTheme = themeCls;
   }
-  const desiredHint = state.dialogPaused
+  if (crtDialogSpeakerEl) {
+    crtDialogSpeakerEl.textContent = meta.name;
+    crtDialogSpeakerEl.style.color = meta.accent || "#7cf6ff";
+  }
+  if (crtDialogBadgeEl) {
+    const qLeft = (state.dialogQueue && state.dialogQueue.length) || 0;
+    crtDialogBadgeEl.textContent = qLeft > 0 ? `${meta.badge} • +${qLeft}` : meta.badge;
+  }
+
+  // Render Typewriter Text with Expressive Markup ({gold}, {red}, {shake}, {wave}!)
+  const charCount = Math.min(state.dialogPlainLen || 0, Math.floor(state.dialogCharPos || 0));
+  if (state.subtitle !== lastDialogText || charCount !== lastDialogCharRendered) {
+    renderDialogMarkup(crtDialogTextEl, state.subtitle, charCount);
+    lastDialogText = state.subtitle;
+    lastDialogCharRendered = charCount;
+  }
+
+  // Render Interactive Dialogue Choices once typing finishes!
+  const typingDone = charCount >= (state.dialogPlainLen || 0);
+  const showChoices = Boolean(typingDone && state.dialogChoices && state.dialogChoices.length > 0);
+  const choicesKey = showChoices ? state.dialogChoices.map((c) => c.id).join("|") : "";
+  if (crtDialogChoicesEl && choicesKey !== lastDialogChoicesKey) {
+    lastDialogChoicesKey = choicesKey;
+    crtDialogChoicesEl.classList.toggle("hidden", !showChoices);
+    crtDialogChoicesEl.replaceChildren();
+    if (showChoices) {
+      state.dialogChoices.forEach((choice) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "dlg-choice-btn";
+        const lbl = document.createElement("span");
+        lbl.textContent = choice.label;
+        btn.appendChild(lbl);
+        if (choice.tag) {
+          const tg = document.createElement("span");
+          tg.className = "dlg-choice-tag";
+          tg.textContent = choice.tag;
+          btn.appendChild(tg);
+        }
+        const pick = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          applyDialogueChoice(choice);
+        };
+        btn.addEventListener("touchstart", pick, { passive: false });
+        btn.addEventListener("click", pick);
+        crtDialogChoicesEl.appendChild(btn);
+      });
+    }
+  }
+
+  const desiredHint = showChoices
+    ? "PICK A RESPONSE (KEYS [1]-[3] OR TAP)"
+    : !typingDone
+    ? "TAP / [E] / SPACE TO SKIP TYPEWRITER ▶▶"
+    : state.dialogQueue && state.dialogQueue.length > 0
+    ? `⏸ ACTION PAUSED • TAP / [E] / SPACE FOR NEXT (${state.dialogQueue.length} LEFT) ▶`
+    : state.dialogPaused
     ? "⏸ ACTION PAUSED • TAP / [E] / SPACE TO CONTINUE"
     : state.subtitleSticky
     ? "SAFE ROOM • TAP / [E] TO DISMISS (SAVED IN 📜 LOG)"
     : "AUTO-CLEARS ON RUN • SAVED IN 📜 LOG";
+
   if (state.subtitleSticky !== lastDialogSticky || crtDialogHintEl.textContent !== desiredHint) {
     crtDialogEl.classList.toggle("sticky", state.subtitleSticky);
     crtDialogHintEl.textContent = desiredHint;
@@ -942,9 +1351,10 @@ function syncDialogUI(deckBottomCssPx = null) {
 
 if (crtDialogEl) {
   const onDismiss = (e) => {
+    if (e.target && e.target.closest && e.target.closest(".dlg-choice-btn")) return;
     e.preventDefault();
     e.stopPropagation();
-    dismissSubtitle();
+    advanceDialogue();
     triggerHaptic("crank");
   };
   crtDialogEl.addEventListener("touchstart", onDismiss, { passive: false });
@@ -1419,6 +1829,25 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
     }
   }
 
+  // STORY SAGA: Pulse smashes The Broadcaster's Decoy Fake Exit TV for instant Defiance Bounty!
+  if (room.fakeExitTv && !room.fakeExitTv.smashed && Math.hypot(room.fakeExitTv.x - ox, room.fakeExitTv.y - oy) < maxR + 22) {
+    const tv = room.fakeExitTv;
+    tv.smashed = true;
+    state.storyFlags.defiance += 1;
+    audio.playCrateSmash();
+    audio.playJackpot();
+    triggerHaptic("vhs");
+    state.shake = Math.max(state.shake, 5.5);
+    state.tearBoost = Math.max(state.tearBoost, 0.72);
+    spawnParticles(tv.x, tv.y, ["#ff3e68", "#ffe848", "#62f4ff", "#ffffff"], 28, 96);
+    spawnPopup(tv.x, tv.y - 12, "DECOY SMASHED!! +14★", "#ff4c6a");
+    awardTokens(6, tv.x - 8, tv.y);
+    awardTickets(14, tv.x + 8, tv.y);
+    startDialogue([
+      { speaker: "broadcaster", mood: "sinister", tear: 0.75, text: "{shake}{red}MY DECOY TRINITRON!!{/}{/} You saw right through my little trick, Viewer #09! ({gold}+14 ★ • +6¢ • +1 DEFIANCE{/})" },
+    ]);
+  }
+
   // PHASE 2: Hidden Cracked Secret Wall (shatter with Sonic Amp OR high-speed bowling!)
   if (room.secretWall && !room.secretWall.broken) {
     const sw = room.secretWall;
@@ -1857,7 +2286,50 @@ function triggerInteract() {
   if (state.mode !== "playing" || state.paused || state.transition || state.storyCard || state.vhsDraft) return;
   // If an interactive dialog is currently pausing the action, pressing [E] / READ smoothly resumes!
   if (state.dialogPaused && state.subtitle) {
-    if ((state.subtitleAge || 0) >= 0.22) dismissSubtitle();
+    if ((state.subtitleAge || 0) >= 0.16) advanceDialogue();
+    return;
+  }
+
+  // STORY SAGA: LV04 MILO'S LIVE SIGNAL CAMP (Interactive Reunion + Choices!)
+  if (room.miloCamp && Math.hypot(pl.x - room.miloCamp.x, pl.y - room.miloCamp.y) < 52) {
+    const camp = room.miloCamp;
+    state.storyFlags.miloMet = true;
+    if (!camp.talked) {
+      camp.talked = true;
+      audio.playPickup(true);
+      triggerHaptic("rescue");
+      startDialogue(getMiloReunionScene(state.dog.rescued, state.storyFlags.defiance));
+    } else {
+      startDialogue([
+        { speaker: "milo", mood: "happy", text: "Meet me at the {gold}Floor 05 Terror Hotel Exit TV{/} once you grab all 3 Memory Reels—we'll break past CH-00 together!" },
+      ]);
+    }
+    return;
+  }
+
+  // STORY SAGA: LV06 START ROOM — MILO'S CRACKED WALKMAN (Tragedy Aftermath + Walkman Buff!)
+  if (room.miloWalkman && Math.hypot(pl.x - room.miloWalkman.x, pl.y - room.miloWalkman.y) < 46) {
+    const wm = room.miloWalkman;
+    wm.played = true;
+    state.storyFlags.walkmanBuff = true;
+    pl.sanity = 100;
+    pl.battery = 100;
+    pl.overchargeTimer = 8.0;
+    audio.playPickup(true);
+    triggerHaptic("rescue");
+    spawnParticles(wm.x, wm.y, ["#ffe262", "#62f4ff", "#ff88c2", "#ffffff"], 22, 74);
+    startDialogue(getMiloWalkmanScene());
+    return;
+  }
+
+  // STORY SAGA: THE BROADCASTER'S FAKE EXIT TV TWIST!
+  if (room.fakeExitTv && !room.fakeExitTv.smashed && Math.hypot(pl.x - room.fakeExitTv.x, pl.y - room.fakeExitTv.y) < 48) {
+    room.fakeExitTv.triggered = true;
+    audio.playSignalHijack();
+    triggerHaptic("roar");
+    state.shake = Math.max(state.shake, 5.5);
+    state.tearBoost = Math.max(state.tearBoost, 0.9);
+    startDialogue(getFakeTvTrapScene());
     return;
   }
   const room = state.currentRoom;
@@ -2131,67 +2603,19 @@ function triggerInteract() {
     return;
   }
 
-  // 00-P2a. TRAVELING MERCHANT — GARY FROM FACILITIES!
+  // 00-P2a. TRAVELING MERCHANT — GARY FROM FACILITIES (Interactive Choices!)
   if (room.gary && Math.hypot(pl.x - room.gary.x, pl.y - room.gary.y) < 48) {
     const g = room.gary;
     if (g.traded) {
-      audio.playNeighborVoice("monotone", "All out of deals.");
-      showSubtitle("* GARY FROM FACILITIES: \"All out of deals on this floor, pal. Catch ya two hallways down.\"", 3.6, true, "gary");
+      audio.playVoiceBlip("gary");
+      startDialogue([
+        { speaker: "gary", text: "All out of deals on this floor, pal. Catch ya two hallways down—and watch out for {red}CH-00's{/} decoy TVs!" },
+      ]);
       return;
     }
-    if (!g.talked) {
-      g.talked = true;
-      audio.playNeighborVoice("monotone", "Welcome! Wanna make a deal?");
-      showSubtitle(`${getGaryGreeting(state)}\n${g.deal.desc}\n(Press [E] again to accept: ${g.deal.label})`, 5.4, true, "gary");
-      return;
-    }
-    // Execute Gary's Devil's Bargain Deal!
-    const d = g.deal;
-    if (d.id === "heart_tape") {
-      if (pl.hp <= 1) {
-        audio.playHit(false);
-        showSubtitle("* GARY: \"Whoa, you're down to 1 Heart! I'm not taking your last one—grab some Almond Water first!\"", 4.0, false, "gary");
-        return;
-      }
-      pl.hp -= 1;
-      g.traded = true;
-      awardTickets(12, g.x, g.y);
-      addScore(500, g.x, g.y);
-      audio.playShopBuy();
-      openVhsDraft(null, "vending");
-      showSubtitle("* GARY: \"Pleasure doing business! Splice that bootleg tape right now!\"", 4.2, false, "gary");
-    } else if (d.id === "sanity_loot") {
-      pl.sanity = Math.max(15, pl.sanity - 35);
-      g.traded = true;
-      awardTokens(10, g.x - 8, g.y);
-      awardTickets(18, g.x + 8, g.y);
-      addScore(650, g.x, g.y);
-      audio.playJackpot();
-      spawnConfettiBurst(24);
-      showSubtitle("* GARY: \"Nice! Who needs calm nerves when you're rich? (+10¢ & +18 ★!)\"", 4.2, false, "gary");
-    } else if (d.id === "tokens_heart") {
-      if (state.tokens < 6) {
-        audio.playHit(false);
-        showSubtitle(`* GARY: "Need 6 Brass Tokens for the Trauma Kit (you have ${state.tokens}¢)."`, 3.6, false, "gary");
-        return;
-      }
-      state.tokens -= 6;
-      g.traded = true;
-      state.maxHp = Math.min(6, (state.maxHp || 3) + 1);
-      pl.maxHp = state.maxHp;
-      pl.hp = pl.maxHp;
-      audio.playPickup(true);
-      spawnParticles(pl.x, pl.y, ["#ff5268", "#ffe866", "#ffffff"], 22, 82);
-      showSubtitle("* GARY: \"Patched up and reinforced! (+1 MAX HEART & FULL HEAL!)\"", 4.2, false, "gary");
-    } else {
-      g.traded = true;
-      pl.sanity = 100;
-      pl.battery = 100;
-      pl.overchargeTimer = 10;
-      awardTickets(4, g.x, g.y);
-      audio.playDrink();
-      showSubtitle("* GARY: \"Fresh breakroom thermos coffee—on the house! (Full Sanity, 100% Light & +4 ★!)\"", 4.2, false, "gary");
-    }
+    g.talked = true;
+    audio.playVoiceBlip("gary");
+    startDialogue(getGaryDialogueScene(state, g));
     return;
   }
 
@@ -2721,8 +3145,9 @@ function triggerInteract() {
       triggerHaptic("rescue");
       spawnParticles(room.rescueDog.x, room.rescueDog.y - 6, ["#ffffff", "#ff6892", "#ffe494", "#7cf6ff"], 22, 74);
       state.tearBoost = Math.max(state.tearBoost, 0.35);
-      showSubtitle(POODLE_RESCUE_STORY, 5.2, false, "poodle");
-      startFlashbackTape("lv03");
+      const launchRescueDlg = () => startDialogue(getBiscuitRescueScene());
+      startFlashbackTape("lv03", launchRescueDlg);
+      if (!state.intro || !state.intro.active) launchRescueDlg();
       return;
     }
   }
@@ -2797,7 +3222,11 @@ function triggerInteract() {
             triggerHaptic("roar");
             state.shake = Math.max(state.shake, 5.5);
             state.tearBoost = 0.9;
-            showSubtitle(bossMeta.msg, 6.0, false, "voidwarden");
+            if (fl === 5) {
+              startDialogue(getHotelAmbushIntroScene());
+            } else {
+              showSubtitle(bossMeta.msg, 6.0, false, "broadcaster");
+            }
           } else if (!ep.bossWave || ep.bossCleared) {
             ep.ritualActive = true;
             ep.ritualTimer = 1.75;
@@ -3454,6 +3883,22 @@ function update(dt) {
   state.shake = Math.max(0, (state.shake || 0) - dt * 22);
   if (state.subtitle && !state.paused) {
     state.subtitleAge = (state.subtitleAge || 0) + dt;
+    // Undertale/Deltarune Typewriter Tick + Per-Character Voice Blips!
+    if (state.dialogCharPos < state.dialogPlainLen) {
+      const prev = Math.floor(state.dialogCharPos);
+      const speed = state.subtitleSpeaker === "broadcaster" ? 46 : 56;
+      state.dialogCharPos = Math.min(state.dialogPlainLen, state.dialogCharPos + dt * speed);
+      const cur = Math.floor(state.dialogCharPos);
+      state.dialogBlipCd = Math.max(0, (state.dialogBlipCd || 0) - dt);
+      if (cur > prev && state.dialogBlipCd <= 0) {
+        const plain = stripDialogMarkup(state.subtitle);
+        const ch = plain[cur - 1];
+        if (ch && ch !== " " && ch !== "\n") {
+          audio.playVoiceBlip(state.subtitleSpeaker || "hazmat");
+          state.dialogBlipCd = state.subtitleSpeaker === "broadcaster" ? 0.068 : 0.052;
+        }
+      }
+    }
   }
   if (state.subtitleTimer > 0 && !state.paused && !state.dialogPaused) {
     state.subtitleTimer = Math.max(0, state.subtitleTimer - dt);
@@ -3575,19 +4020,9 @@ function update(dt) {
     if (pp.age >= pp.life) state.popups.splice(i, 1);
   }
 
-  // Story Transmission Interstitial Card between levels -> Bootleg VHS Mod Draft!
+  // Bespoke Floor Descent Cutscene Overlay (Player-paced — never auto-skips while reading!)
   if (state.storyCard) {
-    state.storyCard.timer -= dt;
-    if (state.storyCard.timer <= 0) {
-      const nextLvl = state.storyCard.nextLevel;
-      state.storyCard = null;
-      if (nextLvl > 99) {
-        state.mode = "victory";
-        showSubtitle("TAPE EJECTED — YOU ESCAPED CHANNEL EXT3!", 10);
-      } else {
-        openVhsDraft(nextLvl, "floor");
-      }
-    }
+    syncDescentUI();
     return;
   }
 
@@ -3641,7 +4076,8 @@ function update(dt) {
   pl.cranking = holdingCrank;
   if (holdingCrank) {
     const wasFull = pl.battery >= 99.5;
-    const chargeRate = levelRuleId === "voltage" ? 65.0 : 50.0;
+    const walkmanMult = state.storyFlags && state.storyFlags.walkmanBuff ? 1.35 : 1.0;
+    const chargeRate = (levelRuleId === "voltage" ? 65.0 : 50.0) * walkmanMult;
     pl.battery = Math.min(100, pl.battery + dt * chargeRate);
     if (!wasFull && pl.crankSfxCd <= 0) {
       pl.crankSfxCd = 0.28;
@@ -3762,8 +4198,8 @@ function update(dt) {
     }
     if (ep.ritualTimer <= 0) {
       const doneLvl = state.dungeon.floorNum;
-      const storyText = getTransitionStory(doneLvl);
-      logStoryEntry(storyText, "hazmat");
+      const descent = getFloorDescent(doneLvl, state.storyFlags);
+      logStoryEntry(`${descent.heading}: ${stripDialogMarkup(descent.text)}`, descent.speaker || "tape");
       const fm = state.floorMetrics || {};
       const gradeInfo = computeFloorGrade({
         elapsedSec: fm.elapsed || 60,
@@ -3774,16 +4210,23 @@ function update(dt) {
       });
       awardTickets(gradeInfo.bonusTickets);
       addScore(gradeInfo.bonusScore);
-      spawnConfettiBurst(42);
+      if (descent.anim === "milo_tragedy") {
+        audio.playSignalHijack();
+        state.shake = Math.max(state.shake, 7.0);
+      } else {
+        spawnConfettiBurst(42);
+      }
       state.storyCard = {
-        heading: `EXT3 // ${state.dungeon.levelConfig.code} CLEAR — RANK ${gradeInfo.grade} (${gradeInfo.title})`,
-        text: `${storyText}\n[FLOOR BONUS: +${gradeInfo.bonusTickets} ★ TICKETS • +${gradeInfo.bonusScore} SCR]`,
+        heading: descent.heading,
+        text: descent.text,
+        descent,
         gradeInfo,
-        timer: 4.8,
-        maxTimer: 4.8,
+        timer: 999,
+        maxTimer: 999,
         nextLevel: doneLvl + 1,
       };
       state.tearBoost = 0.9;
+      syncDescentUI();
     }
     return;
   }
@@ -4716,10 +5159,26 @@ function update(dt) {
         state.shake = Math.max(state.shake, 3.0);
         state.tearBoost = Math.max(state.tearBoost, 0.58);
         spawnParticles(p.x, p.y, ["#ffe233", "#3ceeff", "#ff3b14", "#ffffff"], 22, 80);
-        if (state.tapesCollected >= state.totalTapes) {
-          showSubtitle("* That's all 3 VHS tapes!\n  Follow the pulsing gold square on your minimap to the Exit TV.", 6.4, true);
+        const curFl = state.dungeon ? state.dungeon.floorNum : 0;
+        const lore = getTapeLore(curFl, Math.max(0, state.tapesCollected - 1));
+        if (curFl === 0 && state.tapesCollected === 1 && !state.storyFlags.broadcasterMet) {
+          state.storyFlags.broadcasterMet = true;
+          startDialogue([
+            {
+              speaker: "tape",
+              text: `{gold}REEL 1/3: "${lore.title}"{/}\n${lore.snippet}`,
+            },
+            ...getBroadcasterIntroScene(),
+          ]);
+        } else if (state.tapesCollected >= state.totalTapes) {
+          startDialogue([
+            {
+              speaker: "tape",
+              text: `{gold}REEL ${state.tapesCollected}/${state.totalTapes}: "${lore.title}"{/}\n${lore.snippet}\n{cyan}ALL 3 MEMORY REELS RECOVERED — follow the gold Exit TV marker to override CH-00's signal!{/}`,
+            },
+          ]);
         } else {
-          showSubtitle(`* Got VHS Tape ${state.tapesCollected} of ${state.totalTapes}. (${state.totalTapes - state.tapesCollected} left on this floor.)`, 5.0, false);
+          showSubtitle(`{gold}REEL ${state.tapesCollected}/${state.totalTapes}: "${lore.title}"{/}\n${lore.snippet}`, 6.4, true, "tape");
         }
         saveAutoResume();
       }
@@ -5266,7 +5725,12 @@ function render(time) {
 
   if (touchInput.active) syncTouchUI();
   if (lastDialogVisible && crtDialogPortraitEl) {
-    drawDialogPortrait(crtDialogPortraitEl, state.subtitleSpeaker || "hazmat", time);
+    const isTypingNow = (state.dialogCharPos || 0) < (state.dialogPlainLen || 0);
+    drawDialogPortrait(crtDialogPortraitEl, state.subtitleSpeaker || "hazmat", time, isTypingNow, state.dialogMood || "normal");
+  }
+  if (state.storyCard && descentCanvasEl) {
+    const desc = state.storyCard.descent || {};
+    drawDescentScene(descentCanvasEl, desc.anim || "vhs_warp", time);
   }
   if (state.mapOpen) {
     renderFloorBlueprint(document.getElementById("floor-map-canvas"), state, time);
@@ -6147,9 +6611,19 @@ window.addEventListener("keydown", (e) => {
   }
   if (state.paused || state.mapOpen || state.archiveOpen || state.shopOpen) return;
   if (state.dialogPaused && state.subtitle) {
+    // Support 1/2/3 keyboard shortcuts for Interactive Dialogue Choices!
+    const typingDone = (state.dialogCharPos || 0) >= (state.dialogPlainLen || 0);
+    if (typingDone && state.dialogChoices && state.dialogChoices.length > 0) {
+      const cIdx = e.code === "Digit1" ? 0 : e.code === "Digit2" ? 1 : e.code === "Digit3" ? 2 : -1;
+      if (cIdx >= 0 && state.dialogChoices[cIdx]) {
+        e.preventDefault();
+        applyDialogueChoice(state.dialogChoices[cIdx]);
+        return;
+      }
+    }
     if (["Space", "Enter", "KeyE", "Escape"].includes(e.code)) {
       e.preventDefault();
-      if ((state.subtitleAge || 0) >= 0.22) dismissSubtitle();
+      if ((state.subtitleAge || 0) >= 0.16) advanceDialogue();
     }
     return;
   }
@@ -6165,7 +6639,8 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (state.storyCard && (e.code === "Space" || e.code === "Enter" || e.code === "KeyE")) {
-    state.storyCard.timer = 0.01;
+    e.preventDefault();
+    finishDescentOverlay();
     return;
   }
   if (state.vhsDraft) {
@@ -6209,11 +6684,11 @@ glCanvas.addEventListener("pointerdown", (e) => {
     return;
   }
   if (state.storyCard) {
-    state.storyCard.timer = 0.01;
+    finishDescentOverlay();
     return;
   }
   if (state.dialogPaused && state.subtitle) {
-    if ((state.subtitleAge || 0) >= 0.22) dismissSubtitle();
+    if ((state.subtitleAge || 0) >= 0.16) advanceDialogue();
     return;
   }
   if (state.mode === "gameover" || state.mode === "victory") {
@@ -6273,7 +6748,7 @@ function startIfTitleOrAdvanceCard() {
     return true;
   }
   if (state.storyCard) {
-    state.storyCard.timer = 0.01;
+    finishDescentOverlay();
     return true;
   }
   if (state.mode === "gameover" || state.mode === "victory") {
@@ -7065,6 +7540,55 @@ if (preview) {
     }
     state.tutorial.active = false;
     showSubtitle("* LV05 TERROR HOTEL: Swaying crystal chandelier pools, Velvet Hatboxes & Brass Concierge Service Bell!", 6.5, true, "hazmat");
+  } else if (preview === "broadcaster_dialog") {
+    state.tutorial.active = false;
+    const beats = getBroadcasterIntroScene();
+    startDialogue([beats[2]]);
+    state.dialogCharPos = state.dialogPlainLen;
+    syncDialogUI();
+  } else if (preview === "milo_camp") {
+    const mRoom = [...state.dungeon.rooms.values()].find((r) => r.miloCamp) || state.currentRoom;
+    mRoom.visited = true;
+    state.currentRoom = mRoom;
+    state.dog.rescued = true;
+    if (mRoom.miloCamp) {
+      state.player.x = mRoom.miloCamp.x - 26;
+      state.player.y = mRoom.miloCamp.y + 10;
+      state.dog.x = state.player.x - 16;
+      state.dog.y = state.player.y + 4;
+    }
+    state.tutorial.active = false;
+    const beats = getMiloReunionScene(true, 1);
+    startDialogue([beats[3]]);
+    state.dialogCharPos = state.dialogPlainLen;
+    syncDialogUI();
+  } else if (preview === "fake_tv") {
+    const fRoom = [...state.dungeon.rooms.values()].find((r) => r.fakeExitTv) || state.currentRoom;
+    fRoom.visited = true;
+    state.currentRoom = fRoom;
+    if (fRoom.fakeExitTv) {
+      fRoom.fakeExitTv.triggered = true;
+      state.player.x = fRoom.fakeExitTv.x;
+      state.player.y = fRoom.fakeExitTv.y + 34;
+    }
+    state.tutorial.active = false;
+    const beats = getFakeTvTrapScene();
+    startDialogue([beats[1]]);
+    state.dialogCharPos = state.dialogPlainLen;
+    syncDialogUI();
+  } else if (preview === "milo_tragedy") {
+    state.tutorial.active = false;
+    const descent = getFloorDescent(5, state.storyFlags);
+    state.storyCard = {
+      heading: descent.heading,
+      text: descent.text,
+      descent,
+      gradeInfo: { grade: "S", color: "#ffe848", bonusTickets: 12, bonusScore: 1200, title: "FLAWLESS BROADCAST!" },
+      timer: 999,
+      maxTimer: 999,
+      nextLevel: 6,
+    };
+    syncDescentUI();
   }
 }
 

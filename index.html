@@ -25,11 +25,17 @@
           <div class="crt-dialog-body">
             <div class="crt-dialog-head">
               <span id="crt-dialog-speaker" class="crt-dialog-speaker">EXT3 // FIELD LOG</span>
-              <span id="crt-dialog-badge" class="crt-dialog-badge">● REC</span>
+              <div class="crt-dialog-head-right">
+                <span id="crt-dialog-badge" class="crt-dialog-badge">● REC</span>
+                <button id="crt-dialog-close" type="button" class="crt-dialog-close" aria-label="Close">×</button>
+              </div>
             </div>
             <div id="crt-dialog-text"></div>
             <div id="crt-dialog-choices" class="crt-dialog-choices hidden"></div>
-            <div id="crt-dialog-hint">TAP / [E] TO CONTINUE ▶</div>
+            <div class="crt-dialog-foot">
+              <div id="crt-dialog-hint">TAP TO CONTINUE</div>
+              <button id="crt-dialog-next" type="button" class="crt-dialog-next-btn">NEXT ▶</button>
+            </div>
           </div>
         </div>
         <div id="descent-overlay" class="hidden" role="dialog" aria-label="Floor Breach Cutscene">

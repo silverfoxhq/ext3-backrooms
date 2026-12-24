@@ -750,6 +750,10 @@ const crtDialogBadgeEl = document.getElementById("crt-dialog-badge");
 const crtDialogTextEl = document.getElementById("crt-dialog-text");
 const crtDialogChoicesEl = document.getElementById("crt-dialog-choices");
 const crtDialogHintEl = document.getElementById("crt-dialog-hint");
+const crtDialogCloseBtn = document.getElementById("crt-dialog-close");
+const crtDialogNextBtn = document.getElementById("crt-dialog-next");
+let lastChoicePickAt = 0;
+let lastPortraitTransform = null;
 const descentOverlayEl = document.getElementById("descent-overlay");
 const descentCanvasEl = document.getElementById("descent-canvas");
 const descentTagEl = document.getElementById("descent-tag");
@@ -1310,12 +1314,27 @@ function syncDialogUI(deckBottomCssPx = null) {
         const pick = (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
+          const nowTs = performance.now();
+          if (nowTs - lastChoicePickAt < 260) return;
+          lastChoicePickAt = nowTs;
           applyDialogueChoice(choice);
         };
         btn.addEventListener("touchstart", pick, { passive: false });
         btn.addEventListener("click", pick);
         crtDialogChoicesEl.appendChild(btn);
       });
+    }
+  }
+
+  if (crtDialogNextBtn) {
+    const showNextBtn = !showChoices && (state.dialogPaused || state.subtitleSticky);
+    crtDialogNextBtn.classList.toggle("hidden", !showNextBtn);
+    if (showNextBtn) {
+      crtDialogNextBtn.textContent = !typingDone
+        ? "SKIP ▶▶"
+        : state.dialogQueue && state.dialogQueue.length > 0
+        ? "NEXT ▶"
+        : "OK ✓";
     }
   }
 
@@ -1350,11 +1369,37 @@ function syncDialogUI(deckBottomCssPx = null) {
   }
 }
 
-if (crtDialogEl) {
-  const onDismiss = (e) => {
-    if (e.target && e.target.closest && e.target.closest(".dlg-choice-btn")) return;
+if (crtDialogCloseBtn) {
+  const onClose = (e) => {
     e.preventDefault();
     e.stopPropagation();
+    dismissSubtitle();
+    triggerHaptic("crank");
+  };
+  crtDialogCloseBtn.addEventListener("touchstart", onClose, { passive: false });
+  crtDialogCloseBtn.addEventListener("click", onClose);
+}
+if (crtDialogNextBtn) {
+  const onNext = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const nowTs = performance.now();
+    if (nowTs - lastChoicePickAt < 220) return;
+    lastChoicePickAt = nowTs;
+    advanceDialogue();
+    triggerHaptic("crank");
+  };
+  crtDialogNextBtn.addEventListener("touchstart", onNext, { passive: false });
+  crtDialogNextBtn.addEventListener("click", onNext);
+}
+if (crtDialogEl) {
+  const onDismiss = (e) => {
+    if (e.target && e.target.closest && e.target.closest(".dlg-choice-btn, #crt-dialog-close, #crt-dialog-next")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const nowTs = performance.now();
+    if (nowTs - lastChoicePickAt < 220) return;
+    lastChoicePickAt = nowTs;
     advanceDialogue();
     triggerHaptic("crank");
   };
@@ -2293,9 +2338,12 @@ function triggerInteract() {
     if ((state.subtitleAge || 0) >= 0.16) advanceDialogue();
     return;
   }
+  const room = state.currentRoom;
+  const pl = state.player;
+  if (!room || !pl) return;
 
   // STORY SAGA: LV04 MILO'S LIVE SIGNAL CAMP (Interactive Reunion + Choices!)
-  if (room.miloCamp && Math.hypot(pl.x - room.miloCamp.x, pl.y - room.miloCamp.y) < 52) {
+  if (room.miloCamp && Math.hypot(pl.x - room.miloCamp.x, pl.y - room.miloCamp.y) < 58) {
     const camp = room.miloCamp;
     state.storyFlags.miloMet = true;
     if (!camp.talked) {
@@ -2312,7 +2360,7 @@ function triggerInteract() {
   }
 
   // STORY SAGA: LV06 START ROOM — MILO'S CRACKED WALKMAN (Tragedy Aftermath + Walkman Buff!)
-  if (room.miloWalkman && Math.hypot(pl.x - room.miloWalkman.x, pl.y - room.miloWalkman.y) < 46) {
+  if (room.miloWalkman && Math.hypot(pl.x - room.miloWalkman.x, pl.y - room.miloWalkman.y) < 52) {
     const wm = room.miloWalkman;
     wm.played = true;
     state.storyFlags.walkmanBuff = true;
@@ -2327,7 +2375,7 @@ function triggerInteract() {
   }
 
   // STORY SAGA: THE BROADCASTER'S FAKE EXIT TV TWIST!
-  if (room.fakeExitTv && !room.fakeExitTv.smashed && Math.hypot(pl.x - room.fakeExitTv.x, pl.y - room.fakeExitTv.y) < 48) {
+  if (room.fakeExitTv && !room.fakeExitTv.smashed && Math.hypot(pl.x - room.fakeExitTv.x, pl.y - room.fakeExitTv.y) < 58) {
     room.fakeExitTv.triggered = true;
     audio.playSignalHijack();
     triggerHaptic("roar");
@@ -2336,8 +2384,6 @@ function triggerInteract() {
     startDialogue(getFakeTvTrapScene());
     return;
   }
-  const room = state.currentRoom;
-  const pl = state.player;
 
   // 00-G5. GOLDEN FIVE (LV00–LV05) SIGNATURE INTERACTIVE LANDMARKS!
   if (room.paIntercom && Math.hypot(pl.x - room.paIntercom.x, pl.y - room.paIntercom.y) < 58) {
@@ -2652,7 +2698,7 @@ function triggerInteract() {
   }
 
   // 00-P2c. EVOLVING LOBBY STICKY NOTE (Milo's cross-run message!)
-  if (room.lobbyNote && Math.hypot(pl.x - room.lobbyNote.x, pl.y - room.lobbyNote.y) < 58) {
+  if (room.lobbyNote && Math.hypot(pl.x - room.lobbyNote.x, pl.y - room.lobbyNote.y) < 42) {
     audio.playPickup(false);
     showSubtitle(getEvolvingLobbyNote(state.meta), 6.2, true, "milo");
     return;
@@ -5227,8 +5273,10 @@ function update(dt) {
         const curFl = state.dungeon ? state.dungeon.floorNum : 0;
         const lore = getTapeLore(curFl, Math.max(0, state.tapesCollected - 1));
         state.meta.seenPickups = state.meta.seenPickups || {};
-        if (curFl === 0 && state.tapesCollected === 1 && !state.storyFlags.broadcasterMet) {
+        if (curFl === 0 && state.tapesCollected === 1 && !state.storyFlags.broadcasterMet && !state.meta.seenPickups.broadcaster_intro) {
           state.storyFlags.broadcasterMet = true;
+          state.meta.seenPickups.broadcaster_intro = true;
+          saveMeta(state.meta);
           startDialogue([
             {
               speaker: "tape",
@@ -5752,6 +5800,7 @@ function render(time) {
       portraitCam.x += (targetCamX - portraitCam.x) * 0.2;
     }
     const camX = Math.max(0, Math.min(BASE_W - srcW, Math.round(portraitCam.x)));
+    lastPortraitTransform = { camX, srcY, srcW, srcH, viewTop, viewH, portW, portH };
 
     portCtx.imageSmoothingEnabled = false;
     portCtx.drawImage(
@@ -6832,19 +6881,16 @@ function tryClickPropAtClientPoint(clientX, clientY) {
   const nx = (clientX - rect.left) / rect.width;
   const ny = (clientY - rect.top) / rect.height;
   let rx, ry;
-  if (touchInput.active && rect.height > rect.width) {
-    // Portrait camera tracks player centered in viewport
-    const portW = Math.round(rect.width);
-    const portH = Math.round(rect.height);
-    const px = nx * portW;
-    const py = ny * portH;
-    const viewTop = portH * 0.14;
-    const viewBot = portH * 0.72;
-    const scale = Math.max(1.0, Math.min(portW / 240, (viewBot - viewTop) / 180));
-    const camX = Math.max(0, Math.min(ROOM_W - portW / scale, pl.x - (portW / scale) * 0.5));
-    const camY = Math.max(0, Math.min(ROOM_H - (viewBot - viewTop) / scale, pl.y - ((viewBot - viewTop) / scale) * 0.5));
-    rx = camX + px / scale;
-    ry = camY + (py - viewTop) / scale;
+  if (touchInput.active && rect.height > rect.width && lastPortraitTransform) {
+    // Exact inverse of the live portrait CRT camera projection!
+    const pt = lastPortraitTransform;
+    const px = nx * pt.portW;
+    const py = ny * pt.portH;
+    if (py < pt.viewTop || py > pt.viewTop + pt.viewH) return false;
+    const bufX = pt.camX + (px / pt.portW) * pt.srcW;
+    const bufY = pt.srcY + ((py - pt.viewTop) / pt.viewH) * pt.srcH;
+    rx = bufX - ROOM_OX;
+    ry = bufY - ROOM_OY;
   } else {
     rx = nx * BASE_W - ROOM_OX;
     ry = ny * BASE_H - ROOM_OY;

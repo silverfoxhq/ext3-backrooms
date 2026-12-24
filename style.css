@@ -176,6 +176,60 @@ html, body {
   text-shadow: 0 0 8px rgba(114, 240, 255, 0.4);
 }
 
+.crt-dialog-head-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.crt-dialog-close {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #fff2e0;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  width: 22px;
+  height: 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.crt-dialog-close:hover {
+  background: rgba(255, 72, 104, 0.32);
+  border-color: #ff587a;
+}
+
+.crt-dialog-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.crt-dialog-next-btn {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(255, 218, 102, 0.82);
+  background: rgba(255, 206, 72, 0.20);
+  color: #fff6d6;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.crt-dialog-next-btn.hidden {
+  display: none;
+}
+
 .crt-dialog-badge {
   font-size: 9.5px;
   font-weight: 800;

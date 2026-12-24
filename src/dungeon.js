@@ -682,13 +682,20 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
   // PHASE 2: TRAVELING MERCHANT NPC — "GARY FROM FACILITIES" (Floors 00, 01, 03, 05, 07...)!
   if (levelConfig.num === 0 || levelConfig.num % 2 === 1) {
     const garyRoom =
-      gadgetPool.find((r) => r.role !== "start" && !r.upgradePedestal && !r.rescueDog && !r.vendingMachine) ||
+      gadgetPool.find((r) => r.role !== "start" && !r.upgradePedestal && !r.rescueDog && !r.vendingMachine && !r.payphone) ||
+      gadgetPool.find((r) => r.role !== "start" && !r.payphone) ||
       gadgetPool.find((r) => r.role !== "start") ||
       startRoom;
     if (garyRoom) {
+      // Guarantee clean walkable floor tiles under Gary & keep him clear of left-wall Payphones!
+      const gc = garyRoom.payphone ? ROOM_COLS - 3 : 2;
+      const gr = 2;
+      garyRoom.grid[gr][gc] = TILE.FLOOR;
+      garyRoom.grid[gr][Math.max(1, gc - 1)] = TILE.FLOOR;
+      garyRoom.grid[Math.min(ROOM_ROWS - 2, gr + 1)][gc] = TILE.FLOOR;
       garyRoom.gary = {
-        x: 50,
-        y: 44,
+        x: gc * TILE_SIZE + TILE_SIZE / 2,
+        y: gr * TILE_SIZE + TILE_SIZE / 2,
         deal: GARY_DEALS[levelConfig.num % GARY_DEALS.length],
         traded: false,
         talked: false,
@@ -696,10 +703,10 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     }
   }
 
-  // PHASE 2: EVOLVING LOBBY (Room 1 on Floor 00 remembers your progress across runs!)
+  // PHASE 2: EVOLVING LOBBY (Room 1 on Floor 00 — cleanly spaced from BOTH Slots & Terminal!)
   if (levelConfig.num === 0 && startRoom) {
     startRoom.isEvolvingLobby = true;
-    startRoom.lobbyNote = { x: 64, y: 42 };
+    startRoom.lobbyNote = { x: 86, y: 74 };
   }
 
   // PHASE 3: METROIDVANIA UPGRADE GATE ("Come back with X!" — LV01+ teasers & LV04/LV08/LV12/LV15 unlocks!)
@@ -726,8 +733,8 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
   let circuitPuzzle = null;
   if (levelConfig.num >= 3 && gadgetPool.length >= 3) {
     const relayTotal = levelConfig.num >= 7 ? 3 : 2;
-    const circuitRooms = gadgetPool.filter((r) => r.role !== "start" && !r.upgradePedestal && !r.rescueDog);
-    const pool = circuitRooms.length >= relayTotal + 1 ? circuitRooms : gadgetPool;
+    const circuitRooms = gadgetPool.filter((r) => r.role !== "start" && !r.upgradePedestal && !r.rescueDog && !r.terminal);
+    const pool = circuitRooms.length >= relayTotal + 1 ? circuitRooms : gadgetPool.filter((r) => r.role !== "start" && !r.upgradePedestal && !r.rescueDog);
     const vaultRoom = pool[0];
     if (vaultRoom) {
       const vc = Math.floor(ROOM_COLS / 2);
@@ -867,18 +874,20 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
       }
     }
 
-    // LV02: Pressurized Red Brass Steam Valves (2 rooms — blast monsters across the room + pop Tokens!)
+    // LV02: Pressurized Red Brass Steam Valves (2 rooms — placed in lower-left corner clear of Payphones!)
     if (levelConfig.num === 2) {
-      const valveRooms = gadgetPool.filter((r) => r.role !== "start").slice(0, 2);
-      for (const vr of valveRooms) {
-        vr.grid[2][1] = TILE.FLOOR;
-        vr.steamValve = { x: 38, y: 60, cooldown: 0, blastTimer: 0, uses: 0 };
+      const valveRooms = gadgetPool.filter((r) => r.role !== "start" && !r.payphone).slice(0, 2);
+      const list = valveRooms.length ? valveRooms : gadgetPool.filter((r) => r.role !== "start").slice(0, 2);
+      for (const vr of list) {
+        vr.grid[ROOM_ROWS - 3][1] = TILE.FLOOR;
+        vr.grid[ROOM_ROWS - 3][2] = TILE.FLOOR;
+        vr.steamValve = { x: 38, y: (ROOM_ROWS - 3) * TILE_SIZE + 12, cooldown: 0, blastTimer: 0, uses: 0 };
       }
     }
 
-    // LV03: High-Voltage Tesla Arc Coils (2 rooms — stun all monsters in room + 100% Overcharged Light!)
+    // LV03: High-Voltage Tesla Arc Coils (2 rooms — clear of rescueDog, upgradeGate & circuitRelay!)
     if (levelConfig.num === 3) {
-      const coilRooms = gadgetPool.filter((r) => r.role !== "start" && !r.rescueDog).slice(0, 2);
+      const coilRooms = gadgetPool.filter((r) => r.role !== "start" && !r.rescueDog && !r.upgradeGate && !r.circuitRelay).slice(0, 2);
       for (const cr of coilRooms) {
         cr.grid[6][ROOM_COLS - 2] = TILE.FLOOR;
         cr.grid[6][ROOM_COLS - 3] = TILE.FLOOR;
@@ -939,17 +948,25 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     };
   }
 
-  // 3) THE BROADCASTER'S FAKE EXIT TV TWIST (LV02, 05, 08, 11, 14, 17 — Decoy Crimson CRT Ambush!)
+  // 3) THE BROADCASTER'S FAKE EXIT TV TWIST (LV02, 05, 08, 11, 14, 17 — clear of terminals & vaults!)
   if ([2, 5, 8, 11, 14, 17].includes(levelConfig.num)) {
     const decoyRoom =
       gadgetPool.find(
-        (r) => r.role !== "start" && !r.upgradePedestal && !r.rescueDog && !r.gary && !r.miloCamp && !r.hotelBell
-      ) || gadgetPool.find((r) => r.role !== "start");
+        (r) =>
+          r.role !== "start" &&
+          !r.upgradePedestal &&
+          !r.rescueDog &&
+          !r.gary &&
+          !r.miloCamp &&
+          !r.hotelBell &&
+          !r.terminal &&
+          !r.circuitVault
+      ) || gadgetPool.find((r) => r.role !== "start" && !r.terminal && !r.circuitVault) || gadgetPool.find((r) => r.role !== "start");
     if (decoyRoom) {
       const fc = Math.floor(ROOM_COLS / 2);
-      const fr = 2;
+      const fr = ROOM_ROWS - 3;
       decoyRoom.grid[fr][fc] = TILE.FLOOR;
-      decoyRoom.grid[fr + 1][fc] = TILE.FLOOR;
+      decoyRoom.grid[Math.max(1, fr - 1)][fc] = TILE.FLOOR;
       decoyRoom.fakeExitTv = {
         x: fc * TILE_SIZE + TILE_SIZE / 2,
         y: fr * TILE_SIZE + TILE_SIZE / 2 + 4,

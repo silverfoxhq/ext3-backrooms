@@ -926,7 +926,7 @@ function applyDialogueChoice(choice) {
   const room = state.currentRoom;
   state.dialogChoices = null;
   clearDialogChoicesDOM();
-  audio.playPickup(false);
+  audio.playVhsInsert();
   triggerHaptic("crank");
 
   if (eff === "defy_intro") {
@@ -1651,12 +1651,14 @@ function buyMetaUpgrade(id) {
 function openArcadeShop() {
   state.shopOpen = true;
   state.runSummaryOpen = false;
+  audio.playVhsDeckClick();
   syncRunSummaryUI();
   syncArcadeShopUI();
 }
 
 function closeArcadeShop() {
   state.shopOpen = false;
+  audio.playVhsEject();
   syncArcadeShopUI();
   if (state.mode === "gameover" || state.mode === "victory") {
     state.runSummaryOpen = true;
@@ -1726,12 +1728,15 @@ function syncVhsDraftUI() {
     btn.className = "vhs-card";
     btn.style.setProperty("--mod-color", mod.color);
     btn.innerHTML = `
-      <div class="vhs-card-top">
+      <div class="vhs-cassette-lid">
         <span class="vhs-code">[${idx + 1}] ${mod.code}</span>
+        <span class="vhs-reels" aria-hidden="true"><i class="vhs-spool"></i><i class="vhs-bridge"></i><i class="vhs-spool"></i></span>
         <span class="vhs-tag">${lvTag}</span>
       </div>
-      <div class="vhs-name">${mod.name}</div>
-      <div class="vhs-desc">${mod.desc}</div>
+      <div class="vhs-cassette-sticker">
+        <div class="vhs-name">${mod.name}</div>
+        <div class="vhs-desc">${mod.desc}</div>
+      </div>
     `;
     btn.addEventListener("click", () => selectVhsMod(mod.id));
     cardsEl.appendChild(btn);
@@ -1762,6 +1767,7 @@ function selectVhsMod(modId) {
   if (newFusion) recordArchive("fusions", newFusion.id);
   state.vhsDraft = null;
   syncVhsDraftUI();
+  audio.playVhsInsert();
   audio.playTapeSplice();
   if (newFusion) {
     audio.playJackpot();
@@ -6247,22 +6253,35 @@ function syncPauseMeta() {
   if (mSub) mSub.textContent = subTxt;
 }
 
-function setPaused(val) {
+function setPaused(val, silent = false) {
+  const wasPaused = Boolean(state.paused);
   state.paused = val;
   if (pauseOverlay) pauseOverlay.classList.toggle("hidden", !val);
+  if (!silent) {
+    if (val && !wasPaused) {
+      audio.playVhsPauseIn();
+    } else if (!val && wasPaused) {
+      audio.playVhsPlayResume();
+    }
+  }
   if (val) {
     keys.clear();
     rightMouseHeld = false;
     resetTouchState();
-    toggleTuner(false);
+    toggleTuner(false, true);
     syncPauseCheckpointBtn();
     syncPauseMeta();
   }
 }
 
-function toggleTuner(force) {
-  const show = typeof force === "boolean" ? force : tunerPanel.classList.contains("hidden");
+function toggleTuner(force, silent = false) {
+  const wasHidden = tunerPanel.classList.contains("hidden");
+  const show = typeof force === "boolean" ? force : wasHidden;
   tunerPanel.classList.toggle("hidden", !show);
+  if (!silent && show !== !wasHidden) {
+    if (show) audio.playVhsDeckClick();
+    else audio.playVhsEject();
+  }
   if (show && state.paused) {
     state.paused = false;
     if (pauseOverlay) pauseOverlay.classList.add("hidden");
@@ -6454,7 +6473,8 @@ function syncTitleOverlayUI() {
 function openFloorMap() {
   if (state.mode !== "playing") return;
   state.mapOpen = true;
-  if (state.paused) setPaused(false);
+  if (state.paused) setPaused(false, true);
+  audio.playVhsDeckClick();
   if (floorMapOverlay) floorMapOverlay.classList.remove("hidden");
   if (mapTitleEl && state.dungeon) {
     mapTitleEl.textContent = `${state.dungeon.levelConfig.code} ${state.dungeon.levelConfig.name} — BLUEPRINT`;
@@ -6464,6 +6484,7 @@ function openFloorMap() {
 
 function closeFloorMap() {
   state.mapOpen = false;
+  audio.playVhsEject();
   if (floorMapOverlay) floorMapOverlay.classList.add("hidden");
 }
 
@@ -6475,7 +6496,8 @@ function toggleFloorMap() {
 function openArchive(defaultTab = null) {
   if (defaultTab) state.archiveTab = defaultTab;
   state.archiveOpen = true;
-  if (state.paused) setPaused(false);
+  if (state.paused) setPaused(false, true);
+  audio.playVhsDeckClick();
   if (archiveOverlay) archiveOverlay.classList.remove("hidden");
   document.querySelectorAll("[data-arch-tab]").forEach((b) => b.classList.toggle("active", b.getAttribute("data-arch-tab") === state.archiveTab));
   syncTitleOverlayUI();
@@ -6596,7 +6618,8 @@ function renderWardrobeUI() {
 
 function openWardrobe() {
   state.wardrobeOpen = true;
-  if (state.paused) setPaused(false);
+  if (state.paused) setPaused(false, true);
+  audio.playVhsDeckClick();
   if (wardrobeOverlay) wardrobeOverlay.classList.remove("hidden");
   syncTitleOverlayUI();
   renderWardrobeUI();
@@ -6604,12 +6627,14 @@ function openWardrobe() {
 
 function closeWardrobe() {
   state.wardrobeOpen = false;
+  audio.playVhsEject();
   if (wardrobeOverlay) wardrobeOverlay.classList.add("hidden");
   syncTitleOverlayUI();
 }
 
 function closeArchive() {
   state.archiveOpen = false;
+  audio.playVhsEject();
   if (archiveOverlay) archiveOverlay.classList.add("hidden");
   syncTitleOverlayUI();
 }
@@ -7354,6 +7379,36 @@ if (mBtnRew) {
   });
 }
 
+// Global Tactile VHS / VCR Mechanical UI Foley Router (Tabs, Settings, Eject, Title, Dialogue!)
+document.addEventListener("click", (e) => {
+  const btn = e.target && e.target.closest ? e.target.closest("button") : null;
+  if (!btn) return;
+  audio.unlock();
+  const id = btn.id || "";
+  if (id === "btn-title-continue" || id === "btn-title-daily" || id === "btn-title-new" || id === "btn-descent-continue") {
+    audio.playVhsInsert();
+  } else if (id === "m-btn-restart" || id === "btn-pause-restart" || id === "crt-dialog-close" || id === "btn-intro-skip") {
+    audio.playVhsEject();
+  } else if (id === "crt-dialog-next") {
+    audio.playVhsTapeClack();
+  } else if (
+    btn.classList.contains("pm-tab") ||
+    btn.classList.contains("arch-tab") ||
+    btn.classList.contains("pm-setting-btn") ||
+    btn.classList.contains("pause-footer-clean") ||
+    (btn.parentElement && btn.parentElement.classList.contains("pause-footer-clean")) ||
+    id === "t-btn-lvl-prev" ||
+    id === "t-btn-lvl-next" ||
+    id === "btn-title-intro" ||
+    id === "m-btn-checkpoint" ||
+    id === "btn-pause-checkpoint"
+  ) {
+    if (id !== "m-btn-degauss" && id !== "m-btn-rew" && id !== "btn-pause-restart") {
+      audio.playVhsDeckClick();
+    }
+  }
+}, true);
+
 // Auto-activate touch deck on first real touch if in "auto" mode
 window.addEventListener("touchstart", () => {
   audio.unlock();
@@ -7362,7 +7417,7 @@ window.addEventListener("touchstart", () => {
   }
 }, { passive: true });
 
-window.__EXT3__ = { state, crt, startNewRun, getLevelConfig, triggerPulse, triggerCrank, triggerInteract, triggerDogTreat, triggerTapeRewind: doTapeRewind, triggerDegaussWave: doDegaussWave, applyTouchMode };
+window.__EXT3__ = { state, crt, startNewRun, getLevelConfig, triggerPulse, triggerCrank, triggerInteract, triggerDogTreat, triggerTapeRewind: doTapeRewind, triggerDegaussWave: doDegaussWave, openVhsDraft, applyTouchMode };
 
 // Start on iconic Level 00: THE LOBBY!
 startNewRun(0);

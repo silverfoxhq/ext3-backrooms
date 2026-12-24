@@ -3178,6 +3178,145 @@ export class LiminalAudio {
     });
   }
 
+  // ===== TACTILE 1994 VHS CASSETTE & VCR DECK MECHANICAL FOLEY =====
+
+  _plasticTick(offsetSec = 0, freq = 920, gainAmt = 0.14, dur = 0.028) {
+    if (!this.started || this.muted || !this.ctx) return;
+    const t = this.ctx.currentTime + offsetSec;
+    // Hollow ABS plastic resonance body
+    const o = this.ctx.createOscillator();
+    const bp = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(freq * 0.36, t + dur);
+    bp.type = "bandpass";
+    bp.frequency.value = freq * 1.4;
+    bp.Q.value = 2.4;
+    g.gain.setValueAtTime(gainAmt, t);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    o.connect(bp); bp.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + dur + 0.006);
+
+    // Crisp transient click burst
+    if (this.pinkBuf) {
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.pinkBuf;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = "bandpass";
+      hp.frequency.value = freq * 2.2;
+      hp.Q.value = 1.6;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(gainAmt * 0.75, t);
+      ng.gain.exponentialRampToValueAtTime(0.0008, t + Math.min(0.022, dur));
+      s.connect(hp); hp.connect(ng); ng.connect(this.master);
+      s.start(t, Math.random() * 0.8, 0.03);
+    }
+  }
+
+  playVhsDeckClick() {
+    if (!this.started || this.muted || !this.ctx) return;
+    // Crisp hollow 1994 VCR faceplate push-button TICK-CLACK (organic pitch jitter!)
+    const jit = 0.94 + Math.random() * 0.12;
+    this._plasticTick(0, 1180 * jit, 0.14, 0.022);
+    this._plasticTick(0.022, 620 * jit, 0.12, 0.032);
+  }
+
+  playVhsTapeClack() {
+    if (!this.started || this.muted || !this.ctx) return;
+    // Tactile VHS cassette plastic shell double-clack (advancing dialogue / switching cards)
+    const jit = 0.95 + Math.random() * 0.10;
+    this._plasticTick(0, 860 * jit, 0.12, 0.024);
+    this._plasticTick(0.038, 1340 * jit, 0.09, 0.018);
+  }
+
+  playVhsPauseIn() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Heavy VCR PAUSE mechanical key clack + tape pinch-roller brake K-CHUNK!
+    this._plasticTick(0, 960, 0.18, 0.026);
+    this._plasticTick(0.035, 310, 0.22, 0.055);
+    // Brief downward capstan brake whine
+    const o = this.ctx.createOscillator();
+    const lp = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(240, now + 0.02);
+    o.frequency.exponentialRampToValueAtTime(72, now + 0.15);
+    lp.type = "lowpass"; lp.frequency.value = 540;
+    g.gain.setValueAtTime(0.08, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+    o.connect(lp); lp.connect(g); g.connect(this.master);
+    o.start(now + 0.02); o.stop(now + 0.17);
+  }
+
+  playVhsPlayResume() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // VCR PLAY engage: plastic key click + solenoid latch + brisk motor spin-up!
+    this._plasticTick(0, 1080, 0.16, 0.024);
+    this._plasticTick(0.045, 480, 0.18, 0.042);
+    const o = this.ctx.createOscillator();
+    const bp = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(110, now + 0.04);
+    o.frequency.exponentialRampToValueAtTime(310, now + 0.17);
+    bp.type = "bandpass"; bp.frequency.value = 620; bp.Q.value = 1.8;
+    g.gain.setValueAtTime(0.001, now + 0.04);
+    g.gain.linearRampToValueAtTime(0.085, now + 0.09);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.19);
+    o.connect(bp); bp.connect(g); g.connect(this.master);
+    o.start(now + 0.04); o.stop(now + 0.20);
+  }
+
+  playVhsInsert() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Authentic VHS CASSETTE INSERT: flap click -> motorized tray vrrr -> solid KACHUNK!
+    this._plasticTick(0, 1240, 0.15, 0.022);
+    this._plasticTick(0.04, 720, 0.14, 0.028);
+    // Motorized elevator carriage whirr
+    const m = this.ctx.createOscillator();
+    const bp = this.ctx.createBiquadFilter();
+    const mg = this.ctx.createGain();
+    m.type = "sawtooth";
+    m.frequency.setValueAtTime(145, now + 0.05);
+    m.frequency.linearRampToValueAtTime(225, now + 0.19);
+    m.frequency.linearRampToValueAtTime(175, now + 0.25);
+    bp.type = "bandpass"; bp.frequency.value = 540; bp.Q.value = 2.2;
+    mg.gain.setValueAtTime(0.001, now + 0.05);
+    mg.gain.linearRampToValueAtTime(0.095, now + 0.10);
+    mg.gain.exponentialRampToValueAtTime(0.0008, now + 0.26);
+    m.connect(bp); bp.connect(mg); mg.connect(this.master);
+    m.start(now + 0.05); m.stop(now + 0.27);
+    // Final heavy tape-seated KACHUNK!
+    this._plasticTick(0.22, 240, 0.24, 0.06);
+    this._plasticTick(0.245, 880, 0.12, 0.024);
+  }
+
+  playVhsEject() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Authentic VHS CASSETTE EJECT: latch release -> reverse tray zrrr -> spring POP!
+    this._plasticTick(0, 420, 0.20, 0.036);
+    const m = this.ctx.createOscillator();
+    const bp = this.ctx.createBiquadFilter();
+    const mg = this.ctx.createGain();
+    m.type = "sawtooth";
+    m.frequency.setValueAtTime(240, now + 0.03);
+    m.frequency.exponentialRampToValueAtTime(135, now + 0.20);
+    bp.type = "bandpass"; bp.frequency.value = 640; bp.Q.value = 2.0;
+    mg.gain.setValueAtTime(0.001, now + 0.03);
+    mg.gain.linearRampToValueAtTime(0.09, now + 0.07);
+    mg.gain.exponentialRampToValueAtTime(0.0008, now + 0.21);
+    m.connect(bp); bp.connect(mg); mg.connect(this.master);
+    m.start(now + 0.03); m.stop(now + 0.22);
+    // Spring door POP-CLACK!
+    this._plasticTick(0.18, 1320, 0.16, 0.024);
+    this._plasticTick(0.21, 560, 0.15, 0.038);
+  }
+
   playHotelBell() {
     if (!this.started || this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;

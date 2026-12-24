@@ -3653,3 +3653,433 @@ body.touch-mode .dlg-choice-tag {
   transform: translate(2px, 2px) !important;
   box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.55), 1px 1px 0 #000 !important;
 }
+
+
+/* ==========================================================================
+   EXT3 // PHYSICAL MOLDED VHS CASSETTE SHAPES & CHAMFERED BEZEL SILHOUETTES
+   Replaces harsh 90-degree edges & generic boxes with real 1994 VHS shells,
+   45-degree beveled hardware corners, twin tape spools, and paper stickers!
+   ========================================================================== */
+
+/* ---------- A. CHAMFERED MOLDED HARDWARE CHASSIS (ALL MENUS) ---------- */
+.vhs-chassis,
+.title-card,
+.shop-box,
+.vhs-draft-box,
+.summary-box,
+.map-box,
+.descent-box,
+.intro-box,
+#tuner-panel {
+  --bevel: 11px;
+  --edge-col: #ede2c4;
+  border-radius: 0 !important;
+  border: 2px solid var(--edge-col) !important;
+  /* 45-degree chamfered industrial cassette-deck housing corners! */
+  clip-path: polygon(
+    var(--bevel) 0%,
+    calc(100% - var(--bevel)) 0%,
+    100% var(--bevel),
+    100% calc(100% - var(--bevel)),
+    calc(100% - var(--bevel)) 100%,
+    var(--bevel) 100%,
+    0% calc(100% - var(--bevel)),
+    0% var(--bevel)
+  );
+  /* Seamless 2px diagonal corner bevel borders + subtle molded screw dimples + matte plastic texture */
+  background:
+    linear-gradient(135deg, var(--edge-col) 0px, var(--edge-col) 10.5px, transparent 10.5px) top left / 18px 18px no-repeat,
+    linear-gradient(225deg, var(--edge-col) 0px, var(--edge-col) 10.5px, transparent 10.5px) top right / 18px 18px no-repeat,
+    linear-gradient(315deg, var(--edge-col) 0px, var(--edge-col) 10.5px, transparent 10.5px) bottom right / 18px 18px no-repeat,
+    linear-gradient(45deg, var(--edge-col) 0px, var(--edge-col) 10.5px, transparent 10.5px) bottom left / 18px 18px no-repeat,
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 245, 220, 0.022) 0px,
+      rgba(255, 245, 220, 0.022) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(180deg, #1b191d 0%, #131115 55%, #0d0c0f 100%) !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(5px 7px 0 rgba(0, 0, 0, 0.88));
+}
+
+/* Keep overlay backdrop clean so chamfered drop-shadows pop crisply */
+.vhs-chassis::before,
+.title-card::before,
+.shop-box::before,
+.vhs-draft-box::before,
+.summary-box::before,
+.map-box::before,
+.descent-box::before,
+.intro-box::before {
+  left: 11px !important;
+  right: 11px !important;
+  top: 2px !important;
+  height: 5px !important;
+}
+
+/* Aged TDK/Maxell Tape Spine Label with Notched Write-Protect Corner */
+.vhs-tape-strip {
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  padding: 5px 12px 5px 9px !important;
+}
+
+/* ---------- B. PHYSICAL MINI VHS CASSETTE CARDS (BOOTLEG VHS SPLICE!) ---------- */
+.vhs-draft-cards {
+  gap: 11px !important;
+}
+
+.vhs-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0 !important;
+  padding: 0 7px 7px 7px !important;
+  border-radius: 0 !important;
+  /* Authentic VHS shell silhouette: notched bottom-right write-protect tab + chamfered corners! */
+  clip-path: polygon(
+    7px 0%,
+    calc(100% - 7px) 0%,
+    100% 7px,
+    100% calc(100% - 11px),
+    calc(100% - 11px) 100%,
+    7px 100%,
+    0% calc(100% - 7px),
+    0% 7px
+  );
+  background:
+    /* Molded vertical cassette plastic side-grip ridges */
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.06) 0px,
+      rgba(255, 255, 255, 0.06) 2px,
+      transparent 2px,
+      transparent 5px
+    ) left 0 top 26px / 5px 46px no-repeat,
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.06) 0px,
+      rgba(255, 255, 255, 0.06) 2px,
+      transparent 2px,
+      transparent 5px
+    ) right 0 top 26px / 5px 46px no-repeat,
+    linear-gradient(180deg, #2b292f 0%, #1d1b20 18%, #151418 100%) !important;
+  border: 2px solid #595248 !important;
+  border-top: 4px solid #3c3842 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 232, 0.14) !important;
+  filter: drop-shadow(3px 4px 0 rgba(0, 0, 0, 0.85));
+  transition: transform 0.1s ease, border-color 0.12s ease, filter 0.12s ease;
+}
+
+.vhs-card:hover,
+.vhs-card:active {
+  transform: translateY(-2px) !important;
+  border-color: var(--mod-color, #ffe848) !important;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--mod-color, #ffe848) 55%, transparent)) drop-shadow(3px 5px 0 #000);
+}
+
+/* Top Cassette Dust-Flap + Twin Molded VHS Tape Spools Window */
+.vhs-cassette-lid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 4px 6px 4px;
+  border-bottom: 2px solid #0b0a0d;
+}
+
+.vhs-code {
+  font-family: var(--ext3-display) !important;
+  font-size: 9.5px !important;
+  color: var(--mod-color, #ffe848) !important;
+  letter-spacing: 0.04em !important;
+  white-space: nowrap;
+}
+
+.vhs-reels {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 2px 7px;
+  background: #09080c;
+  border: 1.5px solid #443e38;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.9);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+
+.vhs-spool {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center, #0c0b0e 0 2.5px, #efe5c8 2.5px 5.2px, #29221c 5.2px 7px);
+  border: 1px dashed #6b6154;
+  flex-shrink: 0;
+}
+
+.vhs-card:hover .vhs-spool,
+.vhs-card:focus-visible .vhs-spool {
+  animation: vhsSpoolSpin 1.1s linear infinite;
+}
+
+@keyframes vhsSpoolSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.vhs-bridge {
+  display: inline-block;
+  width: 22px;
+  height: 6px;
+  margin: 0 3px;
+  background: linear-gradient(180deg, #1b1714 0%, #3a2e26 48%, #16120f 100%);
+  border-top: 1px solid #52453a;
+  border-bottom: 1px solid #09080a;
+}
+
+.vhs-tag {
+  border-radius: 0 !important;
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+  font-family: var(--ext3-display) !important;
+  font-size: 8px !important;
+  padding: 2px 6px !important;
+  background: var(--mod-color, #ffe848) !important;
+  color: #14100b !important;
+  font-weight: 700 !important;
+  white-space: nowrap;
+}
+
+/* Center Aged Cream Adhesive VHS Paper Label Sticker! */
+.vhs-cassette-sticker {
+  margin-top: 4px;
+  padding: 6px 9px 7px 9px;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(22, 18, 12, 0.055) 0px,
+      rgba(22, 18, 12, 0.055) 1px,
+      transparent 1px,
+      transparent 15px
+    ),
+    #ece1c3 !important;
+  border-top: 4px solid var(--mod-color, #e5b63c);
+  border-left: 2px solid #16130f;
+  border-right: 2px solid #16130f;
+  border-bottom: 2px solid #16130f;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.14);
+}
+
+.vhs-cassette-sticker .vhs-name {
+  font-family: var(--ext3-display) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em !important;
+  color: #16120d !important;
+  text-shadow: none !important;
+  margin-bottom: 3px !important;
+}
+
+.vhs-cassette-sticker .vhs-desc {
+  font-family: var(--ext3-body) !important;
+  font-size: 17.5px !important;
+  line-height: 1.12 !important;
+  color: #2b241b !important;
+  text-shadow: none !important;
+}
+
+/* ---------- C. CASSETTE-SPINE TILES, SHOP & ARCHIVE CARTRIDGES ---------- */
+.pause-tile,
+.pm-tile,
+.shop-item,
+.arch-card {
+  position: relative;
+  border-radius: 0 !important;
+  clip-path: polygon(
+    0% 0%,
+    calc(100% - 8px) 0%,
+    100% 8px,
+    100% 100%,
+    6px 100%,
+    0% calc(100% - 6px)
+  );
+  filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, 0.85));
+  box-shadow: inset 0 1px 0 rgba(255, 248, 232, 0.12) !important;
+}
+
+/* Subtle mini VHS reel hub marker on the right side of Pause cassette tiles */
+.pm-tile::after {
+  content: "◎";
+  position: absolute;
+  right: 8px;
+  top: 7px;
+  font-size: 11px;
+  color: rgba(237, 226, 196, 0.28);
+  pointer-events: none;
+}
+
+/* Shop Cartridge Cards — molded top tape lip + cream-ink price strip */
+.shop-item {
+  background:
+    linear-gradient(180deg, #28252c 0px, #28252c 5px, #161419 5px, #121014 100%) !important;
+  border: 2px solid #524a40 !important;
+  border-left: 5px solid var(--shop-color, #e5b63c) !important;
+  padding: 10px 10px 9px 10px !important;
+}
+
+.shop-item .shop-icon {
+  font-family: var(--ext3-display) !important;
+  font-size: 10px !important;
+  color: var(--ext3-ivory) !important;
+}
+
+.shop-item .shop-desc {
+  font-family: var(--ext3-body) !important;
+  font-size: 17px !important;
+  line-height: 1.15 !important;
+  color: #cfc4ac !important;
+}
+
+.shop-item .shop-cost {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 7px;
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  background: var(--ext3-paper) !important;
+  color: var(--ext3-ink) !important;
+  font-family: var(--ext3-display) !important;
+  font-size: 9px !important;
+}
+
+.shop-item.locked .shop-cost {
+  background: #2b272c !important;
+  color: #9e9688 !important;
+}
+
+/* ---------- D. CHAMFERED MOLDED DIALOGUE MONITOR & BEVELED KEYS ---------- */
+#crt-dialog {
+  --dlg-bevel: 10px;
+  --dlg-edge: #ede2c4;
+  border-radius: 0 !important;
+  border: 2px solid var(--dlg-edge) !important;
+  clip-path: polygon(
+    var(--dlg-bevel) 0%,
+    calc(100% - var(--dlg-bevel)) 0%,
+    100% var(--dlg-bevel),
+    100% calc(100% - var(--dlg-bevel)),
+    calc(100% - var(--dlg-bevel)) 100%,
+    var(--dlg-bevel) 100%,
+    0% calc(100% - var(--dlg-bevel)),
+    0% var(--dlg-bevel)
+  );
+  background:
+    linear-gradient(135deg, var(--dlg-edge) 0px, var(--dlg-edge) 9.5px, transparent 9.5px) top left / 16px 16px no-repeat,
+    linear-gradient(225deg, var(--dlg-edge) 0px, var(--dlg-edge) 9.5px, transparent 9.5px) top right / 16px 16px no-repeat,
+    linear-gradient(315deg, var(--dlg-edge) 0px, var(--dlg-edge) 9.5px, transparent 9.5px) bottom right / 16px 16px no-repeat,
+    linear-gradient(45deg, var(--dlg-edge) 0px, var(--dlg-edge) 9.5px, transparent 9.5px) bottom left / 16px 16px no-repeat,
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 248, 232, 0.025) 0px,
+      rgba(255, 248, 232, 0.025) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    #0e0d11 !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(4px 6px 0 rgba(0, 0, 0, 0.88));
+}
+
+#crt-dialog.theme-broadcaster,
+#crt-dialog.sticky.theme-broadcaster {
+  --dlg-edge: #f05068;
+  background:
+    linear-gradient(135deg, var(--dlg-edge) 0px, var(--dlg-edge) 9.5px, transparent 9.5px) top left / 16px 16px no-repeat,
+    linear-gradient(225deg, var(--dlg-edge) 0px, var(--dlg-edge) 9.5px, transparent 9.5px) top right / 16px 16px no-repeat,
+    linear-gradient(315deg, var(--dlg-edge) 0px, var(--dlg-edge) 9.5px, transparent 9.5px) bottom right / 16px 16px no-repeat,
+    linear-gradient(45deg, var(--dlg-edge) 0px, var(--dlg-edge) 9.5px, transparent 9.5px) bottom left / 16px 16px no-repeat,
+    repeating-linear-gradient(0deg, rgba(207, 49, 71, 0.06) 0 1px, transparent 1px 3px),
+    #13060a !important;
+}
+
+#crt-dialog.theme-milo,
+#crt-dialog.sticky.theme-milo { --dlg-edge: #e5b63c; }
+
+#crt-dialog.theme-gary,
+#crt-dialog.sticky.theme-gary { --dlg-edge: #d4a62e; }
+
+#crt-dialog.theme-poodle,
+#crt-dialog.sticky.theme-poodle { --dlg-edge: #e69aa8; }
+
+#crt-dialog.theme-eva01,
+#crt-dialog.sticky.theme-eva01 { --dlg-edge: #b78ce8; }
+
+#crt-dialog.theme-tape,
+#crt-dialog.sticky.theme-tape {
+  --dlg-edge: #eef4ff;
+  background:
+    linear-gradient(135deg, var(--dlg-edge) 0px, var(--dlg-edge) 9.5px, transparent 9.5px) top left / 16px 16px no-repeat,
+    linear-gradient(225deg, var(--dlg-edge) 0px, var(--dlg-edge) 9.5px, transparent 9.5px) top right / 16px 16px no-repeat,
+    linear-gradient(315deg, var(--dlg-edge) 0px, var(--dlg-edge) 9.5px, transparent 9.5px) bottom right / 16px 16px no-repeat,
+    linear-gradient(45deg, var(--dlg-edge) 0px, var(--dlg-edge) 9.5px, transparent 9.5px) bottom left / 16px 16px no-repeat,
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 3px),
+    var(--ext3-vcr-blue) !important;
+}
+
+.crt-dialog-head {
+  padding: 5px 14px 5px 14px !important;
+}
+
+/* Chamfered mini CRT portrait frame (softened diagonal corners, not harsh 90° spikes) */
+#crt-dialog-portrait {
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+}
+
+/* Beveled Cassette-Tab Choice Buttons & Hardware Deck Keys (Zero harsh 90° edges!) */
+.dlg-choice-btn,
+.primary-btn,
+.vcr-key,
+.title-btn-primary,
+.title-btn,
+.title-btn-daily,
+.pm-setting-btn,
+.pm-foot-btn,
+.pause-footer-clean button,
+.crt-dialog-next-btn,
+.t-util,
+#bezel-footer .controls-hint button {
+  clip-path: polygon(
+    5px 0%,
+    calc(100% - 5px) 0%,
+    100% 5px,
+    100% calc(100% - 5px),
+    calc(100% - 5px) 100%,
+    5px 100%,
+    0% calc(100% - 5px),
+    0% 5px
+  );
+  filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, 0.8));
+}
+
+/* Beveled Folder Index Tabs (angled top shoulders like physical cassette tabs!) */
+.pm-tab,
+.arch-tab {
+  clip-path: polygon(6px 0%, calc(100% - 6px) 0%, 100% 6px, 100% 100%, 0% 100%, 0% 6px);
+}
+
+/* Physical Handheld Rubber/Plastic Gamepad Keycaps (beveled industrial corners) */
+.t-act {
+  border-radius: 6px !important;
+  clip-path: polygon(
+    5px 0%,
+    calc(100% - 5px) 0%,
+    100% 5px,
+    100% calc(100% - 5px),
+    calc(100% - 5px) 100%,
+    5px 100%,
+    0% calc(100% - 5px),
+    0% 5px
+  );
+}

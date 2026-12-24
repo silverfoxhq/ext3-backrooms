@@ -12,6 +12,9 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>EXT3 // LIMINAL CRAWL</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -21,16 +24,18 @@
         <canvas id="gl-canvas"></canvas>
         <button id="btn-minimap-hit" type="button" aria-label="Expand Floor Map" title="Expand Floor Map [M]"></button>
         <div id="crt-dialog" class="hidden" role="dialog" tabindex="0" aria-label="Dialogue transmission">
-          <canvas id="crt-dialog-portrait" width="52" height="52"></canvas>
-          <div class="crt-dialog-body">
-            <div class="crt-dialog-head">
-              <span id="crt-dialog-speaker" class="crt-dialog-speaker">EXT3 // FIELD LOG</span>
-              <div class="crt-dialog-head-right">
-                <span id="crt-dialog-badge" class="crt-dialog-badge">● REC</span>
-                <button id="crt-dialog-close" type="button" class="crt-dialog-close" aria-label="Close">×</button>
-              </div>
+          <div class="crt-dialog-head">
+            <span id="crt-dialog-speaker" class="crt-dialog-speaker">EXT3 // FIELD LOG</span>
+            <div class="crt-dialog-head-right">
+              <span id="crt-dialog-badge" class="crt-dialog-badge">REC</span>
+              <button id="crt-dialog-close" type="button" class="crt-dialog-close" aria-label="Close">X</button>
             </div>
-            <div id="crt-dialog-text"></div>
+          </div>
+          <div class="crt-dialog-inner">
+            <div class="crt-dialog-row">
+              <canvas id="crt-dialog-portrait" width="52" height="52"></canvas>
+              <div id="crt-dialog-text"></div>
+            </div>
             <div id="crt-dialog-choices" class="crt-dialog-choices hidden"></div>
             <div class="crt-dialog-foot">
               <div id="crt-dialog-hint">TAP TO CONTINUE</div>
@@ -63,14 +68,14 @@
             <div class="title-actions">
               <button id="btn-title-continue" type="button" class="title-btn-primary">▶ PLAY FLOOR 00</button>
               <button id="btn-title-new" type="button" class="title-btn hidden">NEW RUN (LV00)</button>
-              <button id="btn-title-daily" type="button" class="title-btn-daily">⚡ DAILY SEED</button>
+              <button id="btn-title-daily" type="button" class="title-btn-daily">[~] DAILY SEED</button>
               <div class="title-row">
-                <button id="btn-title-shop" type="button" class="title-btn">★ ARCADE SHOP</button>
-                <button id="btn-title-archive" type="button" class="title-btn">📼 VHS ARCHIVE</button>
+                <button id="btn-title-shop" type="button" class="title-btn">[★] ARCADE SHOP</button>
+                <button id="btn-title-archive" type="button" class="title-btn">[◉] VHS ARCHIVE</button>
               </div>
               <div class="title-row">
-                <button id="btn-title-wardrobe" type="button" class="title-btn title-btn-intro">🦺 SUIT WARDROBE</button>
-                <button id="btn-title-intro" type="button" class="title-btn title-btn-intro">🎬 OPENING STORY</button>
+                <button id="btn-title-wardrobe" type="button" class="title-btn title-btn-intro">[◈] SUIT LOCKER</button>
+                <button id="btn-title-intro" type="button" class="title-btn title-btn-intro">[▶] OPENING TAPE</button>
               </div>
             </div>
           </div>
@@ -122,7 +127,7 @@
               <button type="button" class="arch-tab active" data-arch-tab="secrets">SECRETS &amp; FLOORS</button>
               <button type="button" class="arch-tab" data-arch-tab="mods">VHS MODS &amp; FUSIONS</button>
               <button type="button" class="arch-tab" data-arch-tab="ach">ACHIEVEMENTS</button>
-              <button type="button" class="arch-tab" data-arch-tab="log">📜 STORY LOG</button>
+              <button type="button" class="arch-tab" data-arch-tab="log">[≡] STORY LOG</button>
             </div>
             <div id="archive-grid" class="archive-grid"></div>
           </div>
@@ -170,7 +175,7 @@
             <div id="summary-stats" class="summary-stats"></div>
             <div class="summary-actions">
               <button id="btn-summary-shop" type="button" class="shop-cta-btn">★ UPGRADE SHOP</button>
-              <button id="btn-summary-share" type="button" class="ghost-btn share-btn">📋 COPY SHARE CARD</button>
+              <button id="btn-summary-share" type="button" class="ghost-btn share-btn">[≡] COPY SHARE CARD</button>
               <button id="btn-summary-retry" type="button" class="primary-btn">PLAY AGAIN</button>
               <button id="btn-summary-fresh" type="button" class="ghost-btn">FRESH FLOOR 00</button>
             </div>
@@ -192,18 +197,18 @@
             </div>
 
             <div class="pause-quick-bar">
-              <button id="btn-pause-shop" type="button" class="pause-tile tile-gold">★ SHOP</button>
-              <button id="btn-pause-log" type="button" class="pause-tile tile-cyan">📜 STORY LOG</button>
-              <button id="btn-pause-archive" type="button" class="pause-tile">📼 ARCHIVE</button>
-              <button id="btn-pause-wardrobe" type="button" class="pause-tile">🦺 WARDROBE</button>
-              <button id="btn-pause-map" type="button" class="pause-tile">🗺 MAP [M]</button>
+              <button id="btn-pause-shop" type="button" class="pause-tile tile-gold">[★] SHOP</button>
+              <button id="btn-pause-log" type="button" class="pause-tile tile-paper">[≡] STORY LOG</button>
+              <button id="btn-pause-archive" type="button" class="pause-tile tile-crimson">[◉] ARCHIVE</button>
+              <button id="btn-pause-wardrobe" type="button" class="pause-tile tile-teal">[◈] SUITS</button>
+              <button id="btn-pause-map" type="button" class="pause-tile">[+] MAP [M]</button>
             </div>
 
             <div class="pause-grid">
               <div class="pause-section">
                 <h3>CONTROLS</h3>
                 <ul class="key-list">
-                  <li><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> <span>Move (Silo: <kbd>W</kbd> jump &amp; climb)</span></li>
+                  <li><kbd>WASD</kbd> / <kbd>ARROWS</kbd> <span>Move (Silo: <kbd>W</kbd> jump &amp; climb)</span></li>
                   <li><kbd>SPACE</kbd> / <kbd>CLICK</kbd> <span>Pulse Attack, shove chairs &amp; smash crates</span></li>
                   <li><kbd>SHIFT</kbd> <span>Phase Dash over pitfalls &amp; water</span></li>
                   <li><kbd>HOLD F</kbd> / <kbd>R-CLICK</kbd> <span>Crank Flashlight (blinds &amp; repels monsters)</span></li>
@@ -226,10 +231,10 @@
             </div>
 
             <div class="pause-footer-clean">
-              <button id="btn-pause-mute" type="button">🔊 AUDIO: ON</button>
-              <button id="btn-pause-tuner" type="button">📺 CRT TUNER</button>
-              <button id="btn-pause-intro" type="button">🎬 STORY INTRO</button>
-              <button id="btn-replay-tut" type="button">TUTORIAL</button>
+              <button id="btn-pause-mute" type="button">SFX: ON</button>
+              <button id="btn-pause-tuner" type="button">CRT TUNER</button>
+              <button id="btn-pause-intro" type="button">INTRO TAPE</button>
+              <button id="btn-replay-tut" type="button">TIPS</button>
               <button id="btn-pause-touch" type="button">TOUCH: AUTO</button>
               <button id="btn-pause-new" type="button">RE-ROLL</button>
               <button id="btn-pause-checkpoint" type="button" class="checkpoint-btn hidden">CHECKPOINT</button>
@@ -237,52 +242,52 @@
             </div>
           </div>
 
-          <!-- MOBILE PAUSE MENU (Worn 1994 Handheld VHS Deck — Zero Keyboard Jargon!) -->
+          <!-- MOBILE PAUSE MENU (1994 Trinitron VCR OSD & Worn Cassette Sleeve) -->
           <div id="pause-mobile" class="pause-mobile-card vhs-chassis">
             <div class="vhs-tape-strip">
-              <span class="vhs-strip-left">▌▌ PAUSED • TAPE SP</span>
-              <span class="vhs-strip-right">CH-EXT3 // 1994</span>
+              <span class="vhs-strip-left">▌▌ PAUSED • SP-1994</span>
+              <span class="vhs-strip-right">CH-EXT3 // T-120</span>
             </div>
             <div class="pm-head">
               <div>
                 <div class="pause-title neon-worn">EXT3 // PAUSED</div>
                 <div id="pause-mobile-sub" class="pause-sub">LV00 THE LOBBY • ¢0 • ★0</div>
               </div>
-              <button id="m-btn-resume" type="button" class="primary-btn pm-resume vcr-key">▶ RESUME</button>
+              <button id="m-btn-resume" type="button" class="primary-btn pm-resume vcr-key">▶ PLAY</button>
             </div>
 
             <div class="pm-tiles">
-              <button id="m-btn-shop" type="button" class="pm-tile tile-gold"><strong>★ SHOP</strong><span>Upgrades</span></button>
-              <button id="m-btn-log" type="button" class="pm-tile tile-cyan"><strong>📜 STORY LOG</strong><span>Transcripts</span></button>
-              <button id="m-btn-archive" type="button" class="pm-tile"><strong>📼 ARCHIVE</strong><span>Secrets &amp; Mods</span></button>
-              <button id="m-btn-wardrobe" type="button" class="pm-tile"><strong>🦺 SUITS</strong><span>Hazmat Skins</span></button>
+              <button id="m-btn-shop" type="button" class="pm-tile tile-gold"><strong>[★] SHOP</strong><span>TICKET UPGRADES</span></button>
+              <button id="m-btn-log" type="button" class="pm-tile tile-paper"><strong>[≡] STORY LOG</strong><span>TAPE TRANSCRIPTS</span></button>
+              <button id="m-btn-archive" type="button" class="pm-tile tile-crimson"><strong>[◉] ARCHIVE</strong><span>SECRETS &amp; MODS</span></button>
+              <button id="m-btn-wardrobe" type="button" class="pm-tile tile-teal"><strong>[◈] SUITS</strong><span>HAZMAT LOCKER</span></button>
             </div>
 
             <div class="pm-tabs" role="tablist">
               <button type="button" class="pm-tab active" data-pm-tab="touch">CONTROLS</button>
-              <button type="button" class="pm-tab" data-pm-tab="settings">SETTINGS</button>
-              <button type="button" class="pm-tab" data-pm-tab="run">RUN &amp; FLOOR</button>
+              <button type="button" class="pm-tab" data-pm-tab="settings">VCR DECK</button>
+              <button type="button" class="pm-tab" data-pm-tab="run">FLOOR</button>
             </div>
 
             <div class="pm-panel" data-pm-panel="touch">
               <ul class="pm-guide">
-                <li><strong class="c-cyan">THUMBSTICK</strong> — Move around rooms (push up on Silo ladders to climb).</li>
-                <li><strong class="c-red">PULSE</strong> — Attack small monsters, shove chairs &amp; smash crates/decoys.</li>
-                <li><strong class="c-mint">DASH / JUMP</strong> — Vault pitfalls &amp; water (jumps in 2D Silos).</li>
-                <li><strong class="c-gold">HOLD LIGHT</strong> — Crank flashlight to blind monsters &amp; reveal UV secrets.</li>
-                <li><strong class="c-pink">GOAL</strong> — Grab 3 VHS Memory Reels &amp; tap <strong>USE</strong> at the Exit CRT TV!</li>
+                <li><strong class="c-cyan">STICK</strong> — Move rooms &amp; climb Silo ladders.</li>
+                <li><strong class="c-red">PULSE</strong> — Attack monsters, shove chairs, smash crates.</li>
+                <li><strong class="c-mint">DASH</strong> — Vault pitfalls &amp; water (jumps in Silos).</li>
+                <li><strong class="c-gold">LIGHT</strong> — Hold to crank beam &amp; blind monsters.</li>
+                <li><strong class="c-pink">GOAL</strong> — Collect 3 VHS Reels &amp; plug into Exit TV.</li>
               </ul>
             </div>
 
             <div class="pm-panel hidden" data-pm-panel="settings">
               <div class="pm-settings-grid">
-                <button id="m-btn-mute" type="button" class="pm-setting-btn">🔊 AUDIO: ON</button>
-                <button id="btn-pause-lefthand" type="button" class="pm-setting-btn">✋ LEFT-HAND: OFF</button>
-                <button id="btn-pause-btnsize" type="button" class="pm-setting-btn">📐 BTN SIZE: STD</button>
-                <button id="t-btn-tuner" type="button" class="pm-setting-btn">📺 CRT TUNER</button>
+                <button id="m-btn-mute" type="button" class="pm-setting-btn">SFX: ON</button>
+                <button id="btn-pause-lefthand" type="button" class="pm-setting-btn">LEFT-HAND: OFF</button>
+                <button id="btn-pause-btnsize" type="button" class="pm-setting-btn">BTN SIZE: STD</button>
+                <button id="t-btn-tuner" type="button" class="pm-setting-btn">CRT TUNER</button>
               </div>
               <div class="pm-floor-row">
-                <span class="pm-floor-label">FLOOR DIAL</span>
+                <span class="pm-floor-label">CHANNEL DIAL</span>
                 <div class="t-lvl-group">
                   <button id="t-btn-lvl-prev" type="button" class="t-util">◄ LV-</button>
                   <span id="t-lbl-lvl">LV00</span>
@@ -293,17 +298,17 @@
 
             <div class="pm-panel hidden" data-pm-panel="run">
               <div class="pm-settings-grid">
-                <button id="m-btn-map" type="button" class="pm-setting-btn">🗺 FLOOR MAP</button>
-                <button id="m-btn-intro" type="button" class="pm-setting-btn">🎬 STORY INTRO</button>
-                <button id="m-btn-new" type="button" class="pm-setting-btn">🎲 RE-ROLL FLOOR</button>
-                <button id="m-btn-tut" type="button" class="pm-setting-btn">💡 REPLAY TIPS</button>
+                <button id="m-btn-map" type="button" class="pm-setting-btn">[+] FLOOR MAP</button>
+                <button id="m-btn-intro" type="button" class="pm-setting-btn">[▶] INTRO TAPE</button>
+                <button id="m-btn-new" type="button" class="pm-setting-btn">[~] RE-ROLL</button>
+                <button id="m-btn-tut" type="button" class="pm-setting-btn">[?] SHOW TIPS</button>
               </div>
             </div>
 
             <!-- Always-visible Restart & Checkpoint Footer on Mobile Pause! -->
             <div class="pm-footer">
               <button id="m-btn-checkpoint" type="button" class="pm-foot-btn checkpoint-btn hidden">↺ CHECKPOINT</button>
-              <button id="m-btn-restart" type="button" class="pm-foot-btn danger-btn">⟲ RESTART GAME (LV00)</button>
+              <button id="m-btn-restart" type="button" class="pm-foot-btn danger-btn">■ EJECT / RESTART</button>
             </div>
           </div>
         </div>
@@ -365,20 +370,20 @@
           <span>TRINITRON // EXT3</span>
         </div>
         <div class="controls-hint">
-          <button id="btn-bezel-map" type="button">🗺 MAP [M]</button>
-          <button id="btn-bezel-shop" type="button">★ SHOP</button>
-          <button id="btn-pause" type="button">⏸ PAUSE [ESC]</button>
-          <button id="btn-tuner" type="button">📺 CRT [TAB]</button>
+          <button id="btn-bezel-map" type="button">[+] MAP [M]</button>
+          <button id="btn-bezel-shop" type="button">[★] SHOP</button>
+          <button id="btn-pause" type="button">▌▌ PAUSE [ESC]</button>
+          <button id="btn-tuner" type="button">[≡] CRT [TAB]</button>
         </div>
       </div>
 
       <!-- Native iOS / Handheld Touch Controller Deck (auto-enabled on touchscreens!) -->
       <div id="touch-deck" aria-label="Touch Gamepad">
         <div class="touch-topbar">
-          <button id="t-btn-pause" type="button" class="t-util t-pill-primary">⏸ PAUSE</button>
+          <button id="t-btn-pause" type="button" class="t-util t-pill-primary">▌▌ PAUSE</button>
           <div class="touch-top-right">
-            <button id="t-btn-map" type="button" class="t-util">🗺 MAP</button>
-            <button id="t-btn-mute" type="button" class="t-util">🔊</button>
+            <button id="t-btn-map" type="button" class="t-util">[+] MAP</button>
+            <button id="t-btn-mute" type="button" class="t-util">SFX</button>
           </div>
         </div>
 

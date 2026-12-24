@@ -6138,7 +6138,7 @@ function syncTouchUI() {
     btnBezelShop.textContent = canUpgradeShop ? `★ SHOP (${state.meta.tickets}★!)` : `★ SHOP (${state.meta.tickets || 0}★)`;
   }
   if (tBtnPause) {
-    tBtnPause.textContent = canUpgradeShop ? "PAUSE ★" : "PAUSE";
+    tBtnPause.textContent = canUpgradeShop ? "▌▌ PAUSE ★" : "▌▌ PAUSE";
   }
 
   // Live Mysterious Treats / Poodle Button (ZERO spoilers before Level 03 rescue!)
@@ -6169,12 +6169,12 @@ function syncTouchUI() {
 }
 
 function syncMuteLabels() {
-  const txt = audio.muted ? "🔇 AUDIO: OFF" : "🔊 AUDIO: ON";
-  btnMute.textContent = audio.muted ? "AUDIO: OFF" : "AUDIO: ON";
+  const txt = audio.muted ? "SFX: OFF" : "SFX: ON";
+  btnMute.textContent = txt;
   if (btnPauseMute) btnPauseMute.textContent = txt;
   const mMute = document.getElementById("m-btn-mute");
   if (mMute) mMute.textContent = txt;
-  if (tBtnMute) tBtnMute.textContent = audio.muted ? "🔇" : "🔊";
+  if (tBtnMute) tBtnMute.textContent = audio.muted ? "MUTE" : "SFX";
 }
 
 function syncPauseMeta() {
@@ -6369,7 +6369,7 @@ function syncTitleOverlayUI() {
   const cp = state.checkpoint || loadCheckpoint();
   const daily = getDailySeedInfo();
   const streak = (state.meta && state.meta.dailyStreak) || 0;
-  if (btnTitleDaily) btnTitleDaily.textContent = streak > 0 ? `⚡ DAILY SEED (${daily.dateStr}) • 🔥${streak}d` : `⚡ DAILY SEED (${daily.dateStr})`;
+  if (btnTitleDaily) btnTitleDaily.textContent = streak > 0 ? `[~] DAILY SEED (${daily.dateStr}) • ${streak}D` : `[~] DAILY SEED (${daily.dateStr})`;
   if (auto) {
     if (btnTitleContinue) btnTitleContinue.textContent = `▶ RESUME LV${String(auto.floorNum).padStart(2, "0")} (${auto.roomId || "SAVED"})`;
     if (btnTitleNew) btnTitleNew.classList.remove("hidden");

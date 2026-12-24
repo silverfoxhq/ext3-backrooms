@@ -2548,3 +2548,1090 @@ body.touch-mode.btn-large #stick-zone {
     padding: max(14px, env(safe-area-inset-top)) 10px max(16px, env(safe-area-inset-bottom));
   }
 }
+
+
+/* ==========================================================================
+   EXT3 // 1994 TRINITRON VCR-OSD × AGED VHS CASSETTE SLEEVE DESIGN SYSTEM
+   Handcrafted in-universe hardware frames, zero generic SaaS rounded pills.
+   ========================================================================== */
+
+:root {
+  --ext3-display: "Silkscreen", "Courier New", monospace;
+  --ext3-body: "VT323", "Courier New", monospace;
+  --ext3-plastic: #121113;
+  --ext3-plastic-hi: #1b191d;
+  --ext3-recess: #0a090b;
+  --ext3-paper: #e7dab6;
+  --ext3-paper-dim: #cfc098;
+  --ext3-ink: #16130f;
+  --ext3-rule: #5f5748;
+  --ext3-ivory: #ede2c4;
+  --ext3-gold: #e5b63c;
+  --ext3-crimson: #cf3147;
+  --ext3-teal: #3fb2aa;
+  --ext3-vcr-blue: #0e2168;
+}
+
+/* ---------- 1. UNIFIED HARDWARE SHELLS (MENUS & OVERLAYS) ---------- */
+.vhs-chassis,
+.title-card,
+.shop-box,
+.vhs-draft-box,
+.summary-box,
+.map-box,
+.descent-box,
+.intro-box,
+#tuner-panel {
+  position: relative;
+  border-radius: 0 !important;
+  font-family: var(--ext3-display) !important;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 245, 220, 0.018) 0px,
+      rgba(255, 245, 220, 0.018) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(180deg, #171518 0%, #111012 52%, #0c0b0d 100%) !important;
+  border: 2px solid var(--ext3-ivory) !important;
+  box-shadow:
+    0 0 0 2px #09080a,
+    0 0 0 4px #4f483c,
+    8px 8px 0 #000000 !important;
+  color: var(--ext3-ivory);
+  -webkit-font-smoothing: none;
+}
+
+/* Clean flat 1994 VHS jacket 3-ink color stripe along the top edge */
+.vhs-chassis::before,
+.title-card::before,
+.shop-box::before,
+.vhs-draft-box::before,
+.summary-box::before,
+.map-box::before,
+.descent-box::before,
+.intro-box::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  border-radius: 0 !important;
+  background: linear-gradient(
+    90deg,
+    #cf3147 0% 18%,
+    #e5b63c 18% 36%,
+    #3fb2aa 36% 54%,
+    #e7dab6 54% 62%,
+    #242126 62% 100%
+  ) !important;
+  opacity: 1 !important;
+  pointer-events: none;
+}
+
+/* Remove floating scanline bar that looked busy; use crisp corner calibration ticks instead */
+.vhs-chassis::after {
+  display: none !important;
+}
+
+/* Aged 1994 TDK / Maxell Cream Paper Cassette Spine Sticker */
+.vhs-tape-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 11px;
+  padding: 5px 9px;
+  border-radius: 0 !important;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(22, 19, 15, 0.05) 0px,
+      rgba(22, 19, 15, 0.05) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    var(--ext3-paper) !important;
+  border: 2px solid var(--ext3-ink) !important;
+  border-left: 6px solid var(--ext3-crimson) !important;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.16), 3px 3px 0 #000 !important;
+  font-family: var(--ext3-display);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+}
+
+.vhs-strip-left {
+  color: #a4192e !important;
+  text-shadow: none !important;
+}
+
+.vhs-strip-right {
+  color: var(--ext3-ink) !important;
+  opacity: 0.88;
+}
+
+/* ---------- 2. PAUSE MENU (DESKTOP & MOBILE) ---------- */
+.pause-card {
+  padding: 16px 18px 15px;
+}
+
+.pause-mobile-card {
+  padding: 13px 13px 13px;
+}
+
+.pause-head,
+.pm-head {
+  padding-bottom: 10px;
+  margin-bottom: 11px;
+  border-bottom: 2px solid var(--ext3-rule);
+}
+
+.pause-title {
+  font-family: var(--ext3-display) !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em !important;
+  color: var(--ext3-ivory) !important;
+  text-shadow: 2px 2px 0 #000, -1px 0 rgba(207, 49, 71, 0.72), 1px 0 rgba(63, 178, 170, 0.72) !important;
+}
+
+.neon-worn {
+  animation: crtChromaJitter 7.5s steps(1) infinite !important;
+}
+
+@keyframes crtChromaJitter {
+  0%, 92%, 95%, 100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  93% {
+    opacity: 0.86;
+    transform: translateX(1px);
+  }
+  94% {
+    opacity: 0.94;
+    transform: translateX(-1px);
+  }
+}
+
+.pause-sub {
+  font-family: var(--ext3-body) !important;
+  font-size: 18px !important;
+  letter-spacing: 0.04em !important;
+  color: var(--ext3-gold) !important;
+  line-height: 1.1;
+  margin-top: 2px;
+}
+
+/* Illuminated Mechanical VCR Play/Primary Key */
+.primary-btn,
+.vcr-key,
+.title-btn-primary,
+.descent-btn {
+  border-radius: 0 !important;
+  font-family: var(--ext3-display) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  background: var(--ext3-gold) !important;
+  color: #161108 !important;
+  border: 2px solid #fff5d6 !important;
+  box-shadow:
+    inset -2px -2px 0 #9f7517,
+    inset 2px 2px 0 #ffebb0,
+    3px 3px 0 #000000 !important;
+  text-shadow: none !important;
+  padding: 8px 12px !important;
+  cursor: pointer;
+}
+
+.primary-btn:hover,
+.vcr-key:hover,
+.title-btn-primary:hover,
+.descent-btn:hover {
+  background: #f3c852 !important;
+}
+
+.primary-btn:active,
+.vcr-key:active,
+.title-btn-primary:active,
+.descent-btn:active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: inset 1px 1px 0 #9f7517, 1px 1px 0 #000 !important;
+}
+
+/* Cassette Spine Action Tiles (Pause Desktop & Mobile) */
+.pause-quick-bar {
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.pause-tile,
+.pm-tile {
+  border-radius: 0 !important;
+  background: var(--ext3-plastic-hi) !important;
+  border: 2px solid #453f37 !important;
+  border-left: 6px solid var(--ext3-ivory) !important;
+  box-shadow: inset 1px 1px 0 rgba(255, 245, 220, 0.08), 3px 3px 0 #000000 !important;
+  color: var(--ext3-ivory) !important;
+  font-family: var(--ext3-display) !important;
+  text-align: left;
+}
+
+.pause-tile {
+  padding: 9px 9px !important;
+  font-size: 10.5px !important;
+  letter-spacing: 0.03em !important;
+}
+
+.pm-tiles {
+  gap: 8px !important;
+  margin-bottom: 12px !important;
+}
+
+.pm-tile {
+  padding: 9px 9px 8px !important;
+  gap: 2px !important;
+}
+
+.pm-tile strong {
+  font-family: var(--ext3-display) !important;
+  font-size: 10.5px !important;
+  letter-spacing: 0.02em !important;
+  color: var(--ext3-ivory) !important;
+}
+
+.pm-tile span {
+  font-family: var(--ext3-body) !important;
+  font-size: 15.5px !important;
+  letter-spacing: 0.03em !important;
+  color: #b7ac96 !important;
+  line-height: 1.05;
+}
+
+.tile-gold {
+  border-left-color: var(--ext3-gold) !important;
+  background: linear-gradient(90deg, rgba(229, 182, 60, 0.14) 0%, #1a181c 42%) !important;
+}
+.tile-gold strong,
+.pause-tile.tile-gold {
+  color: #f7d674 !important;
+}
+
+.tile-paper {
+  border-left-color: var(--ext3-paper) !important;
+  background: linear-gradient(90deg, rgba(231, 218, 182, 0.14) 0%, #1a181c 42%) !important;
+}
+.tile-paper strong,
+.pause-tile.tile-paper {
+  color: #f5ebd0 !important;
+}
+
+.tile-crimson {
+  border-left-color: var(--ext3-crimson) !important;
+  background: linear-gradient(90deg, rgba(207, 49, 71, 0.16) 0%, #1a181c 42%) !important;
+}
+.tile-crimson strong,
+.pause-tile.tile-crimson {
+  color: #ff98a4 !important;
+}
+
+.tile-teal {
+  border-left-color: var(--ext3-teal) !important;
+  background: linear-gradient(90deg, rgba(63, 178, 170, 0.16) 0%, #1a181c 42%) !important;
+}
+.tile-teal strong,
+.pause-tile.tile-teal {
+  color: #9be8e2 !important;
+}
+
+.pause-tile:hover,
+.pm-tile:hover {
+  border-color: var(--ext3-ivory) !important;
+  background: #242127 !important;
+}
+
+.pause-tile:active,
+.pm-tile:active,
+.pm-setting-btn:active,
+.pm-foot-btn:active,
+.pause-footer-clean button:active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 1px 1px 0 #000000 !important;
+}
+
+/* Index-Folder Cassette Tabs (Flush above panel) */
+.pm-tabs,
+.archive-tabs {
+  display: flex;
+  gap: 4px !important;
+  padding: 0 !important;
+  margin-bottom: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+}
+
+.pm-tab,
+.arch-tab {
+  border-radius: 0 !important;
+  font-family: var(--ext3-display) !important;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  padding: 8px 6px 7px !important;
+  background: #141216 !important;
+  border: 2px solid #494239 !important;
+  border-bottom: none !important;
+  color: #a99f8b !important;
+  box-shadow: none !important;
+}
+
+.pm-tab.active,
+.arch-tab.active {
+  background: var(--ext3-paper) !important;
+  border-color: var(--ext3-paper) !important;
+  color: var(--ext3-ink) !important;
+}
+
+/* Recessed Technical Manual Panel */
+.pm-panel,
+.pause-section {
+  border-radius: 0 !important;
+  background: var(--ext3-recess) !important;
+  border: 2px solid var(--ext3-rule) !important;
+  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.72) !important;
+  padding: 10px 11px !important;
+}
+
+.pm-panel {
+  border-top-color: var(--ext3-paper) !important;
+}
+
+.pause-section h3 {
+  display: inline-block;
+  margin: 0 0 8px !important;
+  padding: 2px 7px !important;
+  background: var(--ext3-paper) !important;
+  color: var(--ext3-ink) !important;
+  font-family: var(--ext3-display) !important;
+  font-size: 10px !important;
+  letter-spacing: 0.08em !important;
+  border: none !important;
+}
+
+.pm-guide,
+.guide-list,
+.key-list {
+  font-family: var(--ext3-body) !important;
+  font-size: 18px !important;
+  line-height: 1.22 !important;
+  color: #e6dcc4 !important;
+  gap: 5px !important;
+}
+
+.pm-guide li,
+.guide-list li,
+.key-list li {
+  color: #e6dcc4 !important;
+  font-size: 18px !important;
+  line-height: 1.18 !important;
+}
+
+.pm-guide strong,
+.guide-list strong {
+  font-family: var(--ext3-display) !important;
+  font-size: 9.5px !important;
+  letter-spacing: 0.04em !important;
+}
+
+.pause-card kbd {
+  border-radius: 0 !important;
+  font-family: var(--ext3-display) !important;
+  font-size: 9px !important;
+  background: var(--ext3-paper) !important;
+  color: var(--ext3-ink) !important;
+  border: 1px solid #000 !important;
+  box-shadow: 2px 2px 0 #000 !important;
+  padding: 1px 5px !important;
+}
+
+/* VCR Deck Settings & Footer Keys */
+.pm-setting-btn,
+.pm-foot-btn,
+.pause-footer-clean button,
+.title-btn,
+.title-btn-daily,
+.ghost-btn,
+.shop-cta-btn,
+.intro-skip-btn {
+  border-radius: 0 !important;
+  font-family: var(--ext3-display) !important;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  background: #1b191d !important;
+  border: 2px solid #5a5246 !important;
+  color: var(--ext3-ivory) !important;
+  box-shadow: inset 1px 1px 0 rgba(255, 245, 220, 0.1), 2px 2px 0 #000000 !important;
+}
+
+.pm-setting-btn:hover,
+.pm-foot-btn:hover,
+.pause-footer-clean button:hover,
+.title-btn:hover,
+.ghost-btn:hover {
+  border-color: var(--ext3-ivory) !important;
+  background: #27242b !important;
+}
+
+.pm-floor-row {
+  border-top: 2px dashed #3d372e !important;
+}
+
+.pm-floor-label {
+  font-family: var(--ext3-display) !important;
+  font-size: 9.5px !important;
+  color: var(--ext3-gold) !important;
+}
+
+.pm-footer,
+.pause-footer-clean {
+  border-top: 2px solid var(--ext3-rule) !important;
+}
+
+.pause-footer-clean {
+  gap: 6px !important;
+}
+
+.pause-footer-clean button {
+  padding: 7px 5px !important;
+  font-size: 8.5px !important;
+  letter-spacing: 0.02em !important;
+  white-space: nowrap;
+}
+
+.pm-foot-btn {
+  padding: 10px 7px !important;
+  font-size: 9.5px !important;
+}
+
+.pm-foot-btn.checkpoint-btn,
+.pause-footer-clean button.checkpoint-btn {
+  background: #122830 !important;
+  border-color: var(--ext3-teal) !important;
+  color: #a9f0ea !important;
+}
+
+.pm-foot-btn.danger-btn,
+.pause-footer-clean button.danger-btn {
+  background: #3d1018 !important;
+  border-color: var(--ext3-crimson) !important;
+  color: #ffd7dc !important;
+}
+
+/* ---------- 3. IN-UNIVERSE CRT DIALOGUE WINDOWS ---------- */
+#crt-dialog {
+  border-radius: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 248, 232, 0.024) 0px,
+      rgba(255, 248, 232, 0.024) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    #0e0d10 !important;
+  border: 2px solid var(--ext3-ivory) !important;
+  box-shadow:
+    0 0 0 2px #09080a,
+    0 0 0 4px #524a3e,
+    6px 6px 0 #000000 !important;
+  font-family: var(--ext3-body) !important;
+  -webkit-font-smoothing: none;
+  overflow: hidden;
+}
+
+/* Full-width inverted Broadcast Chyron / Paper-Tape Header Bar */
+.crt-dialog-head {
+  margin: 0 !important;
+  padding: 5px 8px 5px 10px !important;
+  border-bottom: 2px solid #09080a !important;
+  background: var(--ext3-paper) !important;
+  gap: 6px;
+}
+
+.crt-dialog-inner {
+  padding: 9px 11px 8px 11px;
+  display: flex;
+  flex-direction: column;
+}
+
+.crt-dialog-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+/* Portrait sits in a dark recessed CRT monitor bay on the left */
+#crt-dialog-portrait {
+  border-radius: 0 !important;
+  margin: 2px 0 0 0 !important;
+  width: 54px !important;
+  height: 54px !important;
+  flex: 0 0 54px !important;
+  align-self: flex-start;
+  border: 2px solid var(--ext3-ivory) !important;
+  background: #080709 !important;
+  box-shadow: inset 0 0 0 2px #000, 3px 3px 0 #000 !important;
+}
+
+#crt-dialog-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.crt-dialog-speaker {
+  font-family: var(--ext3-display) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em !important;
+  color: var(--ext3-ink) !important;
+  text-shadow: none !important;
+  line-height: 1.15;
+}
+
+.crt-dialog-badge {
+  border-radius: 0 !important;
+  font-family: var(--ext3-display) !important;
+  font-size: 8.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em !important;
+  padding: 2px 5px !important;
+  background: var(--ext3-ink) !important;
+  color: var(--ext3-paper) !important;
+  border: 1px solid #000;
+}
+
+.crt-dialog-close {
+  border-radius: 0 !important;
+  font-family: var(--ext3-display) !important;
+  font-size: 11px !important;
+  width: 21px !important;
+  height: 19px !important;
+  background: var(--ext3-ink) !important;
+  border: 1px solid #000 !important;
+  color: var(--ext3-paper) !important;
+}
+
+.crt-dialog-close:hover {
+  background: var(--ext3-crimson) !important;
+  color: #ffffff !important;
+}
+
+/* Crisp 1994 VCR Character-Generator Dialogue Copy */
+#crt-dialog-text {
+  font-family: var(--ext3-body) !important;
+  font-size: 21px !important;
+  font-weight: 400 !important;
+  line-height: 1.16 !important;
+  letter-spacing: 0.02em !important;
+  color: #f7f0dc !important;
+  text-shadow: 2px 2px 0 #000000 !important;
+}
+
+.crt-dialog-foot {
+  margin-top: 7px !important;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(231, 218, 182, 0.25);
+}
+
+#crt-dialog-hint {
+  margin-top: 0 !important;
+  font-family: var(--ext3-display) !important;
+  font-size: 8.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em !important;
+  text-align: left !important;
+  color: #b7ac95 !important;
+}
+
+#crt-dialog.sticky #crt-dialog-hint {
+  color: var(--ext3-gold) !important;
+}
+
+.crt-dialog-next-btn {
+  border-radius: 0 !important;
+  padding: 5px 10px !important;
+  background: var(--ext3-gold) !important;
+  color: #161108 !important;
+  border: 2px solid #fff4d2 !important;
+  box-shadow: inset -1px -1px 0 #9e7418, 2px 2px 0 #000 !important;
+  font-family: var(--ext3-display) !important;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+}
+
+.crt-dialog-next-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #000 !important;
+}
+
+/* Interactive Choice Bars — Sharp Tape-Index Selector Strips */
+.crt-dialog-choices {
+  gap: 6px !important;
+  margin-top: 8px !important;
+}
+
+.dlg-choice-btn {
+  border-radius: 0 !important;
+  padding: 6px 8px !important;
+  background: #17151a !important;
+  border: 2px solid #595043 !important;
+  border-left: 5px solid var(--ext3-gold) !important;
+  box-shadow: 2px 2px 0 #000000 !important;
+  color: #f8f1df !important;
+  font-family: var(--ext3-body) !important;
+  font-size: 19px !important;
+  font-weight: 400 !important;
+  line-height: 1.1 !important;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.dlg-choice-btn:hover,
+.dlg-choice-btn:focus-visible {
+  background: #26221c !important;
+  border-color: var(--ext3-ivory) !important;
+  border-left-color: #fff3c4 !important;
+  transform: translateX(2px);
+}
+
+.dlg-choice-tag {
+  border-radius: 0 !important;
+  font-family: var(--ext3-display) !important;
+  font-size: 8px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em !important;
+  background: var(--ext3-paper) !important;
+  color: var(--ext3-ink) !important;
+  padding: 3px 5px !important;
+  border: 1px solid #000;
+  text-shadow: none !important;
+}
+
+/* ---- Faction-Specific In-Universe Dialogue Containers ---- */
+
+/* THE BROADCASTER // CH-00: Blood-Crimson ON-AIR Broadcast Chyron */
+#crt-dialog.theme-broadcaster,
+#crt-dialog.sticky.theme-broadcaster {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(207, 49, 71, 0.06) 0px,
+      rgba(207, 49, 71, 0.06) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    #120609 !important;
+  border-color: #f05068 !important;
+  box-shadow:
+    0 0 0 2px #090305,
+    0 0 0 4px #6b1626,
+    6px 6px 0 #000000 !important;
+}
+
+#crt-dialog.theme-broadcaster .crt-dialog-head {
+  background: #c41e3a !important;
+}
+
+#crt-dialog.theme-broadcaster .crt-dialog-speaker {
+  color: #fff6f2 !important;
+}
+
+#crt-dialog.theme-broadcaster .crt-dialog-badge {
+  background: #140407 !important;
+  color: #ff9eb0 !important;
+  border-color: #ffd2da !important;
+  animation: ledPulse 1.1s steps(2) infinite;
+}
+
+#crt-dialog.theme-broadcaster #crt-dialog-portrait {
+  border-color: #f05068 !important;
+}
+
+#crt-dialog.theme-broadcaster .dlg-choice-btn {
+  background: #1b0b10 !important;
+  border-color: #6b2535 !important;
+  border-left-color: #f05068 !important;
+}
+
+#crt-dialog.theme-broadcaster .dlg-choice-btn:hover {
+  background: #2c1018 !important;
+  border-color: #ff9eb0 !important;
+}
+
+#crt-dialog.theme-broadcaster .dlg-choice-tag {
+  background: #f05068 !important;
+  color: #160408 !important;
+}
+
+/* MILO // FIELD NOTEBOOK & MASKING TAPE */
+#crt-dialog.theme-milo,
+#crt-dialog.sticky.theme-milo {
+  border-color: #e5b63c !important;
+  box-shadow: 0 0 0 2px #0a0806, 0 0 0 4px #5e4a1c, 6px 6px 0 #000 !important;
+}
+#crt-dialog.theme-milo .crt-dialog-head {
+  background: #dfb84e !important;
+}
+#crt-dialog.theme-milo #crt-dialog-portrait {
+  border-color: #dfb84e !important;
+}
+
+/* GARY // ASYNC INDUSTRIAL STENCIL */
+#crt-dialog.theme-gary,
+#crt-dialog.sticky.theme-gary {
+  border-color: #d4a62e !important;
+  box-shadow: 0 0 0 2px #0a0a08, 0 0 0 4px #544418, 6px 6px 0 #000 !important;
+}
+#crt-dialog.theme-gary .crt-dialog-head {
+  background: #d4a62e !important;
+}
+
+/* VHS MEMORY TAPE // AUTHENTIC 1994 SONY VCR PLAYBACK BLUE SCREEN! */
+#crt-dialog.theme-tape,
+#crt-dialog.sticky.theme-tape {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.04) 0px,
+      rgba(255, 255, 255, 0.04) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    var(--ext3-vcr-blue) !important;
+  border-color: #f0f5ff !important;
+  box-shadow:
+    0 0 0 2px #050d2b,
+    0 0 0 4px #4464b8,
+    6px 6px 0 #000000 !important;
+}
+#crt-dialog.theme-tape .crt-dialog-head {
+  background: #eef4ff !important;
+}
+#crt-dialog.theme-tape .crt-dialog-speaker {
+  color: #0b1c5c !important;
+}
+#crt-dialog.theme-tape .crt-dialog-badge {
+  background: #0b1c5c !important;
+  color: #eef4ff !important;
+}
+#crt-dialog.theme-tape #crt-dialog-portrait {
+  border-color: #eef4ff !important;
+  background: #08123a !important;
+}
+#crt-dialog.theme-tape #crt-dialog-text {
+  color: #ffffff !important;
+}
+#crt-dialog.theme-tape #crt-dialog-hint {
+  color: #c2d6ff !important;
+}
+
+/* BISCUIT THE POODLE // WARM ROSE-CREAM TAPE */
+#crt-dialog.theme-poodle,
+#crt-dialog.sticky.theme-poodle {
+  border-color: #e69aa8 !important;
+  box-shadow: 0 0 0 2px #0c080a, 0 0 0 4px #633d46, 6px 6px 0 #000 !important;
+}
+#crt-dialog.theme-poodle .crt-dialog-head {
+  background: #e69aa8 !important;
+}
+
+/* EVA01 / ANOMALY */
+#crt-dialog.theme-eva01,
+#crt-dialog.sticky.theme-eva01 {
+  border-color: #b78ce8 !important;
+  box-shadow: 0 0 0 2px #09060e, 0 0 0 4px #4d356b, 6px 6px 0 #000 !important;
+}
+#crt-dialog.theme-eva01 .crt-dialog-head {
+  background: #b78ce8 !important;
+}
+
+/* Mobile Portrait Dialogue Sizing (Compact, Razor-Crisp, Zero Overflow) */
+body.touch-mode #crt-dialog {
+  padding: 0 !important;
+  gap: 0 !important;
+  max-width: 460px;
+}
+
+body.touch-mode .crt-dialog-inner {
+  padding: 8px 9px 7px 9px;
+}
+
+body.touch-mode .crt-dialog-row {
+  gap: 9px;
+}
+
+body.touch-mode #crt-dialog-portrait {
+  width: 46px !important;
+  height: 46px !important;
+  flex: 0 0 46px !important;
+  margin: 1px 0 0 0 !important;
+}
+
+body.touch-mode .crt-dialog-head {
+  margin: 0 !important;
+  padding: 4px 7px 4px 9px !important;
+}
+
+body.touch-mode .crt-dialog-speaker {
+  font-size: 9px !important;
+}
+
+body.touch-mode #crt-dialog-text {
+  font-size: 19px !important;
+  line-height: 1.14 !important;
+}
+
+body.touch-mode .dlg-choice-btn {
+  padding: 5px 7px !important;
+  font-size: 18px !important;
+  gap: 6px;
+}
+
+body.touch-mode .dlg-choice-tag {
+  font-size: 7.5px !important;
+  padding: 2px 4px !important;
+}
+
+/* ---------- 4. TITLE, SHOP, ARCHIVE, MAP, DESCENT & TUNER ---------- */
+.title-card {
+  padding: 20px 18px 18px !important;
+}
+
+.title-badge {
+  display: inline-block;
+  border-radius: 0 !important;
+  padding: 4px 9px;
+  background: var(--ext3-paper) !important;
+  color: var(--ext3-ink) !important;
+  border: 2px solid #000 !important;
+  font-family: var(--ext3-display) !important;
+  font-size: 9.5px !important;
+  letter-spacing: 0.06em !important;
+  box-shadow: 2px 2px 0 #000;
+}
+
+.title-logo {
+  font-family: var(--ext3-display) !important;
+  font-size: clamp(16px, 4.1vw, 26px) !important;
+  letter-spacing: 0.03em !important;
+  white-space: nowrap;
+  color: var(--ext3-ivory) !important;
+  text-shadow: 3px 3px 0 #000, -1px 0 rgba(207, 49, 71, 0.8), 1px 0 rgba(63, 178, 170, 0.8) !important;
+}
+
+.title-sub {
+  font-family: var(--ext3-body) !important;
+  font-size: 19px !important;
+  color: var(--ext3-gold) !important;
+  letter-spacing: 0.04em !important;
+}
+
+.title-btn-daily {
+  border-color: var(--ext3-teal) !important;
+  color: #a9f0ea !important;
+  background: #122830 !important;
+}
+
+.shop-title,
+.summary-title,
+.vhs-draft-title,
+.descent-heading {
+  font-family: var(--ext3-display) !important;
+  color: var(--ext3-ivory) !important;
+  text-shadow: 2px 2px 0 #000 !important;
+}
+
+.shop-sub,
+.summary-sub,
+.vhs-draft-sub,
+.descent-text,
+.intro-text,
+.arch-card-desc {
+  font-family: var(--ext3-body) !important;
+  font-size: 18px !important;
+  line-height: 1.2 !important;
+}
+
+.shop-card,
+.arch-card,
+.vhs-card,
+.summary-stat,
+.intro-text,
+.descent-text,
+#descent-canvas,
+#intro-canvas,
+#floor-map-canvas {
+  border-radius: 0 !important;
+  border-color: var(--ext3-rule) !important;
+  background-color: var(--ext3-recess) !important;
+}
+
+.shop-ticket-pill,
+.descent-tag,
+.descent-grade {
+  border-radius: 0 !important;
+  font-family: var(--ext3-display) !important;
+  background: var(--ext3-paper) !important;
+  color: var(--ext3-ink) !important;
+  border: 2px solid #000 !important;
+  box-shadow: 2px 2px 0 #000 !important;
+}
+
+#tuner-panel {
+  font-family: var(--ext3-body) !important;
+  font-size: 17px !important;
+}
+
+.tuner-head {
+  font-family: var(--ext3-display) !important;
+  font-size: 10px !important;
+  background: var(--ext3-paper);
+  color: var(--ext3-ink);
+  margin: -12px -14px 10px;
+  padding: 5px 10px;
+  border-bottom: 2px solid #000;
+}
+
+#tuner-panel button {
+  border-radius: 0 !important;
+  font-family: var(--ext3-display) !important;
+  font-size: 9px !important;
+  background: #1a181c;
+  border: 2px solid var(--ext3-rule);
+  color: var(--ext3-ivory);
+  box-shadow: 2px 2px 0 #000;
+}
+
+/* ---------- 5. BEZEL FOOTER & MOBILE HARDWARE DECK KEYS ---------- */
+#bezel-footer .brand {
+  font-family: var(--ext3-display);
+  font-size: 10px;
+  color: var(--ext3-paper-dim);
+}
+
+#bezel-footer .controls-hint button,
+.t-util {
+  border-radius: 0 !important;
+  font-family: var(--ext3-display) !important;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  background: #171519 !important;
+  border: 2px solid #5c5347 !important;
+  color: var(--ext3-ivory) !important;
+  box-shadow: inset 1px 1px 0 rgba(255, 245, 220, 0.1), 2px 2px 0 #000000 !important;
+  padding: 5px 9px !important;
+}
+
+.t-pill-primary {
+  border-color: var(--ext3-gold) !important;
+  border-left: 5px solid var(--ext3-gold) !important;
+  background: #1f1a10 !important;
+  color: #fce088 !important;
+}
+
+/* Tactile 1994 Handheld Deck Keys (replace glass pills with physical hardware caps) */
+.t-act {
+  border-radius: 2px !important;
+  border-width: 2px !important;
+  font-family: var(--ext3-display) !important;
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 250, 232, 0.16),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.45),
+    3px 3px 0 #000000 !important;
+}
+
+.t-act strong {
+  font-family: var(--ext3-display) !important;
+  font-size: 10px !important;
+  letter-spacing: 0.03em !important;
+}
+
+.t-act span {
+  font-family: var(--ext3-body) !important;
+  font-size: 14px !important;
+  letter-spacing: 0.04em !important;
+  line-height: 1;
+}
+
+.t-pulse {
+  border-radius: 2px !important;
+  background: #5b1824 !important;
+  border-color: #d9465c !important;
+  color: #fff0f2 !important;
+}
+
+.t-dash {
+  border-radius: 2px !important;
+  background: #153b47 !important;
+  border-color: #4dc0be !important;
+  color: #e4fbfa !important;
+}
+
+.t-dash.silo-jump {
+  background: #164f38 !important;
+  border-color: #6ce09e !important;
+  color: #f2ffde !important;
+}
+
+.t-use {
+  border-radius: 2px !important;
+  background: #1c1a1e !important;
+  border-color: #5b5244 !important;
+  color: #d9cca8 !important;
+}
+
+.t-use.ready {
+  background: #e5b63c !important;
+  border-color: #fff5d6 !important;
+  color: #161108 !important;
+  box-shadow:
+    inset -2px -2px 0 #9e7418,
+    inset 2px 2px 0 #ffebb0,
+    3px 3px 0 #000000 !important;
+  animation: none !important;
+}
+
+.t-treat {
+  border-radius: 2px !important;
+  background: #1c191b !important;
+  border-color: #554c43 !important;
+  color: #e4d6b8 !important;
+}
+
+.t-light {
+  border-radius: 2px !important;
+  background: #231d11 !important;
+  border-color: #c89d34 !important;
+  color: #fff0be !important;
+}
+
+.t-light-fill {
+  background: linear-gradient(90deg, rgba(229, 182, 60, 0.34), rgba(108, 224, 158, 0.48)) !important;
+}
+
+.t-act.pressed {
+  transform: translate(2px, 2px) !important;
+  box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.55), 1px 1px 0 #000 !important;
+}

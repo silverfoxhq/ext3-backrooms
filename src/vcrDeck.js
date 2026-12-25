@@ -134,9 +134,9 @@ export function seedPhantomBroadcast(dungeon) {
     candidates.push(r);
   }
   if (!candidates.length) return;
-  const seed = Math.abs((dungeon.seed || 1994) * 31 + (dungeon.floorNum || 0) * 97);
+  const seed = Math.abs(Math.floor((dungeon.seed || 1994) * 31 + (dungeon.floorNum || 0) * 97));
   const picked = candidates[seed % candidates.length];
-  const msg = PHANTOM_BROADCASTS[(dungeon.floorNum + seed) % PHANTOM_BROADCASTS.length];
+  const msg = PHANTOM_BROADCASTS[Math.abs((dungeon.floorNum || 0) + seed) % PHANTOM_BROADCASTS.length];
   // Place in an open quadrant away from doorways & center props
   const spots = [
     { x: 64, y: 54 },
@@ -144,7 +144,7 @@ export function seedPhantomBroadcast(dungeon) {
     { x: 64, y: ROOM_H - 54 },
     { x: ROOM_W - 64, y: ROOM_H - 54 },
   ];
-  const spot = spots[(seed >> 2) % spots.length];
+  const spot = spots[(seed >>> 2) % spots.length] || spots[0];
   picked.phantomBroadcast = {
     x: spot.x,
     y: spot.y,

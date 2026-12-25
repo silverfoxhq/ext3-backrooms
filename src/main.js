@@ -44,6 +44,13 @@ import {
   triggerTapeRewind,
   updateVcrDeck,
 } from "./vcrDeck.js";
+import {
+  capturePendingCamcorderSnap,
+  drawFloorChyronOSD,
+  requestCamcorderSnap,
+  triggerFloorChyron,
+  updateAtmosphere,
+} from "./atmosphere.js";
 import { detectSpeaker, drawDialogPortrait } from "./portraits.js";
 import { drawIntroScene, INTRO_SEEN_KEY, INTRO_SLIDES } from "./intro.js";
 import {
@@ -589,6 +596,7 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
   state.currentRoom = dungeon.rooms.get(dungeon.startKey);
   state.prevRoom = null;
   resetVcrDeckForFloor(state);
+  triggerFloorChyron(state, cfg);
   state.transition = null;
   state.storyCard = null;
   state.tapesCollected = 0;
@@ -4005,6 +4013,7 @@ function update(dt) {
   state.flash = Math.max(0, state.flash - dt * 3.2);
   state.shake = Math.max(0, (state.shake || 0) - dt * 22);
   const vcrIsRewinding = updateVcrDeck(dt, state, audio, getVcrHelpers());
+  updateAtmosphere(dt, state, audio, { spawnPopup, spawnParticles, triggerHaptic });
   if (state.subtitle && !state.paused) {
     state.subtitleAge = (state.subtitleAge || 0) + dt;
     // Undertale/Deltarune Typewriter Tick + Per-Character Voice Blips!
@@ -5862,6 +5871,7 @@ function render(time) {
     // Crisp portrait-native CRT OSD (HUD hugs right under top pills; subtitles render in crisp Retina DOM!)
     renderPortraitCRTOSD(portCtx, state, time, portW, portH, { hudTopY, viewTop, deckTopY });
     drawVcrOsdOverlay(portCtx, state, time, 0, viewTop, portW, viewH);
+    drawFloorChyronOSD(portCtx, state, time, 0, viewTop, portW, viewH);
 
     // Lighter blur & chroma split on small vertical mobile screens so HUD & pixel art stay razor-sharp!
     const savedBlur = crt.params.edgeBlur;
@@ -5870,11 +5880,13 @@ function render(time) {
     crt.params.chroma = savedChroma * 0.45;
     const vcr = state.vcr || {};
     crt.render(portCanvas, time, state.tearBoost, state.flash, 0.16, vcr.rewindFx || 0, vcr.degaussFx || 0, vcr.powerFx ?? 1.0);
+    capturePendingCamcorderSnap(glCanvas, state);
     crt.params.edgeBlur = savedBlur;
     crt.params.chroma = savedChroma;
   } else {
     renderCRTOSD(bufCtx, state, time);
     drawVcrOsdOverlay(bufCtx, state, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+    drawFloorChyronOSD(bufCtx, state, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
     const vcr = state.vcr || {};
     if (outCanvas.width !== BASE_W || outCanvas.height !== BASE_H) {
       outCtx.imageSmoothingEnabled = false;
@@ -5884,6 +5896,7 @@ function render(time) {
     } else {
       crt.render(bufCanvas, time, state.tearBoost, state.flash, 1.0, vcr.rewindFx || 0, vcr.degaussFx || 0, vcr.powerFx ?? 1.0);
     }
+    capturePendingCamcorderSnap(glCanvas, state);
   }
 
   if (touchInput.active) {
@@ -6958,6 +6971,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyT") triggerDogTreat();
   if (e.code === "KeyQ") doTapeRewind();
   if (e.code === "KeyG") doDegaussWave(false);
+  if (e.code === "KeyC") requestCamcorderSnap(state, audio, getVcrHelpers());
   if (e.code === "BracketLeft") tryJumpToLevel(state.dungeon.floorNum - 1);
   if (e.code === "BracketRight") tryJumpToLevel(state.dungeon.floorNum + 1);
 });
@@ -7378,6 +7392,14 @@ if (mBtnRew) {
     doTapeRewind();
   });
 }
+const mBtnSnap = document.getElementById("m-btn-snap");
+if (mBtnSnap) {
+  mBtnSnap.addEventListener("click", () => {
+    audio.unlock();
+    setPaused(false, true);
+    requestCamcorderSnap(state, audio, getVcrHelpers());
+  });
+}
 
 // Global Tactile VHS / VCR Mechanical UI Foley Router (Tabs, Settings, Eject, Title, Dialogue!)
 document.addEventListener("click", (e) => {
@@ -7417,7 +7439,7 @@ window.addEventListener("touchstart", () => {
   }
 }, { passive: true });
 
-window.__EXT3__ = { state, crt, startNewRun, getLevelConfig, triggerPulse, triggerCrank, triggerInteract, triggerDogTreat, triggerTapeRewind: doTapeRewind, triggerDegaussWave: doDegaussWave, openVhsDraft, applyTouchMode };
+window.__EXT3__ = { state, crt, startNewRun, getLevelConfig, triggerPulse, triggerCrank, triggerInteract, triggerDogTreat, triggerTapeRewind: doTapeRewind, triggerDegaussWave: doDegaussWave, openVhsDraft, snapPhoto: () => requestCamcorderSnap(state, audio, getVcrHelpers()), applyTouchMode };
 
 // Start on iconic Level 00: THE LOBBY!
 startNewRun(0);

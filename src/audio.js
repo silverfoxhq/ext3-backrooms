@@ -3317,6 +3317,40 @@ export class LiminalAudio {
     this._plasticTick(0.21, 560, 0.15, 0.038);
   }
 
+  playGrazeSpark() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Crisp high-voltage CRT phosphor close-call chime!
+    [880, 1318.5, 1760].forEach((hz, i) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(hz, now + i * 0.025);
+      o.frequency.exponentialRampToValueAtTime(hz * 1.18, now + i * 0.025 + 0.11);
+      g.gain.setValueAtTime(0.085, now + i * 0.025);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.025 + 0.15);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + i * 0.025); o.stop(now + i * 0.025 + 0.16);
+    });
+  }
+
+  playCameraShutter() {
+    if (!this.started || this.muted || !this.ctx) return;
+    // Authentic 1994 Polaroid / VHS Camcorder mechanical shutter K-CHIK + brief motor zip!
+    this._plasticTick(0, 1680, 0.22, 0.018);
+    this._plasticTick(0.045, 740, 0.18, 0.028);
+    const now = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(220, now + 0.06);
+    o.frequency.exponentialRampToValueAtTime(420, now + 0.18);
+    g.gain.setValueAtTime(0.055, now + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.20);
+    o.connect(g); g.connect(this.master);
+    o.start(now + 0.06); o.stop(now + 0.21);
+  }
+
   playHotelBell() {
     if (!this.started || this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;

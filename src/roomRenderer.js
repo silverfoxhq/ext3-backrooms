@@ -11,6 +11,7 @@ import { drawArchitecturalShading, drawFloorNoveltyProps } from "./floorCharacte
 import { drawVcrRoomFX } from "./vcrDeck.js";
 import { drawRoomAtmosphereOverlay, drawRoomFootprints } from "./atmosphere.js";
 import { drawAddictionRoomProps } from "./addictionEngine.js";
+import { getSkillMods } from "./skillTree.js";
 
 export const BASE_W = 384;
 export const BASE_H = 288;
@@ -1022,11 +1023,12 @@ function drawLightingAndFlashlight(ctx, room, pal, theme, state, time) {
     darkCtx.arc(px, py, selfR, 0, Math.PI * 2);
     darkCtx.fill();
 
-    // Progressive Crank Flashlight Directional Cone (grows wider, longer, and brighter; boosted by UV Lens!)
+    // Progressive Crank Flashlight Directional Cone (scales cleanly with LIGHT skill tree + UV Lens!)
     if (beamOn) {
       const hasUV = !!(state.upgrades && state.upgrades.uv_lens);
-      const len = (46 + beamStrength * 138) * (hasUV ? 1.24 : 1.0);
-      const spread = (0.26 + beamStrength * 0.22) * (hasUV ? 1.15 : 1.0);
+      const skm = getSkillMods(state);
+      const len = (46 + beamStrength * 138) * (hasUV ? 1.24 : 1.0) * (skm.beamReachMul || 1.0);
+      const spread = Math.min(1.18, (0.26 + beamStrength * 0.22) * (hasUV ? 1.15 : 1.0) * (skm.beamWidthMul || 1.0));
       const beamG = darkCtx.createRadialGradient(px, py, 6, px, py, len);
       beamG.addColorStop(0, `rgba(255,255,255,${Math.min(1, 0.35 + beamStrength * 0.72)})`);
       beamG.addColorStop(0.68, `rgba(255,255,255,${beamStrength * 0.94})`);
@@ -1157,11 +1159,12 @@ function drawLightingAndFlashlight(ctx, room, pal, theme, state, time) {
     ctx.drawImage(darkCanvas, 0, 0);
   }
 
-  // Visible warm flashlight cone haze scaling smoothly with crank brightness (violet-cyan tint with UV Lens!)
+  // Visible warm flashlight cone haze scaling smoothly with LIGHT skill tree + crank brightness!
   if (beamOn) {
     const hasUV = !!(state.upgrades && state.upgrades.uv_lens);
-    const len = (42 + beamStrength * 116) * (hasUV ? 1.24 : 1.0);
-    const spread = (0.25 + beamStrength * 0.2) * (hasUV ? 1.15 : 1.0);
+    const skm = getSkillMods(state);
+    const len = (42 + beamStrength * 116) * (hasUV ? 1.24 : 1.0) * (skm.beamReachMul || 1.0);
+    const spread = Math.min(1.15, (0.25 + beamStrength * 0.2) * (hasUV ? 1.15 : 1.0) * (skm.beamWidthMul || 1.0));
     const cone = ctx.createRadialGradient(px, py, 4, px, py, len);
     if (hasUV) {
       cone.addColorStop(0, `rgba(198, 246, 255, ${0.34 * beamStrength})`);

@@ -111,28 +111,32 @@ export function resetAddictionForFloor(state, isFreshRun = false) {
     r.sweepsTerminal = null;
   }
 
-  // 1) STARTER BOOTLEG CASSETTE on Floor 00 Room 1 (instant build variety within 10 seconds!)
+  // 1) STARTER SKILL CASSETTE on Floor 00 Room 1 (simple, direct 3-stat choice: SPEED / LIGHT / PULSE!)
   const startRoom = dungeon.rooms.get(dungeon.startKey);
-  const alreadyHasMod = state.vhsMods && Object.keys(state.vhsMods).length > 0;
-  if (startRoom && dungeon.floorNum === 0 && !alreadyHasMod) {
+  const totalSkillRanks = state.skills && state.skills.ranks
+    ? (state.skills.ranks.speed || 0) + (state.skills.ranks.light || 0) + (state.skills.ranks.pulse || 0)
+    : 0;
+  if (startRoom && dungeon.floorNum === 0 && totalSkillRanks === 0 && !(state.skills && state.skills.points > 0)) {
     const spot = findOpenFloorSpot(startRoom, 120, 148);
     startRoom.bootlegDrop = {
       x: spot.x,
       y: spot.y,
       collected: false,
-      label: "FREE BOOTLEG VHS!",
-      source: "starter",
+      label: "SKILL UPGRADE!",
+      source: "skill",
     };
   }
 
-  // 2) SWEEPS WEEK RISK/REWARD CHALLENGE TERMINAL (1 optional challenge per floor!)
+  // 2) SWEEPS WEEK RISK/REWARD CHALLENGE TERMINAL (unlocks at Floor 03+ for progressive complexity!)
   const candidates = [];
-  for (const r of dungeon.rooms.values()) {
-    const k = `${r.gx},${r.gy}`;
-    if (k === dungeon.startKey) continue;
-    if (r.mode === "sidescroll" || r.specialRoom) continue;
-    if (r.phantomBroadcast) continue; // Keep rooms cleanly distinct!
-    candidates.push(r);
+  if ((dungeon.floorNum || 0) >= 3) {
+    for (const r of dungeon.rooms.values()) {
+      const k = `${r.gx},${r.gy}`;
+      if (k === dungeon.startKey) continue;
+      if (r.mode === "sidescroll" || r.specialRoom) continue;
+      if (r.phantomBroadcast) continue;
+      candidates.push(r);
+    }
   }
   if (candidates.length > 0) {
     const seed = Math.abs(Math.floor((dungeon.seed || 1994) * 53 + (dungeon.floorNum || 0) * 41));
@@ -405,27 +409,30 @@ export function updateAddictionEngine(dt, state, audio, helpers) {
       }
       addViewers(state, 950, "ROOM CLEAR", pl.x, pl.y, audio, helpers);
 
-      // Every 2nd cleared combat room (or 35% chance) drops a gleaming FREE Bootleg VHS Mod right in the room!
-      if (!room.bootlegDrop && (ad.roomsCleared % 2 === 0 || Math.random() < 0.35)) {
+      // Every 2nd cleared combat room drops a Skill Point (LV01) or alternates Skill Point / Bootleg VHS Mod (LV02+)!
+      const fl = (state.dungeon && state.dungeon.floorNum) || 0;
+      if (!room.bootlegDrop && (ad.roomsCleared % 2 === 0 || (fl >= 2 && Math.random() < 0.35))) {
+        const isSkillDrop = fl < 2 || ad.roomsCleared % 4 !== 0;
         room.bootlegDrop = {
           x: Math.max(44, Math.min(ROOM_W - 44, pl.x + (pl.x > ROOM_W / 2 ? -28 : 28))),
           y: Math.max(44, Math.min(ROOM_H - 44, pl.y)),
           collected: false,
-          label: "BOOTLEG VHS MOD!",
-          source: "room_clear",
+          label: isSkillDrop ? "+1 SKILL POINT!" : "BOOTLEG VHS MOD!",
+          source: isSkillDrop ? "skill" : "room_clear",
         };
-        pushHypeTicker(state, "★ BONUS BOOTLEG VHS DROPPED! GRAB IT TO SPLICE A NEW MOD! ★", "#7cf6ff", 3.0);
       }
     }
   }
 
-  // 3) PICK UP FLOOR BOOTLEG VHS CASSETTE (opens the physical 3-cassette draft drawer!)
+  // 3) PICK UP FLOOR SKILL OR BOOTLEG VHS CASSETTE!
   if (room.bootlegDrop && !room.bootlegDrop.collected) {
     const bd = room.bootlegDrop;
     if (Math.hypot(pl.x - bd.x, pl.y - bd.y) < 22) {
       bd.collected = true;
-      addViewers(state, 600, "BOOTLEG", bd.x, bd.y, audio, helpers);
-      if (helpers && helpers.openVhsDraft) {
+      addViewers(state, 500, "UPGRADE", bd.x, bd.y, audio, helpers);
+      if (bd.source === "skill" && helpers && helpers.openSkillUpgrade) {
+        helpers.openSkillUpgrade(1);
+      } else if (helpers && helpers.openVhsDraft) {
         helpers.openVhsDraft(null, bd.source || "vending");
       }
     }
@@ -566,6 +573,9 @@ export function drawAddictionRoomProps(ctx, room, state, time) {
 
 export function drawRatingsOverdriveOSD(ctx, state, time, viewX, viewY, viewW, viewH) {
   if (!state || !state.addict || state.mode !== "playing") return;
+  // Progressive complexity: keep Floor 00 ultra-clean and uncluttered; Live Ratings unlock on Floor 01+!
+  const floorNum = (state.dungeon && state.dungeon.floorNum) || 0;
+  if (floorNum < 1) return;
   const ad = state.addict;
   const tier = getRatingsTier(ad.viewers);
   ctx.save();

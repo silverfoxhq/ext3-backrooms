@@ -4083,3 +4083,196 @@ body.touch-mode .dlg-choice-tag {
     0% 5px
   );
 }
+
+
+/* ==========================================================================
+   EXT3 // 3-BRANCH VHS SIGNAL SKILL TREE (SPEED • LIGHT • PULSE)
+   ========================================================================== */
+#skill-tree-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 56;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(5, 4, 9, 0.88);
+  backdrop-filter: blur(4px);
+}
+
+#skill-tree-overlay.hidden {
+  display: none;
+}
+
+.skill-box {
+  width: min(640px, 96%);
+  max-height: 92%;
+  overflow-y: auto;
+  padding: 15px 15px 14px;
+}
+
+.skill-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 11px;
+  border-bottom: 2px solid var(--ext3-rule);
+}
+
+.skill-title {
+  font-family: var(--ext3-display);
+  font-size: 15px;
+  color: var(--ext3-ivory);
+  text-shadow: 2px 2px 0 #000;
+}
+
+.skill-sub {
+  font-family: var(--ext3-body);
+  font-size: 17px;
+  color: var(--ext3-gold);
+  line-height: 1.1;
+  margin-top: 2px;
+}
+
+.skill-columns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+}
+
+.skill-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 8px 9px;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  background: #17151a;
+  border: 2px solid #4d453c;
+  border-top: 5px solid var(--sk-col, #e5b63c);
+}
+
+.skill-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.skill-col-name {
+  font-family: var(--ext3-display);
+  font-size: 11px;
+  color: var(--sk-col, #ffe888);
+}
+
+.skill-col-rank {
+  font-family: var(--ext3-display);
+  font-size: 9px;
+  padding: 1px 5px;
+  background: #0b0a0e;
+  color: var(--ext3-paper);
+  border: 1px solid #494239;
+}
+
+.skill-col-stat {
+  font-family: var(--ext3-body);
+  font-size: 14.5px;
+  color: #b7ac96;
+  line-height: 1;
+}
+
+.skill-nodes {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+
+.skill-node {
+  padding: 5px 6px;
+  background: #0d0c10;
+  border: 1.5px solid #35302a;
+  border-left: 4px solid #35302a;
+}
+
+.skill-node.unlocked {
+  background: #ece1c3;
+  border-color: #16130f;
+  border-left-color: var(--sk-col, #e5b63c);
+}
+
+.skill-node.next {
+  border-color: var(--sk-col, #e5b63c);
+  border-left-color: var(--sk-col, #e5b63c);
+  background: #1e1c22;
+}
+
+.skill-node-title {
+  font-family: var(--ext3-display);
+  font-size: 8.5px;
+  color: #8c8476;
+  line-height: 1.15;
+}
+
+.skill-node.unlocked .skill-node-title {
+  color: #16130f;
+}
+
+.skill-node.next .skill-node-title {
+  color: var(--sk-col, #ffe888);
+}
+
+.skill-node-desc {
+  font-family: var(--ext3-body);
+  font-size: 15px;
+  line-height: 1.08;
+  color: #8a8275;
+  margin-top: 1px;
+}
+
+.skill-node.unlocked .skill-node-desc {
+  color: #2b241b;
+}
+
+.skill-node.next .skill-node-desc {
+  color: #f3ead0;
+}
+
+.skill-up-btn {
+  margin-top: 2px;
+  width: 100%;
+  padding: 7px 6px;
+  font-family: var(--ext3-display);
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  background: var(--sk-col, #e5b63c);
+  color: #14100a;
+  border: 2px solid #fff4d2;
+}
+
+.skill-up-btn:disabled {
+  background: #232026;
+  color: #787268;
+  border-color: #3d3730;
+  cursor: default;
+}
+
+@media (max-width: 680px), (orientation: portrait) {
+  #skill-tree-overlay {
+    position: fixed;
+    z-index: 64;
+    padding: max(12px, env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom));
+  }
+  .skill-columns {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .skill-nodes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+}

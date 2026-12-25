@@ -59,6 +59,14 @@ import {
   triggerSweepsChallenge,
   updateAddictionEngine,
 } from "./addictionEngine.js";
+import {
+  createSkillTreeState,
+  ensureSkillTree,
+  getSkillMods,
+  grantSkillPoint,
+  investSkillBranch,
+  SKILL_BRANCHES,
+} from "./skillTree.js";
 import { detectSpeaker, drawDialogPortrait } from "./portraits.js";
 import { drawIntroScene, INTRO_SEEN_KEY, INTRO_SLIDES } from "./intro.js";
 import {
@@ -629,7 +637,8 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
   state.feverTimer = 0;
   state.combo = { count: 0, timer: 0 };
   state.momentum = 0;
-  state.floorDare = pickFloorDare(clamped);
+  // Progressive complexity: Floor Dares unlock at Floor 03+ so early floors stay clean & focused!
+  state.floorDare = clamped >= 3 ? pickFloorDare(clamped) : null;
   state.activeFusions = getActiveFusions(state.vhsMods);
   state.tearBoost = 0.65;
   state.flash = 0;
@@ -671,6 +680,7 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
       prism_crown: false, master_tape: false,
     };
     state.vhsMods = {};
+    state.skills = createSkillTreeState();
     state.activeFusions = [];
     state.tokens = startQuarters;
     state.tokenMilestone = 0;
@@ -1072,7 +1082,13 @@ function finishDescentOverlay() {
   if (nextLvl > 99) {
     state.mode = "victory";
     showSubtitle("TAPE EJECTED — YOU ESCAPED CHANNEL EXT3!", 10, true, "milo");
+  } else if (nextLvl === 1) {
+    // Progressive complexity: Floor 00 -> 01 rewards a clean direct Skill Point instead of random mod jargon!
+    grantSkillPoint(state, 1, audio, getVcrHelpers());
+    startNewRun(nextLvl);
+    openSkillTree();
   } else {
+    grantSkillPoint(state, 1, audio, getVcrHelpers());
     openVhsDraft(nextLvl, "floor");
   }
 }
@@ -1464,8 +1480,16 @@ function spawnParticles(x, y, colors, count = 12, speed = 58) {
 }
 
 function spawnPopup(x, y, text, color = "#ffe866") {
-  state.popups.push({ x, y, text, color, age: 0, life: 1.05 });
-  if (state.popups.length > 24) state.popups.shift();
+  // Anti-overlap vertical stagger & clean cap so floating text NEVER stacks into unreadable clutter!
+  let py = y;
+  for (let i = state.popups.length - 1; i >= 0; i--) {
+    const p = state.popups[i];
+    if (p.age < 0.45 && Math.abs(p.x - x) < 42 && Math.abs(p.y - py) < 12) {
+      py -= 11;
+    }
+  }
+  state.popups.push({ x, y: Math.max(12, py), text, color, age: 0, life: 0.95 });
+  if (state.popups.length > 8) state.popups.shift();
 }
 
 function awardTickets(baseAmount, x = null, y = null) {
@@ -2061,7 +2085,8 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
     const dy = e.y - oy;
     const d = Math.hypot(dx, dy);
     if (d < maxR + 14) {
-      const dmg = (overclock ? 2 : 1) + (state.upgrades.master_tape ? 1 : 0);
+      const skm = getSkillMods(state);
+      const dmg = (overclock ? 2 : 1) + (state.upgrades.master_tape ? 1 : 0) + (skm.pulseBonusDmg || 0);
       e.hp -= dmg;
       e.awake = true;
       e.hitFlash = 0.18;
@@ -2069,7 +2094,7 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
       e.pinball = pinball;
       const nx = dx / (d || 1);
       const ny = dy / (d || 1);
-      const knock = pinball ? 320 : hasSoda ? 255 : 145;
+      const knock = (pinball ? 320 : hasSoda ? 255 : 155) * (skm.pulseKnockMul || 1.0);
       e.vx = nx * knock;
       e.vy = ny * knock;
       state.shake = Math.max(state.shake, e.hp <= 0 ? 4.4 : 2.4);
@@ -2077,6 +2102,7 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
       audio.playHit(true);
       spawnParticles(e.x, e.y - 6, ["#ff3b14", "#0d6eff", "#ffe028", "#6cf2ff"], e.hp <= 0 ? 24 : 11, 86);
       if (e.hp <= 0) {
+        if (skm.dashResetOnKo && pl) pl.dashCd = 0;
         addCombo(1, e.x, e.y);
         boostVcrRewindCharge(state, 0.22);
         addViewers(state, 420, "ZAP KO", e.x, e.y, audio, getAddictionHelpers());
@@ -2194,17 +2220,19 @@ function triggerPulse() {
   const hasSoda = Boolean(state.upgrades && state.upgrades.sonic_soda);
   const overclock = Boolean(state.vhsMods.sanity_overclock && pl.sanity >= 70);
   const feverScale = state.feverTimer > 0 ? 1.25 : 1.0;
-  const maxR = Math.round((hasSoda ? 84 : 58) * (overclock ? 1.38 : 1.0) * feverScale);
+  const skm = getSkillMods(state);
+  const maxR = Math.round((hasSoda ? 84 : 58) * (overclock ? 1.38 : 1.0) * feverScale * (skm.pulseRadiusMul || 1.0));
 
   firePulseAt(pl.x, pl.y, maxR, false);
 
-  // ★ PRIME TIME OVERDRIVE: Every Pulse echoes with a golden mega-ring 0.16s later!
-  if (state.addict && state.addict.primeTimer > 0) {
+  // ★ PRIME TIME OVERDRIVE or PULSE LV4 MASTER AMP: Echo with a bonus shockwave!
+  if ((state.addict && state.addict.primeTimer > 0) || skm.doubleEchoWave) {
     state.delayedEchoes.push({ x: pl.x, y: pl.y, maxR: Math.round(maxR * 1.18), timer: 0.16 });
   }
 
-  // TRINITRON OVERCHARGE: Pulsing with a FULL (>=95%) Crank Flashlight automatically fires a FREE DEGAUSS WAVE!
-  if (pl.battery >= 95 && (!state.vcr || (state.vcr.degaussCd || 0) <= 0)) {
+  // TRINITRON OVERCHARGE: Pulsing at high Crank Flashlight charge fires a FREE DEGAUSS WAVE!
+  const degThresh = skm.degaussThreshold || 95;
+  if (pl.battery >= degThresh && (!state.vcr || (state.vcr.degaussCd || 0) <= 0)) {
     doDegaussWave(true);
   }
 
@@ -2276,8 +2304,9 @@ function triggerDash() {
   pl.dashDx = dx / len;
   pl.dashDy = dy / len;
   const turboRank = (state.meta.ranks && state.meta.ranks.turbo_cap) || 0;
-  const dashCdMul = Math.max(0.45, 1 - turboRank * 0.16);
-  pl.dashTimer = state.upgrades.spring_boots ? 0.22 : 0.17;
+  const skmDash = getSkillMods(state);
+  const dashCdMul = Math.max(0.45, 1 - turboRank * 0.16) * (skmDash.dashCdMul || 1.0);
+  pl.dashTimer = (state.upgrades.spring_boots ? 0.22 : 0.17) + (skmDash.dashDurBonus || 0);
   pl.dashCd = (state.vhsMods.carpet_skates ? 0.34 : 0.68) * dashCdMul;
   pl.invuln = Math.max(pl.invuln, 0.24);
   if (state.upgrades.phase_cloak) state.cloakTimer = 1.25;
@@ -4103,7 +4132,7 @@ function update(dt) {
   }
   syncDialogUI();
 
-  if (state.mode !== "playing" || state.paused || state.dialogPaused || state.vhsDraft || state.shopOpen || state.wardrobeOpen || state.runSummaryOpen || state.mapOpen || state.archiveOpen || (state.intro && state.intro.active)) return;
+  if (state.mode !== "playing" || state.paused || state.dialogPaused || state.vhsDraft || (state.skills && state.skills.open) || state.shopOpen || state.wardrobeOpen || state.runSummaryOpen || state.mapOpen || state.archiveOpen || (state.intro && state.intro.active)) return;
   if (state.hitstop > 0) {
     state.hitstop = Math.max(0, state.hitstop - dt);
     return;
@@ -4231,11 +4260,12 @@ function update(dt) {
 
   // Progressive Dynamo Crank Flashlight (charges 30% faster on Level 03 Electrical Station!)
   const holdingCrank = keys.has("KeyF") || rightMouseHeld || touchInput.cranking;
+  const skmLight = getSkillMods(state);
   pl.cranking = holdingCrank;
   if (holdingCrank) {
     const wasFull = pl.battery >= 99.5;
     const walkmanMult = state.storyFlags && state.storyFlags.walkmanBuff ? 1.35 : 1.0;
-    const chargeRate = (levelRuleId === "voltage" ? 65.0 : 50.0) * walkmanMult;
+    const chargeRate = (levelRuleId === "voltage" ? 65.0 : 50.0) * walkmanMult * (skmLight.crankSpeedMul || 1.0);
     pl.battery = Math.min(100, pl.battery + dt * chargeRate);
     if (pl.crankSfxCd <= 0) {
       pl.crankSfxCd = wasFull ? 0.38 : 0.24;
@@ -4245,8 +4275,8 @@ function update(dt) {
     state.tutorial.lightHeld += dt;
     if (state.tutorial.lightHeld >= 0.75) completeTutorialStep("flashlight");
   } else {
-    // Punchier, shorter battery life (~3.3s from full) so cranking & repelling monsters feels tactical!
-    const dimRate = pl.overchargeTimer > 0 ? 14.0 : 30.0;
+    // Punchier, shorter battery life (~3.3s from full) — extended cleanly by LIGHT Lv2 Turbo Crank!
+    const dimRate = (pl.overchargeTimer > 0 ? 14.0 : 30.0) * (skmLight.batteryDrainMul || 1.0);
     pl.battery = Math.max(0, pl.battery - dt * dimRate);
   }
   pl.flashlightOn = pl.battery > 2.0;
@@ -4443,8 +4473,9 @@ function update(dt) {
       const feverBoost = state.feverTimer > 0 ? 1.28 : 1.0;
       const espressoBoost = state.espressoTimer > 0 ? 1.20 : 1.0;
       const chromaBoost = state.dungeon && state.dungeon.anomaly && state.dungeon.anomaly.id === "neon_overdrive" ? 1.14 : 1.0;
-      const waterSpeed = (state.upgrades.grip_cleats || state.vhsMods.carpet_skates) ? 92 : (room.safeWater ? 66 : 52);
-      const speed = (inWaterNow ? waterSpeed : 94) * neonBoost * zoomiesBoost * ffBoost * feverBoost * espressoBoost * chromaBoost;
+      const skmMove = getSkillMods(state);
+      const waterSpeed = (state.upgrades.grip_cleats || state.vhsMods.carpet_skates || skmMove.noWaterSlow) ? 94 : (room.safeWater ? 66 : 52);
+      const speed = (inWaterNow ? waterSpeed : 94) * (skmMove.moveSpeedMul || 1.0) * neonBoost * zoomiesBoost * ffBoost * feverBoost * espressoBoost * chromaBoost;
       const prevX = pl.x;
       const prevY = pl.y;
       moveWithCollision(room, pl, ix * speed * dt, iy * speed * dt, 6.5, true);
@@ -5293,14 +5324,14 @@ function update(dt) {
         if (pl.hp < pl.maxHp) pl.hp = Math.min(pl.maxHp, pl.hp + healAmt);
         audio.playDrink();
         spawnParticles(p.x, p.y, ["#42d8f5", "#ffe494", "#ffffff"], 16, 65);
-        showSubtitle(`* Almond Water. Slightly warm, oddly calming. (+${healAmt} Heart & Sanity)`, 5.2, false);
+        spawnPopup(p.x, p.y - 12, `+${healAmt} HP & SANITY`, "#62f4ff");
         completeTutorialStep("explore");
       } else if (p.type === "battery") {
         pl.battery = 100;
         pl.overchargeTimer = 5.5;
         audio.playPickup(false);
         spawnParticles(p.x, p.y, ["#ffe248", "#52ff88", "#ffffff"], 14, 65);
-        showSubtitle("* Fresh D-cell snapped in. Light at 100%!", 4.5, false);
+        spawnPopup(p.x, p.y - 12, "LIGHT 100%!", "#ffe248");
         completeTutorialStep("explore");
       } else if (p.type === "treat") {
         state.dog.treats += 1;
@@ -5308,17 +5339,14 @@ function update(dt) {
         spawnPopup(p.x, p.y - 12, `+1 TREAT (${state.dog.treats})`, "#ffe494");
         if (state.dog.rescued) {
           audio.playDogBark(false);
-          showSubtitle(`* Crunchy Dog Treat (${state.dog.treats} in pocket). Use [T] for Light + Zoomies!`, 4.2, false, "poodle");
         } else {
-          // Only pause on the VERY FIRST unique Mysterious Treat pickup — never interrupt on every bone after that!
           state.meta.seenPickups = state.meta.seenPickups || {};
-          const firstTimeTreat = !state.meta.seenPickups.mystery_treat;
-          if (firstTimeTreat) {
+          if (!state.meta.seenPickups.mystery_treat) {
             state.meta.seenPickups.mystery_treat = true;
             saveMeta(state.meta);
+            const line = MYSTERIOUS_TREAT_LINES[0];
+            showSubtitle(line, 4.0, false);
           }
-          const line = MYSTERIOUS_TREAT_LINES[(state.dog.treats - 1) % MYSTERIOUS_TREAT_LINES.length];
-          showSubtitle(line, 4.8, firstTimeTreat);
         }
         spawnParticles(p.x, p.y, ["#ffe494", "#ff9b42", "#ffffff"], 12, 58);
       } else {
@@ -5343,7 +5371,8 @@ function update(dt) {
         const curFl = state.dungeon ? state.dungeon.floorNum : 0;
         const lore = getTapeLore(curFl, Math.max(0, state.tapesCollected - 1));
         state.meta.seenPickups = state.meta.seenPickups || {};
-        if (curFl === 0 && state.tapesCollected === 1 && !state.storyFlags.broadcasterMet && !state.meta.seenPickups.broadcaster_intro) {
+        // Progressive pacing: let Floor 00 stay simple & uninterrupted; Broadcaster interrupts on Floor 01 Tape 1!
+        if (curFl === 1 && state.tapesCollected === 1 && !state.storyFlags.broadcasterMet && !state.meta.seenPickups.broadcaster_intro) {
           state.storyFlags.broadcasterMet = true;
           state.meta.seenPickups.broadcaster_intro = true;
           saveMeta(state.meta);
@@ -5356,21 +5385,17 @@ function update(dt) {
           ]);
         } else if (state.tapesCollected >= state.totalTapes) {
           spawnPopup(p.x, p.y - 14, "ALL 3 VHS! → EXIT TV", "#ffe848");
-          const firstAllTapes = !state.meta.seenPickups.all_tapes_first;
-          if (firstAllTapes) {
-            state.meta.seenPickups.all_tapes_first = true;
-            saveMeta(state.meta);
-          }
           showSubtitle(
-            `{gold}REEL ${state.tapesCollected}/${state.totalTapes}: "${lore.title}"{/}\n{cyan}ALL 3 MEMORY REELS RECOVERED — head to the Exit CRT TV!{/}`,
-            5.2,
-            firstAllTapes,
+            `{gold}ALL 3 TAPES FOUND!{/} Plug them into the Exit CRT TV!`,
+            4.2,
+            false,
             "tape"
           );
         } else {
-          // Subsequent VHS tape pickups show their named memory reel as a non-blocking toast (saved in Story Log!)
           spawnPopup(p.x, p.y - 14, `VHS ${state.tapesCollected}/${state.totalTapes}`, "#62f4ff");
-          showSubtitle(`{gold}REEL ${state.tapesCollected}/${state.totalTapes}: "${lore.title}"{/}\n${lore.snippet}`, 5.0, false, "tape");
+          if (curFl >= 1) {
+            showSubtitle(`{gold}REEL ${state.tapesCollected}/${state.totalTapes}: "${lore.title}"{/}\n${lore.snippet}`, 4.2, false, "tape");
+          }
         }
         saveAutoResume();
       }
@@ -6011,7 +6036,13 @@ function getAddictionHelpers() {
     awardTokens,
     awardTickets,
     openVhsDraft,
+    openSkillUpgrade: (pts = 1) => {
+      grantSkillPoint(state, pts, audio, getVcrHelpers());
+      openSkillTree();
+    },
     onBonusEnemyKill: (e) => {
+      const skm = getSkillMods(state);
+      if (skm.dashResetOnKo && state.player) state.player.dashCd = 0;
       addCombo(1, e.x, e.y);
       boostVcrRewindCharge(state, 0.22);
       awardTokens(1, e.x + 6, e.y);
@@ -6336,6 +6367,7 @@ function setPaused(val, silent = false) {
     toggleTuner(false, true);
     syncPauseCheckpointBtn();
     syncPauseMeta();
+    syncSkillBadges();
   }
 }
 
@@ -6427,13 +6459,118 @@ document.querySelectorAll(".pm-tab").forEach((tab) => {
     document.querySelectorAll(".pm-panel").forEach((p) => p.classList.toggle("hidden", p.dataset.pmPanel !== target));
   });
 });
+const skillTreeOverlay = document.getElementById("skill-tree-overlay");
+const skillColumnsEl = document.getElementById("skill-columns");
+const skillPointsBadgeEl = document.getElementById("skill-points-badge");
+const skillSubEl = document.getElementById("skill-sub");
+const btnSkillClose = document.getElementById("btn-skill-close");
+const btnPauseSkills = document.getElementById("btn-pause-skills");
+
+function renderSkillTreeUI() {
+  if (!skillTreeOverlay || !skillColumnsEl) return;
+  const sk = ensureSkillTree(state);
+  skillTreeOverlay.classList.toggle("hidden", !sk.open);
+  if (!sk.open) return;
+
+  if (skillPointsBadgeEl) {
+    skillPointsBadgeEl.textContent = sk.points > 0 ? `★ ${sk.points} PT${sk.points === 1 ? "" : "S"} READY` : "POINTS: 0";
+  }
+  if (skillSubEl) {
+    skillSubEl.textContent = sk.points > 0
+      ? "PICK A TRACK TO UPGRADE NOW — INSTANT STAT BOOST!"
+      : "EARN +1 SKILL POINT EVERY FLOOR & ON COMBAT ROOM CLEARS!";
+  }
+
+  skillColumnsEl.innerHTML = "";
+  for (const branch of SKILL_BRANCHES) {
+    const rank = sk.ranks[branch.id] || 0;
+    const maxed = rank >= branch.tiers.length;
+    const canBuy = !maxed && sk.points > 0;
+    const col = document.createElement("div");
+    col.className = "skill-col";
+    col.style.setProperty("--sk-col", branch.color);
+
+    const nodesHtml = branch.tiers.map((tier, idx) => {
+      const cls = idx < rank ? "unlocked" : idx === rank ? "next" : "locked";
+      const mark = idx < rank ? "■" : idx === rank ? "▶" : "□";
+      return `
+        <div class="skill-node ${cls}">
+          <div class="skill-node-title">${mark} LV${idx + 1} ${tier.name}</div>
+          <div class="skill-node-desc">${tier.short}</div>
+        </div>
+      `;
+    }).join("");
+
+    col.innerHTML = `
+      <div class="skill-col-head">
+        <span class="skill-col-name">${branch.icon} ${branch.name}</span>
+        <span class="skill-col-rank">${rank}/${branch.tiers.length}</span>
+      </div>
+      <div class="skill-col-stat">${branch.shortStat}</div>
+      <div class="skill-nodes">${nodesHtml}</div>
+      <button type="button" class="skill-up-btn" ${canBuy ? "" : "disabled"}>
+        ${maxed ? "MAXED ★" : canBuy ? `▲ UPGRADE ${branch.name}` : "NEED 1 PT"}
+      </button>
+    `;
+
+    const upBtn = col.querySelector(".skill-up-btn");
+    if (upBtn) {
+      upBtn.addEventListener("click", () => {
+        if (investSkillBranch(state, branch.id, audio, getVcrHelpers())) {
+          renderSkillTreeUI();
+          syncSkillBadges();
+          if (sk.points <= 0) {
+            setTimeout(() => closeSkillTree(), 260);
+          }
+        }
+      });
+    }
+    skillColumnsEl.appendChild(col);
+  }
+}
+
+function syncSkillBadges() {
+  const sk = ensureSkillTree(state);
+  const pts = sk.points || 0;
+  if (btnPauseSkills) {
+    btnPauseSkills.textContent = pts > 0 ? `[▲] SKILLS (${pts}!)` : "[▲] SKILLS [K]";
+  }
+  const mSub = document.getElementById("m-skills-sub");
+  if (mSub) {
+    mSub.textContent = pts > 0 ? `★ ${pts} POINT${pts === 1 ? "" : "S"} READY!` : `SPD ${sk.ranks.speed} • LIT ${sk.ranks.light} • PLS ${sk.ranks.pulse}`;
+  }
+}
+
+function openSkillTree() {
+  const sk = ensureSkillTree(state);
+  sk.open = true;
+  if (state.paused) setPaused(false, true);
+  audio.playVhsDeckClick();
+  renderSkillTreeUI();
+  syncSkillBadges();
+}
+
+function closeSkillTree() {
+  const sk = ensureSkillTree(state);
+  if (!sk.open) return;
+  sk.open = false;
+  audio.playVhsEject();
+  renderSkillTreeUI();
+  syncSkillBadges();
+}
+
+if (btnSkillClose) btnSkillClose.addEventListener("click", closeSkillTree);
+if (btnPauseSkills) btnPauseSkills.addEventListener("click", () => openSkillTree());
+
 bindMobileProxy("m-btn-resume", btnResume);
+bindMobileProxy("m-btn-skills", btnPauseSkills);
 bindMobileProxy("m-btn-shop", btnPauseShop);
 bindMobileProxy("m-btn-log", document.getElementById("btn-pause-log"));
 bindMobileProxy("m-btn-archive", document.getElementById("btn-pause-archive"));
 bindMobileProxy("m-btn-wardrobe", document.getElementById("btn-pause-wardrobe"));
 bindMobileProxy("m-btn-mute", btnPauseMute);
-bindMobileProxy("m-btn-map", document.getElementById("btn-pause-map"));
+const mBtnMapDirect = document.getElementById("m-btn-map");
+if (mBtnMapDirect) mBtnMapDirect.addEventListener("click", () => { setPaused(false, true); openFloorMap(); });
 bindMobileProxy("m-btn-intro", document.getElementById("btn-pause-intro"));
 bindMobileProxy("m-btn-new", btnPauseNew);
 bindMobileProxy("m-btn-tut", btnReplayTut);
@@ -6951,6 +7088,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (e.code === "Escape" || e.code === "KeyP") {
+    if (state.skills && state.skills.open) { closeSkillTree(); return; }
     if (state.mapOpen) { closeFloorMap(); return; }
     if (state.archiveOpen) { closeArchive(); return; }
     if (state.wardrobeOpen) { closeWardrobe(); return; }
@@ -6964,11 +7102,16 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
-  if (e.code === "KeyM" && state.mode === "playing" && !state.paused && !state.vhsDraft && !state.shopOpen && !state.archiveOpen) {
+  if (e.code === "KeyM" && state.mode === "playing" && !state.paused && !state.vhsDraft && !(state.skills && state.skills.open) && !state.shopOpen && !state.archiveOpen) {
     toggleFloorMap();
     return;
   }
-  if (state.paused || state.mapOpen || state.archiveOpen || state.shopOpen) return;
+  if (e.code === "KeyK" && state.mode === "playing" && !state.paused && !state.vhsDraft && !state.shopOpen && !state.archiveOpen) {
+    if (state.skills && state.skills.open) closeSkillTree();
+    else openSkillTree();
+    return;
+  }
+  if (state.paused || state.mapOpen || state.archiveOpen || state.shopOpen || (state.skills && state.skills.open)) return;
   if (state.dialogPaused && state.subtitle) {
     // Support 1/2/3 keyboard shortcuts for Interactive Dialogue Choices!
     const typingDone = (state.dialogCharPos || 0) >= (state.dialogPlainLen || 0);
@@ -7491,7 +7634,7 @@ window.addEventListener("touchstart", () => {
   }
 }, { passive: true });
 
-window.__EXT3__ = { state, crt, startNewRun, getLevelConfig, triggerPulse, triggerCrank, triggerInteract, triggerDogTreat, triggerTapeRewind: doTapeRewind, triggerDegaussWave: doDegaussWave, openVhsDraft, snapPhoto: () => requestCamcorderSnap(state, audio, getVcrHelpers()), triggerSweeps: () => triggerSweepsChallenge(state, audio, getAddictionHelpers()), addViewers: (n) => addViewers(state, n, "TEST", state.player?.x || 156, state.player?.y || 108, audio, getAddictionHelpers()), applyTouchMode };
+window.__EXT3__ = { state, crt, startNewRun, getLevelConfig, triggerPulse, triggerCrank, triggerInteract, triggerDogTreat, triggerTapeRewind: doTapeRewind, triggerDegaussWave: doDegaussWave, openVhsDraft, openSkillTree, closeSkillTree, investSkill: (b) => investSkillBranch(state, b, audio, getVcrHelpers()), getSkillMods: () => getSkillMods(state), snapPhoto: () => requestCamcorderSnap(state, audio, getVcrHelpers()), triggerSweeps: () => triggerSweepsChallenge(state, audio, getAddictionHelpers()), addViewers: (n) => addViewers(state, n, "TEST", state.player?.x || 156, state.player?.y || 108, audio, getAddictionHelpers()), applyTouchMode };
 
 // Start on iconic Level 00: THE LOBBY!
 startNewRun(0);

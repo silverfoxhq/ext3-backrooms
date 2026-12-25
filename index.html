@@ -153,6 +153,22 @@
             <div id="vhs-draft-cards" class="vhs-draft-cards"></div>
           </div>
         </div>
+        <div id="skill-tree-overlay" class="hidden" role="dialog" aria-label="VHS Signal Skill Tree">
+          <div class="skill-box vhs-chassis">
+            <div class="vhs-tape-strip">
+              <span class="vhs-strip-left">▲ SIGNAL DECK • SKILL TREE</span>
+              <span id="skill-points-badge" class="vhs-strip-right">POINTS: 0</span>
+            </div>
+            <div class="skill-head">
+              <div>
+                <div class="skill-title">UPGRADE YOUR RIG</div>
+                <div id="skill-sub" class="skill-sub">PICK 1 OF 3 DIRECT STAT TRACKS — KEEPS ALL RUN</div>
+              </div>
+              <button id="btn-skill-close" type="button" class="primary-btn">RESUME ▶</button>
+            </div>
+            <div id="skill-columns" class="skill-columns"></div>
+          </div>
+        </div>
         <div id="arcade-shop-overlay" class="hidden" role="dialog" aria-label="Arcade Ticket Upgrade Shop">
           <div class="shop-box">
             <div class="shop-head">
@@ -197,11 +213,11 @@
             </div>
 
             <div class="pause-quick-bar">
+              <button id="btn-pause-skills" type="button" class="pause-tile tile-teal">[▲] SKILLS [K]</button>
               <button id="btn-pause-shop" type="button" class="pause-tile tile-gold">[★] SHOP</button>
-              <button id="btn-pause-log" type="button" class="pause-tile tile-paper">[≡] STORY LOG</button>
+              <button id="btn-pause-log" type="button" class="pause-tile tile-paper">[≡] LOG</button>
               <button id="btn-pause-archive" type="button" class="pause-tile tile-crimson">[◉] ARCHIVE</button>
-              <button id="btn-pause-wardrobe" type="button" class="pause-tile tile-teal">[◈] SUITS</button>
-              <button id="btn-pause-map" type="button" class="pause-tile">[+] MAP [M]</button>
+              <button id="btn-pause-wardrobe" type="button" class="pause-tile">[◈] SUITS</button>
             </div>
 
             <div class="pause-grid">
@@ -259,10 +275,10 @@
             </div>
 
             <div class="pm-tiles">
+              <button id="m-btn-skills" type="button" class="pm-tile tile-teal"><strong>[▲] SKILLS</strong><span id="m-skills-sub">SPEED • LIGHT • PULSE</span></button>
               <button id="m-btn-shop" type="button" class="pm-tile tile-gold"><strong>[★] SHOP</strong><span>TICKET UPGRADES</span></button>
               <button id="m-btn-log" type="button" class="pm-tile tile-paper"><strong>[≡] STORY LOG</strong><span>TAPE TRANSCRIPTS</span></button>
-              <button id="m-btn-archive" type="button" class="pm-tile tile-crimson"><strong>[◉] ARCHIVE</strong><span>SECRETS &amp; MODS</span></button>
-              <button id="m-btn-wardrobe" type="button" class="pm-tile tile-teal"><strong>[◈] SUITS</strong><span>HAZMAT LOCKER</span></button>
+              <button id="m-btn-archive" type="button" class="pm-tile tile-crimson"><strong>[◉] ARCHIVE</strong><span>SECRETS &amp; SUITS</span></button>
             </div>
 
             <div class="pm-tabs" role="tablist">
@@ -305,6 +321,7 @@
               <div class="pm-settings-grid">
                 <button id="m-btn-map" type="button" class="pm-setting-btn">[+] FLOOR MAP</button>
                 <button id="m-btn-intro" type="button" class="pm-setting-btn">[▶] INTRO TAPE</button>
+                <button id="m-btn-wardrobe" type="button" class="pm-setting-btn">[◈] SUIT LOCKER</button>
                 <button id="m-btn-new" type="button" class="pm-setting-btn">[~] RE-ROLL</button>
                 <button id="m-btn-tut" type="button" class="pm-setting-btn">[?] SHOW TIPS</button>
                 <button id="m-btn-snap" type="button" class="pm-setting-btn">[◉] SNAP STILL</button>

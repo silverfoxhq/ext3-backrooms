@@ -5,6 +5,7 @@
 // 4. Diegetic 1994 VCR Timecode Radar — Subtle SP counter that reverses when The Bacteria / Mimics are near!
 
 import { ROOM_COLS, ROOM_ROWS, TILE_SIZE } from "./dungeon.js";
+import { getSkillMods } from "./skillTree.js";
 
 const ROOM_OX = 36;
 const ROOM_OY = 40;
@@ -126,6 +127,8 @@ export function resetVcrDeckForFloor(state) {
 
 export function seedPhantomBroadcast(dungeon) {
   if (!dungeon || !dungeon.rooms) return;
+  // Progressive complexity: unlock B-Side Phantom Broadcasts starting on Floor 02+!
+  if ((dungeon.floorNum || 0) < 2) return;
   const candidates = [];
   for (const r of dungeon.rooms.values()) {
     const key = `${r.gx},${r.gy}`;
@@ -363,8 +366,10 @@ export function updateVcrDeck(dt, state, audio, helpers) {
   const room = state.currentRoom;
   const roomKey = `${room.gx},${room.gy}`;
 
-  // Recharge << REW spool (16s base, 8.5s with rewind_buffer VHS mod)
-  const rechargeRate = (state.vhsMods && state.vhsMods.rewind_buffer) ? (1 / 8.5) : (1 / 16.0);
+  // Recharge << REW spool (boosted by PULSE Lv3 Twin Echo skill or rewind_buffer VHS mod!)
+  const skMods = getSkillMods(state);
+  const baseRewRate = (state.vhsMods && state.vhsMods.rewind_buffer) ? (1 / 8.5) : (1 / 16.0);
+  const rechargeRate = baseRewRate * (skMods.rewSpeedMul || 1.0);
   if (!vcr.rewinding && vcr.charge < 1.0) {
     vcr.charge = Math.min(1.0, vcr.charge + dt * rechargeRate);
   }

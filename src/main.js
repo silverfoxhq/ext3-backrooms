@@ -51,6 +51,14 @@ import {
   triggerFloorChyron,
   updateAtmosphere,
 } from "./atmosphere.js";
+import {
+  addViewers,
+  drawRatingsOverdriveOSD,
+  noteAddictionDamage,
+  resetAddictionForFloor,
+  triggerSweepsChallenge,
+  updateAddictionEngine,
+} from "./addictionEngine.js";
 import { detectSpeaker, drawDialogPortrait } from "./portraits.js";
 import { drawIntroScene, INTRO_SEEN_KEY, INTRO_SLIDES } from "./intro.js";
 import {
@@ -597,6 +605,7 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
   state.prevRoom = null;
   resetVcrDeckForFloor(state);
   triggerFloorChyron(state, cfg);
+  resetAddictionForFloor(state, clamped === 0 || resetCompanion);
   state.transition = null;
   state.storyCard = null;
   state.tapesCollected = 0;
@@ -1847,6 +1856,7 @@ function damagePlayer(amount = 1, msg = null) {
   }
 
   noteVcrDamage(state, pl.hp);
+  noteAddictionDamage(state);
   pl.hp -= amount;
   if (state.floorMetrics) state.floorMetrics.damage += amount;
   pl.invuln = 1.5;
@@ -2068,6 +2078,8 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
       spawnParticles(e.x, e.y - 6, ["#ff3b14", "#0d6eff", "#ffe028", "#6cf2ff"], e.hp <= 0 ? 24 : 11, 86);
       if (e.hp <= 0) {
         addCombo(1, e.x, e.y);
+        boostVcrRewindCharge(state, 0.22);
+        addViewers(state, 420, "ZAP KO", e.x, e.y, audio, getAddictionHelpers());
         advanceDare("zap_3", 1);
         if (state.upgrades.chrono_coil) {
           state.chronoSlowTimer = Math.max(state.chronoSlowTimer, 2.2);
@@ -2185,6 +2197,11 @@ function triggerPulse() {
   const maxR = Math.round((hasSoda ? 84 : 58) * (overclock ? 1.38 : 1.0) * feverScale);
 
   firePulseAt(pl.x, pl.y, maxR, false);
+
+  // ★ PRIME TIME OVERDRIVE: Every Pulse echoes with a golden mega-ring 0.16s later!
+  if (state.addict && state.addict.primeTimer > 0) {
+    state.delayedEchoes.push({ x: pl.x, y: pl.y, maxR: Math.round(maxR * 1.18), timer: 0.16 });
+  }
 
   // TRINITRON OVERCHARGE: Pulsing with a FULL (>=95%) Crank Flashlight automatically fires a FREE DEGAUSS WAVE!
   if (pl.battery >= 95 && (!state.vcr || (state.vcr.degaussCd || 0) <= 0)) {
@@ -2412,6 +2429,12 @@ function triggerInteract() {
     triggerHaptic("rescue");
     spawnParticles(wm.x, wm.y, ["#ffe262", "#62f4ff", "#ff88c2", "#ffffff"], 22, 74);
     startDialogue(getMiloWalkmanScene());
+    return;
+  }
+
+  // OPTIONAL RISK/REWARD: SWEEPS WEEK CHALLENGE TERMINAL!
+  if (room.sweepsTerminal && !room.sweepsTerminal.used && !room.sweepsTerminal.active && Math.hypot(pl.x - room.sweepsTerminal.x, pl.y - room.sweepsTerminal.y) < 54) {
+    triggerSweepsChallenge(state, audio, getAddictionHelpers());
     return;
   }
 
@@ -4014,6 +4037,7 @@ function update(dt) {
   state.shake = Math.max(0, (state.shake || 0) - dt * 22);
   const vcrIsRewinding = updateVcrDeck(dt, state, audio, getVcrHelpers());
   updateAtmosphere(dt, state, audio, { spawnPopup, spawnParticles, triggerHaptic });
+  updateAddictionEngine(dt, state, audio, getAddictionHelpers());
   if (state.subtitle && !state.paused) {
     state.subtitleAge = (state.subtitleAge || 0) + dt;
     // Undertale/Deltarune Typewriter Tick + Per-Character Voice Blips!
@@ -5300,6 +5324,7 @@ function update(dt) {
       } else {
         state.tapesCollected++;
         boostVcrRewindCharge(state, 0.45);
+        addViewers(state, 1200, "VHS TAPE", p.x, p.y, audio, getAddictionHelpers());
         if (state.floorMetrics) state.floorMetrics.sinceTape = 0;
         state.tapeWayfinderDir = null;
         state.runStats.tapes = (state.runStats.tapes || 0) + 1;
@@ -5872,6 +5897,7 @@ function render(time) {
     renderPortraitCRTOSD(portCtx, state, time, portW, portH, { hudTopY, viewTop, deckTopY });
     drawVcrOsdOverlay(portCtx, state, time, 0, viewTop, portW, viewH);
     drawFloorChyronOSD(portCtx, state, time, 0, viewTop, portW, viewH);
+    drawRatingsOverdriveOSD(portCtx, state, time, 0, viewTop, portW, viewH);
 
     // Lighter blur & chroma split on small vertical mobile screens so HUD & pixel art stay razor-sharp!
     const savedBlur = crt.params.edgeBlur;
@@ -5887,6 +5913,7 @@ function render(time) {
     renderCRTOSD(bufCtx, state, time);
     drawVcrOsdOverlay(bufCtx, state, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
     drawFloorChyronOSD(bufCtx, state, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+    drawRatingsOverdriveOSD(bufCtx, state, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
     const vcr = state.vcr || {};
     if (outCanvas.width !== BASE_W || outCanvas.height !== BASE_H) {
       outCtx.imageSmoothingEnabled = false;
@@ -5975,12 +6002,35 @@ function getVcrHelpers() {
   return { spawnPopup, showSubtitle, triggerHaptic };
 }
 
+function getAddictionHelpers() {
+  return {
+    spawnPopup,
+    spawnParticles,
+    spawnConfettiBurst,
+    triggerHaptic,
+    awardTokens,
+    awardTickets,
+    openVhsDraft,
+    onBonusEnemyKill: (e) => {
+      addCombo(1, e.x, e.y);
+      boostVcrRewindCharge(state, 0.22);
+      awardTokens(1, e.x + 6, e.y);
+      awardTickets(2);
+      addScore(220);
+    },
+  };
+}
+
 function doTapeRewind() {
-  return triggerTapeRewind(state, audio, getVcrHelpers());
+  const ok = triggerTapeRewind(state, audio, getVcrHelpers());
+  if (ok && state.player) addViewers(state, 650, "TAPE REWIND", state.player.x, state.player.y, audio, getAddictionHelpers());
+  return ok;
 }
 
 function doDegaussWave(freeTrigger = false) {
-  return triggerDegaussWave(state, audio, getVcrHelpers(), freeTrigger);
+  const ok = triggerDegaussWave(state, audio, getVcrHelpers(), freeTrigger);
+  if (ok && state.player) addViewers(state, 550, "DEGAUSS", state.player.x, state.player.y, audio, getAddictionHelpers());
+  return ok;
 }
 
 const stickRing = stickZone ? stickZone.querySelector(".stick-ring") : null;
@@ -6075,6 +6125,8 @@ function syncTouchUI() {
     let sub = state.dog.rescued ? "TV / PUP" : "TV / LOG";
     if (room.miloCamp && Math.hypot(pl.x - room.miloCamp.x, pl.y - room.miloCamp.y) < 58) {
       ready = true; main = "TALK!"; sub = "MILO CAMP";
+    } else if (room.sweepsTerminal && !room.sweepsTerminal.used && !room.sweepsTerminal.active && Math.hypot(pl.x - room.sweepsTerminal.x, pl.y - room.sweepsTerminal.y) < 54) {
+      ready = true; main = "SWEEPS!"; sub = "10s JACKPOT";
     } else if (room.miloWalkman && Math.hypot(pl.x - room.miloWalkman.x, pl.y - room.miloWalkman.y) < 52) {
       ready = true; main = "PLAY!"; sub = "WALKMAN";
     } else if (room.fakeExitTv && !room.fakeExitTv.smashed && Math.hypot(pl.x - room.fakeExitTv.x, pl.y - room.fakeExitTv.y) < 58) {
@@ -7439,7 +7491,7 @@ window.addEventListener("touchstart", () => {
   }
 }, { passive: true });
 
-window.__EXT3__ = { state, crt, startNewRun, getLevelConfig, triggerPulse, triggerCrank, triggerInteract, triggerDogTreat, triggerTapeRewind: doTapeRewind, triggerDegaussWave: doDegaussWave, openVhsDraft, snapPhoto: () => requestCamcorderSnap(state, audio, getVcrHelpers()), applyTouchMode };
+window.__EXT3__ = { state, crt, startNewRun, getLevelConfig, triggerPulse, triggerCrank, triggerInteract, triggerDogTreat, triggerTapeRewind: doTapeRewind, triggerDegaussWave: doDegaussWave, openVhsDraft, snapPhoto: () => requestCamcorderSnap(state, audio, getVcrHelpers()), triggerSweeps: () => triggerSweepsChallenge(state, audio, getAddictionHelpers()), addViewers: (n) => addViewers(state, n, "TEST", state.player?.x || 156, state.player?.y || 108, audio, getAddictionHelpers()), applyTouchMode };
 
 // Start on iconic Level 00: THE LOBBY!
 startNewRun(0);

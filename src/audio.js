@@ -3351,6 +3351,75 @@ export class LiminalAudio {
     o.start(now + 0.06); o.stop(now + 0.21);
   }
 
+  playChainChime(step = 1) {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Ascending pentatonic arcade dopamine chime (scales up cleanly across 16 chain steps!)
+    const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5, 1567.98, 1760.0];
+    const hz = scale[Math.min(scale.length - 1, Math.max(0, step - 1))];
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(hz, now);
+    o.frequency.exponentialRampToValueAtTime(hz * 1.06, now + 0.09);
+    g.gain.setValueAtTime(0.085, now);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.14);
+    o.connect(g); g.connect(this.master); g.connect(this.reverb);
+    o.start(now); o.stop(now + 0.15);
+  }
+
+  playDominoCrunch(isStrike = false) {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Heavy bowling-pin CRUNCH + sparkling ricochet ping!
+    this._plasticTick(0, isStrike ? 280 : 380, isStrike ? 0.28 : 0.20, 0.065);
+    const notes = isStrike ? [659.25, 987.77, 1318.5] : [440, 659.25];
+    notes.forEach((hz, idx) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "square";
+      o.frequency.setValueAtTime(hz, now + idx * 0.03);
+      g.gain.setValueAtTime(0.075, now + idx * 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.03 + 0.16);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(now + idx * 0.03); o.stop(now + idx * 0.03 + 0.17);
+    });
+  }
+
+  playRoomClearFanfare() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Snappy 4-note 1994 arcade stage-clear synth fanfare!
+    [523.25, 659.25, 783.99, 1046.5].forEach((hz, idx) => {
+      const t = now + idx * 0.065;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(hz, t);
+      g.gain.setValueAtTime(0.11, t);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + (idx === 3 ? 0.36 : 0.14));
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(t); o.stop(t + 0.38);
+    });
+  }
+
+  playPrimeTimeHype() {
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Explosive 1994 TV Broadcast "SWEEPS WEEK!" brass/synth power chord!
+    [261.63, 329.63, 392.0, 523.25, 659.25, 783.99].forEach((hz, idx) => {
+      const t = now + idx * 0.035;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = idx < 3 ? "sawtooth" : "triangle";
+      o.frequency.setValueAtTime(hz, t);
+      g.gain.setValueAtTime(idx < 3 ? 0.06 : 0.085, t);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + 0.55);
+      o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(t); o.stop(t + 0.58);
+    });
+  }
+
   playHotelBell() {
     if (!this.started || this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;

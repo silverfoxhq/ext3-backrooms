@@ -414,11 +414,13 @@ function loadCheckpoint() {
 }
 
 function saveCheckpoint(levelNum) {
+  const sk = ensureSkillTree(state);
   const cp = {
     level: Math.max(3, Math.floor(levelNum)),
-    maxHp: Math.max(3, Math.min(6, state.maxHp || 3)),
+    maxHp: Math.max(3, Math.min(8, state.maxHp || 3)),
     upgrades: { ...state.upgrades },
     vhsMods: { ...state.vhsMods },
+    skills: { points: sk.points || 0, ranks: { ...sk.ranks } },
     tokens: state.tokens || 0,
     dogRescued: Boolean(state.dog && state.dog.rescued),
     treats: Math.max(0, (state.dog && state.dog.treats) || 0),
@@ -431,11 +433,11 @@ function saveCheckpoint(levelNum) {
 function restoreFromCheckpoint() {
   const cp = state.checkpoint || loadCheckpoint();
   if (!cp) {
-    startNewRun(0, null, false);
+    startNewRun(0, null, true);
     return;
   }
   state.checkpoint = cp;
-  state.maxHp = Math.max(3, Math.min(6, cp.maxHp || 3));
+  state.maxHp = Math.max(3, Math.min(8, cp.maxHp || 3));
   state.upgrades = {
     spring_boots: Boolean(cp.upgrades && cp.upgrades.spring_boots),
     sonic_soda: Boolean(cp.upgrades && cp.upgrades.sonic_soda),
@@ -449,6 +451,9 @@ function restoreFromCheckpoint() {
     master_tape: Boolean(cp.upgrades && cp.upgrades.master_tape),
   };
   state.vhsMods = { ...(cp.vhsMods || {}) };
+  state.skills = cp.skills
+    ? { points: cp.skills.points || 0, ranks: { speed: 0, light: 0, pulse: 0, ...(cp.skills.ranks || {}) }, open: false }
+    : createSkillTreeState();
   state.tokens = Math.max(0, cp.tokens || 0);
   state.dog.rescued = Boolean(cp.dogRescued);
   state.dog.treats = Math.max(0, cp.treats || 0);
@@ -509,6 +514,7 @@ function saveAutoResume() {
       maxHp: state.maxHp || 3,
       upgrades: { ...state.upgrades },
       vhsMods: { ...state.vhsMods },
+      skills: { points: (state.skills && state.skills.points) || 0, ranks: { speed: 0, light: 0, pulse: 0, ...((state.skills && state.skills.ranks) || {}) } },
       easterEggsFound: state.easterEggsFound || 0,
       runStats: { ...state.runStats },
       elapsed: state.elapsed || 0,
@@ -536,9 +542,12 @@ function restoreAutoResume() {
   const snap = loadAutoResume();
   if (!snap) return false;
   state.dailyDate = snap.dailyDate || null;
-  state.maxHp = Math.max(3, Math.min(6, snap.maxHp || 3));
+  state.maxHp = Math.max(3, Math.min(8, snap.maxHp || 3));
   state.upgrades = { ...state.upgrades, ...(snap.upgrades || {}) };
   state.vhsMods = { ...(snap.vhsMods || {}) };
+  state.skills = snap.skills
+    ? { points: snap.skills.points || 0, ranks: { speed: 0, light: 0, pulse: 0, ...(snap.skills.ranks || {}) }, open: false }
+    : createSkillTreeState();
   state.tokens = Math.max(0, snap.tokens || 0);
   state.dog.rescued = Boolean(snap.dog && snap.dog.rescued);
   state.dog.treats = Math.max(0, (snap.dog && snap.dog.treats) || 0);
@@ -612,6 +621,7 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
   state.currentRoom = dungeon.rooms.get(dungeon.startKey);
   state.prevRoom = null;
   resetVcrDeckForFloor(state);
+  ensureSkillTree(state);
   triggerFloorChyron(state, cfg);
   resetAddictionForFloor(state, clamped === 0 || resetCompanion);
   state.transition = null;
@@ -637,8 +647,9 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
   state.feverTimer = 0;
   state.combo = { count: 0, timer: 0 };
   state.momentum = 0;
-  // Progressive complexity: Floor Dares unlock at Floor 03+ so early floors stay clean & focused!
+  // Progressive complexity: Floor Dares unlock at Floor 03+ and Tutorial Tips auto-retire cleanly after LV00!
   state.floorDare = clamped >= 3 ? pickFloorDare(clamped) : null;
+  if (clamped >= 1 && state.tutorial) state.tutorial.active = false;
   state.activeFusions = getActiveFusions(state.vhsMods);
   state.tearBoost = 0.65;
   state.flash = 0;
@@ -820,6 +831,7 @@ function clearDialogChoicesDOM() {
 }
 
 function dismissSubtitle() {
+  const wasPausedDlg = Boolean(state.dialogPaused);
   state.subtitle = "";
   state.subtitleTimer = 0;
   state.subtitleSticky = false;
@@ -831,6 +843,10 @@ function dismissSubtitle() {
   lastDialogText = "";
   lastDialogCharRendered = -1;
   clearDialogChoicesDOM();
+  if (wasPausedDlg && state.player) {
+    // Brief post-dialogue grace so stalking Apexes never insta-hit on the frame a conversation closes!
+    state.player.invuln = Math.max(state.player.invuln || 0, 1.0);
+  }
   const cb = state.dialogOnFinish;
   state.dialogOnFinish = null;
   syncDialogUI();
@@ -1897,6 +1913,7 @@ function damagePlayer(amount = 1, msg = null) {
   if (pl.hp <= 0) {
     clearAutoResume();
     state.mode = "gameover";
+    state.gameOverGrace = 0.75;
     state.meta.totalRuns = (state.meta.totalRuns || 0) + 1;
     saveMeta(state.meta);
     state.runSummaryOpen = true;
@@ -1915,7 +1932,7 @@ function triggerCrank() {
   const pl = state.player;
   if (pl.crankCd > 0) return;
   pl.crankCd = 0.24;
-  pl.battery = Math.min(100, pl.battery + 18);
+  pl.battery = Math.min(100, pl.battery + 18 * (getSkillMods(state).crankSpeedMul || 1.0));
   audio.playCrank();
   spawnParticles(pl.x, pl.y - 6, ["#ffe248", "#ffffff", "#52ff88"], 6, 42);
   completeTutorialStep("crank");
@@ -2086,7 +2103,8 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
     const d = Math.hypot(dx, dy);
     if (d < maxR + 14) {
       const skm = getSkillMods(state);
-      const dmg = (overclock ? 2 : 1) + (state.upgrades.master_tape ? 1 : 0) + (skm.pulseBonusDmg || 0);
+      const blindShatter = e.blindTimer > 0 ? (skm.blindShatterDmg || 0) : 0;
+      const dmg = (overclock ? 2 : 1) + (state.upgrades.master_tape ? 1 : 0) + (skm.pulseBonusDmg || 0) + blindShatter;
       e.hp -= dmg;
       e.awake = true;
       e.hitFlash = 0.18;
@@ -2101,6 +2119,7 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
       state.hitstop = Math.max(state.hitstop, e.hp <= 0 ? 0.042 : 0.022);
       audio.playHit(true);
       spawnParticles(e.x, e.y - 6, ["#ff3b14", "#0d6eff", "#ffe028", "#6cf2ff"], e.hp <= 0 ? 24 : 11, 86);
+      if (blindShatter > 0) spawnPopup(e.x, e.y - 20, "SUNBEAM SHATTER! +1", "#ffe866");
       if (e.hp <= 0) {
         if (skm.dashResetOnKo && pl) pl.dashCd = 0;
         addCombo(1, e.x, e.y);
@@ -2225,9 +2244,12 @@ function triggerPulse() {
 
   firePulseAt(pl.x, pl.y, maxR, false);
 
-  // ★ PRIME TIME OVERDRIVE or PULSE LV4 MASTER AMP: Echo with a bonus shockwave!
-  if ((state.addict && state.addict.primeTimer > 0) || skm.doubleEchoWave) {
-    state.delayedEchoes.push({ x: pl.x, y: pl.y, maxR: Math.round(maxR * 1.18), timer: 0.16 });
+  // ★ PRIME TIME OVERDRIVE & PULSE LV4 MASTER AMP fire independent echo waves!
+  if (state.addict && state.addict.primeTimer > 0) {
+    state.delayedEchoes.push({ x: pl.x, y: pl.y, maxR: Math.round(maxR * 1.15), timer: 0.16 });
+  }
+  if (skm.doubleEchoWave) {
+    state.delayedEchoes.push({ x: pl.x, y: pl.y, maxR: Math.round(maxR * 1.08), timer: 0.28 });
   }
 
   // TRINITRON OVERCHARGE: Pulsing at high Crank Flashlight charge fires a FREE DEGAUSS WAVE!
@@ -2307,8 +2329,8 @@ function triggerDash() {
   const skmDash = getSkillMods(state);
   const dashCdMul = Math.max(0.45, 1 - turboRank * 0.16) * (skmDash.dashCdMul || 1.0);
   pl.dashTimer = (state.upgrades.spring_boots ? 0.22 : 0.17) + (skmDash.dashDurBonus || 0);
-  pl.dashCd = (state.vhsMods.carpet_skates ? 0.34 : 0.68) * dashCdMul;
-  pl.invuln = Math.max(pl.invuln, 0.24);
+  pl.dashCd = Math.max(0.22, (state.vhsMods.carpet_skates ? 0.34 : 0.68) * dashCdMul);
+  pl.invuln = Math.max(pl.invuln, pl.dashTimer + 0.06);
   if (state.upgrades.phase_cloak) state.cloakTimer = 1.25;
   if (state.vhsMods.chrono_frame) state.chronoSlowTimer = Math.max(state.chronoSlowTimer, 1.8);
   if (state.vhsMods.rewind_buffer && state.currentRoom) {
@@ -3747,14 +3769,17 @@ function updateApexStalker(dt) {
           sp *= 0.52;
         }
 
-        // Tactical 80%+ flashlight beam (or UV Lens / Poodle light) slows Big Bads slightly when aimed straight at them!
+        // Tactical 80%+ flashlight beam (scales cleanly with LIGHT Skill Tree + UV Lens!) slows Big Bads!
+        const skmAx = getSkillMods(state);
         const beamStrong = pl.battery >= 80 || (state.dog.rescued && state.dog.assistTimer > 0);
-        if (beamStrong && distToPl < (state.upgrades.uv_lens ? 170 : 135)) {
+        const axReach = (state.upgrades.uv_lens ? 170 : 135) * (skmAx.beamReachMul || 1.0);
+        const axHalfCone = Math.min(1.12, 0.48 * (skmAx.beamWidthMul || 1.0));
+        if (beamStrong && distToPl < axReach) {
           const aimAng = pl.dir === "up" ? -Math.PI / 2 : pl.dir === "down" ? Math.PI / 2 : pl.dir === "left" ? Math.PI : 0;
           const toAx = Math.atan2(ax.y - pl.y, ax.x - pl.x);
           const diff = Math.abs(Math.atan2(Math.sin(toAx - aimAng), Math.cos(toAx - aimAng)));
-          if (diff < 0.48) {
-            sp *= state.upgrades.uv_lens ? 0.65 : 0.75;
+          if (diff < axHalfCone) {
+            sp *= state.upgrades.uv_lens || skmAx.blindShatterDmg ? 0.60 : 0.74;
             ax.hitFlash = Math.max(ax.hitFlash, 0.06);
           }
         }
@@ -3903,6 +3928,9 @@ function updateSideScrollMovement(dt, room, pl) {
     }
   }
 
+  const skmSilo = getSkillMods(state);
+  const siloNoWaterSlow = Boolean(skmSilo.noWaterSlow || state.upgrades.grip_cleats || state.vhsMods.carpet_skates);
+  const siloSpMul = Math.min(1.42, skmSilo.moveSpeedMul || 1.0);
   if (pl.dashTimer > 0) {
     pl.dashTimer -= dt;
     const dashDir = pl.dashDx !== 0 ? Math.sign(pl.dashDx) : (pl.dir === "left" ? -1 : 1);
@@ -3912,11 +3940,11 @@ function updateSideScrollMovement(dt, room, pl) {
     state.trails.push({ x: pl.x, y: pl.y, alpha: 0.8, spriteKey });
     pl.moving = true;
   } else if (pl.onLadder && touchingLadder) {
-    // Climb up & down ladders smoothly (Mario/Donkey Kong feel!)
-    const climbSp = 88;
+    // Climb up & down ladders smoothly (scales with SPEED skills!)
+    const climbSp = 88 * siloSpMul;
     const moveY = (down ? 1 : 0) - (up ? 1 : 0);
     pl.y += moveY * climbSp * dt;
-    pl.x += ix * 68 * dt;
+    pl.x += ix * 68 * siloSpMul * dt;
     // Gently center toward ladder rungs while climbing vertically
     if (moveY !== 0 && ix === 0) {
       const lx = touchingLadder.x + touchingLadder.w / 2;
@@ -3927,8 +3955,8 @@ function updateSideScrollMovement(dt, room, pl) {
     pl.jumpsLeft = state.upgrades.spring_boots ? 2 : 1;
     pl.moving = moveY !== 0 || ix !== 0;
   } else {
-    // Run + Mario Jump + Gravity + One-Way Steel Catwalks!
-    const runSp = inWater ? 52 : 106;
+    // Run + Mario Jump + Gravity + One-Way Steel Catwalks (scales with SPEED & HYDRO GLIDE!)
+    const runSp = ((inWater && !siloNoWaterSlow) ? 54 : 106) * siloSpMul;
     pl.x += (ix * runSp + (pl.leapVx || 0)) * dt;
     pl.leapVx = (pl.leapVx || 0) * Math.max(0, 1 - dt * 6.5);
     pl.moving = ix !== 0;
@@ -4064,6 +4092,7 @@ function update(dt) {
   state.tearBoost = Math.max(0, state.tearBoost - dt * 1.45);
   state.flash = Math.max(0, state.flash - dt * 3.2);
   state.shake = Math.max(0, (state.shake || 0) - dt * 22);
+  state.gameOverGrace = Math.max(0, (state.gameOverGrace || 0) - dt);
   const vcrIsRewinding = updateVcrDeck(dt, state, audio, getVcrHelpers());
   updateAtmosphere(dt, state, audio, { spawnPopup, spawnParticles, triggerHaptic });
   updateAddictionEngine(dt, state, audio, getAddictionHelpers());
@@ -4475,7 +4504,7 @@ function update(dt) {
       const chromaBoost = state.dungeon && state.dungeon.anomaly && state.dungeon.anomaly.id === "neon_overdrive" ? 1.14 : 1.0;
       const skmMove = getSkillMods(state);
       const waterSpeed = (state.upgrades.grip_cleats || state.vhsMods.carpet_skates || skmMove.noWaterSlow) ? 94 : (room.safeWater ? 66 : 52);
-      const speed = (inWaterNow ? waterSpeed : 94) * (skmMove.moveSpeedMul || 1.0) * neonBoost * zoomiesBoost * ffBoost * feverBoost * espressoBoost * chromaBoost;
+      const speed = Math.min(182, (inWaterNow ? waterSpeed : 94) * (skmMove.moveSpeedMul || 1.0) * neonBoost * zoomiesBoost * ffBoost * feverBoost * espressoBoost * chromaBoost);
       const prevX = pl.x;
       const prevY = pl.y;
       moveWithCollision(room, pl, ix * speed * dt, iy * speed * dt, 6.5, true);
@@ -5437,7 +5466,9 @@ function update(dt) {
     pl.dir === "up" ? -Math.PI / 2 :
     pl.dir === "down" ? Math.PI / 2 :
     pl.dir === "left" ? Math.PI : 0;
-  const beamMaxDist = (state.upgrades.uv_lens ? 165 : 132) * (state.vhsMods.prism_beam ? 1.4 : 1.0);
+  const skmBeam = getSkillMods(state);
+  const beamMaxDist = (state.upgrades.uv_lens ? 165 : 132) * (state.vhsMods.prism_beam ? 1.4 : 1.0) * (skmBeam.beamReachMul || 1.0);
+  const beamHalfAngle = Math.min(1.18, 0.58 * (skmBeam.beamWidthMul || 1.0));
 
   const isInBeam = (tx, ty) => {
     if (!beamRevealOn || room.mode === "sidescroll") return false;
@@ -5448,7 +5479,7 @@ function update(dt) {
     let angDiff = Math.atan2(bdy, bdx) - beamAim;
     while (angDiff > Math.PI) angDiff -= Math.PI * 2;
     while (angDiff < -Math.PI) angDiff += Math.PI * 2;
-    return Math.abs(angDiff) < 0.58;
+    return Math.abs(angDiff) < beamHalfAngle;
   };
 
   // Hidden Phantom Ghost Switch (invisible until lit with Crank Flashlight!)
@@ -5601,8 +5632,8 @@ function update(dt) {
         let angDiff = Math.atan2(bdy, bdx) - beamAim;
         while (angDiff > Math.PI) angDiff -= Math.PI * 2;
         while (angDiff < -Math.PI) angDiff += Math.PI * 2;
-        if (Math.abs(angDiff) < 0.56) {
-          e.blindTimer = 0.55;
+        if (Math.abs(angDiff) < beamHalfAngle) {
+          e.blindTimer = Math.max(e.blindTimer || 0, 0.55 + (skmBeam.blindBonusSec || 0));
           e.awake = true;
           const fleeSp = state.upgrades.uv_lens ? 118 : 88;
           moveWithCollision(room, e, (bdx / (bDist || 1)) * fleeSp * dt, (bdy / (bDist || 1)) * fleeSp * dt, 8, false);
@@ -5614,7 +5645,11 @@ function update(dt) {
               e.hitFlash = 0.2;
               audio.playHit(true);
               spawnPopup(e.x, e.y - 10, "PRISM BURN!", "#fff082");
-              if (e.hp <= 0) { addCombo(1, e.x, e.y); awardTokens(1, e.x, e.y); }
+              if (e.hp <= 0) {
+                if (getSkillMods(state).dashResetOnKo && pl) pl.dashCd = 0;
+                addCombo(1, e.x, e.y);
+                awardTokens(1, e.x, e.y);
+              }
             }
           }
           if (Math.random() < 0.16) {
@@ -5623,6 +5658,13 @@ function update(dt) {
           continue;
         }
       }
+    }
+
+    // FIX: Blinded enemies (from Flashlight, LIGHT LV3 Sunbeam, Degauss, or Splice Ghost) stagger away and CANNOT attack or deal contact damage!
+    if (e.blindTimer > 0 && room.mode !== "sidescroll") {
+      const fDist = Math.hypot(dx, dy) || 1;
+      moveWithCollision(room, e, -(dx / fDist) * 34 * dt, -(dy / fDist) * 34 * dt, 8, false);
+      continue;
     }
 
     if (room.mode === "sidescroll" && typeof e.patrolMinX === "number") {
@@ -6024,7 +6066,7 @@ const mBtnDegauss = document.getElementById("m-btn-degauss");
 const mBtnRew = document.getElementById("m-btn-rew");
 
 function getVcrHelpers() {
-  return { spawnPopup, showSubtitle, triggerHaptic };
+  return { spawnPopup, showSubtitle, triggerHaptic, awardTickets, awardTokens, syncSkillBadges };
 }
 
 function getAddictionHelpers() {
@@ -6036,9 +6078,9 @@ function getAddictionHelpers() {
     awardTokens,
     awardTickets,
     openVhsDraft,
-    openSkillUpgrade: (pts = 1) => {
-      grantSkillPoint(state, pts, audio, getVcrHelpers());
-      openSkillTree();
+    openSkillUpgrade: (pts = 1, autoOpen = true) => {
+      const granted = grantSkillPoint(state, pts, audio, getVcrHelpers());
+      if (granted && autoOpen) openSkillTree();
     },
     onBonusEnemyKill: (e) => {
       const skm = getSkillMods(state);
@@ -6288,7 +6330,8 @@ function syncTouchUI() {
     btnBezelShop.textContent = canUpgradeShop ? `★ SHOP (${state.meta.tickets}★!)` : `★ SHOP (${state.meta.tickets || 0}★)`;
   }
   if (tBtnPause) {
-    tBtnPause.textContent = canUpgradeShop ? "▌▌ PAUSE ★" : "▌▌ PAUSE";
+    const hasSkillPt = state.skills && state.skills.points > 0;
+    tBtnPause.textContent = hasSkillPt ? "▌▌ PAUSE ▲" : canUpgradeShop ? "▌▌ PAUSE ★" : "▌▌ PAUSE";
   }
   if (state.vcr) {
     const rewReady = (state.vcr.charge || 0) >= 0.99;
@@ -7134,9 +7177,10 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if ((state.mode === "gameover" || state.mode === "victory") && (e.code === "Space" || e.code === "Enter")) {
+    if ((state.gameOverGrace || 0) > 0) return;
     const wasWin = state.mode === "victory";
     state.mode = "playing";
-    if (wasWin || !state.checkpoint) startNewRun(0, null, wasWin);
+    if (wasWin || !state.checkpoint) startNewRun(0, null, true);
     else restoreFromCheckpoint();
     return;
   }
@@ -7203,7 +7247,7 @@ function tryClickPropAtClientPoint(clientX, clientY) {
   const props = [
     room.vendingMachine, room.slotMachine, room.paIntercom, room.lobbyNote,
     room.megCamp, room.steamValve, room.teslaCoil, room.copier, room.hotelBell,
-    room.gary, room.miloCamp, room.miloWalkman, room.fakeExitTv, room.payphone,
+    room.gary, room.miloCamp, room.miloWalkman, room.fakeExitTv, room.sweepsTerminal, room.payphone,
     room.exitPortal, room.terminal, room.circuitRelay, room.circuitVault,
     room.upgradeGate, room.serviceLift, room.noveltyProp, room.easterEgg, room.savePoint, room.rescueDog,
   ].filter(Boolean);
@@ -7245,9 +7289,10 @@ glCanvas.addEventListener("pointerdown", (e) => {
     return;
   }
   if (state.mode === "gameover" || state.mode === "victory") {
+    if ((state.gameOverGrace || 0) > 0) return;
     const wasWin = state.mode === "victory";
     state.mode = "playing";
-    if (wasWin || !state.checkpoint) startNewRun(0, null, wasWin);
+    if (wasWin || !state.checkpoint) startNewRun(0, null, true);
     else restoreFromCheckpoint();
     return;
   }
@@ -7313,9 +7358,11 @@ function startIfTitleOrAdvanceCard() {
     return true;
   }
   if (state.mode === "gameover" || state.mode === "victory") {
+    if ((state.gameOverGrace || 0) > 0) return true;
+    const wasWin = state.mode === "victory";
     state.mode = "playing";
-    if (state.mode === "victory" || !state.checkpoint) {
-      startNewRun(0, null, state.mode === "victory");
+    if (wasWin || !state.checkpoint) {
+      startNewRun(0, null, true);
     } else {
       restoreFromCheckpoint();
     }

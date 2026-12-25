@@ -6,6 +6,7 @@
 // 5. Optional High-Stakes "SWEEPS WEEK" Broadcast Challenge Terminal (1 per floor)
 
 import { ROOM_COLS, ROOM_ROWS, TILE, TILE_SIZE } from "./dungeon.js";
+import { getTotalSkillInvestment } from "./skillTree.js";
 
 const ROOM_OX = 36;
 const ROOM_OY = 40;
@@ -15,11 +16,11 @@ const BEST_VIEWERS_KEY = "ext3_best_viewers_v1";
 
 const RATINGS_TIERS = [
   { min: 0,     grade: "D",  label: "PUBLIC ACCESS",  color: "#9aa8b8", hype: null },
-  { min: 800,   grade: "C",  label: "LATE NIGHT",     color: "#74ff9e", hype: "CH-00: \"Hey, a few insomniacs just tuned in!\"" },
-  { min: 2200,  grade: "B",  label: "CABLE HIT",      color: "#5ceeff", hype: "CH-00: \"Not bad, #09! Sponsors are asking who you are!\"" },
-  { min: 5000,  grade: "A",  label: "SWEEPS HIT!",    color: "#ffe848", hype: "CH-00: \"RATINGS SPIKING!! KEEP SMASHING THINGS!\"" },
-  { min: 10000, grade: "S",  label: "MUST-SEE TV!",   color: "#ff72c8", hype: "CH-00: \"WE'RE BEATING SEINFELD IN THE 9PM SLOT!!\"" },
-  { min: 18000, grade: "S+", label: "PRIME TIME!!",   color: "#ff4868", hype: "CH-00: \"99% MARKET SHARE!! YOU'RE A 1994 LEGEND!!\"" },
+  { min: 1200,  grade: "C",  label: "LATE NIGHT",     color: "#74ff9e", hype: "CH-00: \"Hey, a few insomniacs just tuned in!\"" },
+  { min: 3500,  grade: "B",  label: "CABLE HIT",      color: "#5ceeff", hype: "CH-00: \"Not bad, #09! Sponsors are calling!\"" },
+  { min: 8000,  grade: "A",  label: "SWEEPS HIT!",    color: "#ffe848", hype: "CH-00: \"RATINGS SPIKING!! KEEP SMASHING!\"" },
+  { min: 16000, grade: "S",  label: "MUST-SEE TV!",   color: "#ff72c8", hype: "CH-00: \"WE'RE BEATING SEINFELD AT 9PM!!\"" },
+  { min: 30000, grade: "S+", label: "PRIME TIME!!",   color: "#ff4868", hype: "CH-00: \"99% SHARE!! 1994 BROADCAST LEGEND!!\"" },
 ];
 
 function loadBestViewers() {
@@ -49,6 +50,7 @@ export function createAddictionState() {
     chainTimer: 0,
     hypeTicker: null,       // { text, color, timer, maxTime }
     roomsCleared: 0,
+    skillDropsThisFloor: 0,
     sweepsActive: null,     // { roomKey, timer, failed, x, y }
     dominoCdMap: new WeakMap(),
     wallSlamCdMap: new WeakMap(),
@@ -97,6 +99,7 @@ export function resetAddictionForFloor(state, isFreshRun = false) {
     state.addict.sweepsActive = null;
     state.addict.chainTimer = 0;
     state.addict.chainStep = 0;
+    state.addict.skillDropsThisFloor = 0;
   }
 
   const dungeon = state.dungeon;
@@ -220,7 +223,7 @@ export function ignitePrimeTime(state, audio, helpers) {
   if (audio && audio.playPrimeTimeHype) audio.playPrimeTimeHype();
   if (helpers && helpers.spawnConfettiBurst) helpers.spawnConfettiBurst(38);
   if (helpers && helpers.triggerHaptic) helpers.triggerHaptic("vhs");
-  pushHypeTicker(state, "★ PRIME TIME OVERDRIVE!! 2X LOOT • ZERO DASH CD • MEGA PULSE!! ★", "#ffe848", 3.4);
+  pushHypeTicker(state, "★ PRIME TIME!! 2X LOOT • FAST DASH • MEGA PULSE! ★", "#ffe848", 3.2);
   if (helpers && helpers.spawnPopup && state.player) {
     helpers.spawnPopup(state.player.x, state.player.y - 22, "★ PRIME TIME OVERDRIVE!! ★", "#ffe848");
   }
@@ -409,17 +412,29 @@ export function updateAddictionEngine(dt, state, audio, helpers) {
       }
       addViewers(state, 950, "ROOM CLEAR", pl.x, pl.y, audio, helpers);
 
-      // Every 2nd cleared combat room drops a Skill Point (LV01) or alternates Skill Point / Bootleg VHS Mod (LV02+)!
+      // Balanced Skill Point Economy (target maxing 12/12 around LV07-LV08, never interrupting bosses or Floor 00!)
       const fl = (state.dungeon && state.dungeon.floorNum) || 0;
-      if (!room.bootlegDrop && (ad.roomsCleared % 2 === 0 || (fl >= 2 && Math.random() < 0.35))) {
-        const isSkillDrop = fl < 2 || ad.roomsCleared % 4 !== 0;
-        room.bootlegDrop = {
-          x: Math.max(44, Math.min(ROOM_W - 44, pl.x + (pl.x > ROOM_W / 2 ? -28 : 28))),
-          y: Math.max(44, Math.min(ROOM_H - 44, pl.y)),
-          collected: false,
-          label: isSkillDrop ? "+1 SKILL POINT!" : "BOOTLEG VHS MOD!",
-          source: isSkillDrop ? "skill" : "room_clear",
-        };
+      const bossActive = Boolean(room.exitPortal && room.exitPortal.bossWave && !room.exitPortal.bossCleared);
+      const skillsMaxed = getTotalSkillInvestment(state) >= 12;
+      if (!bossActive && !room.bootlegDrop && fl >= 1) {
+        if (!skillsMaxed && (ad.skillDropsThisFloor || 0) < 1 && ad.roomsCleared % 3 === 0) {
+          ad.skillDropsThisFloor = (ad.skillDropsThisFloor || 0) + 1;
+          room.bootlegDrop = {
+            x: Math.max(44, Math.min(ROOM_W - 44, pl.x + (pl.x > ROOM_W / 2 ? -28 : 28))),
+            y: Math.max(44, Math.min(ROOM_H - 44, pl.y)),
+            collected: false,
+            label: "+1 SKILL PT!",
+            source: "skill_silent",
+          };
+        } else if (fl >= 2 && ad.roomsCleared % 4 === 0) {
+          room.bootlegDrop = {
+            x: Math.max(44, Math.min(ROOM_W - 44, pl.x + (pl.x > ROOM_W / 2 ? -28 : 28))),
+            y: Math.max(44, Math.min(ROOM_H - 44, pl.y)),
+            collected: false,
+            label: "BOOTLEG VHS MOD!",
+            source: "room_clear",
+          };
+        }
       }
     }
   }
@@ -431,7 +446,11 @@ export function updateAddictionEngine(dt, state, audio, helpers) {
       bd.collected = true;
       addViewers(state, 500, "UPGRADE", bd.x, bd.y, audio, helpers);
       if (bd.source === "skill" && helpers && helpers.openSkillUpgrade) {
-        helpers.openSkillUpgrade(1);
+        // Room 1 Starter auto-opens the Skill Tree cleanly!
+        helpers.openSkillUpgrade(1, true);
+      } else if (bd.source === "skill_silent" && helpers && helpers.openSkillUpgrade) {
+        // Mid-floor Skill Point grants cleanly WITHOUT yanking you out of combat!
+        helpers.openSkillUpgrade(1, false);
       } else if (helpers && helpers.openVhsDraft) {
         helpers.openVhsDraft(null, bd.source || "vending");
       }
@@ -580,11 +599,13 @@ export function drawRatingsOverdriveOSD(ctx, state, time, viewX, viewY, viewW, v
   const tier = getRatingsTier(ad.viewers);
   ctx.save();
 
-  // 1) Compact Live TV Ratings Badge (top-right inside the CRT glass — zero clutter!)
+  // 1) Compact Live TV Ratings Badge (auto-shifts below LV05 Boss Bar or Tutorial Banner — zero overlap!)
   const bw = 96;
   const bh = 22;
   const bx = viewX + viewW - bw - 6;
-  const by = viewY + 6;
+  const bossBarUp = Boolean(state.currentRoom && state.currentRoom.exitPortal && state.currentRoom.exitPortal.bossWave && !state.currentRoom.exitPortal.bossCleared);
+  const tutBarUp = Boolean(state.tutorial && state.tutorial.active);
+  const by = viewY + (bossBarUp ? 28 : tutBarUp ? 34 : 6);
 
   const isPrime = ad.primeTimer > 0;
   ctx.fillStyle = isPrime ? "rgba(38, 12, 22, 0.90)" : "rgba(10, 10, 15, 0.78)";

@@ -709,10 +709,13 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
           ctx.beginPath();
           ctx.ellipse(px, py + 5, 11 + Math.sin(time * 9) * 2, 5, 0, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.font = "bold 6.5px monospace";
-          ctx.textAlign = "center";
-          ctx.fillStyle = "#8cf8ff";
-          ctx.fillText("SLOW: WATER", Math.round(px), Math.round(py - 30));
+          const noSlow = Boolean(getSkillMods(state).noWaterSlow || (state.upgrades && state.upgrades.grip_cleats) || (state.vhsMods && state.vhsMods.carpet_skates));
+          if (!noSlow) {
+            ctx.font = "bold 6.5px monospace";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#8cf8ff";
+            ctx.fillText("SLOW: WATER", Math.round(px), Math.round(py - 30));
+          }
         }
 
         // Real-time mirrored water reflection when wading in Poolrooms or Navarre Beach water!
@@ -2064,10 +2067,13 @@ function renderSideScrollSiloLayer(ctx, room, time, sprites, state, offsetX = 0,
     ctx.fillRect(px - 44, py - 54, 88, 88);
 
     if (pl.inWater) {
-      ctx.font = "bold 6.5px monospace";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#8cf8ff";
-      ctx.fillText("SLOW: WATER", Math.round(px), Math.round(py - 28));
+      const noSlow = Boolean(getSkillMods(state).noWaterSlow || (state.upgrades && state.upgrades.grip_cleats) || (state.vhsMods && state.vhsMods.carpet_skates));
+      if (!noSlow) {
+        ctx.font = "bold 6.5px monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#8cf8ff";
+        ctx.fillText("SLOW: WATER", Math.round(px), Math.round(py - 28));
+      }
     }
 
     ctx.save();
@@ -2749,12 +2755,13 @@ export function renderCRTOSD(ctx, state, time) {
     }
   }
 
-  // Unmistakable 3-VHS Cassette Objective Indicator!
+  // Unmistakable 3-VHS Cassette Objective Indicator (shifts cleanly right when player has 4-8 Max Hearts!)
   const allTapes = state.tapesCollected >= state.totalTapes;
+  const vhsX = 55 + Math.max(0, (pl.maxHp || 3) - 3) * 11;
   ctx.font = "bold 7.5px monospace";
   ctx.fillStyle = allTapes ? (Math.floor(time * 5) % 2 === 0 ? "#ffe866" : "#7cf6ff") : "#7cf6ff";
-  ctx.fillText(allTapes ? "GOAL: EXIT TV!" : "VHS GOAL:", 55, BASE_H - 24);
-  const slotStartX = allTapes ? 123 : 101;
+  ctx.fillText(allTapes ? "GOAL: EXIT TV!" : "VHS GOAL:", vhsX, BASE_H - 24);
+  const slotStartX = vhsX + (allTapes ? 68 : 46);
   for (let i = 0; i < state.totalTapes; i++) {
     const got = i < state.tapesCollected;
     const sx = slotStartX + i * 11;
@@ -2764,6 +2771,17 @@ export function renderCRTOSD(ctx, state, time) {
     ctx.fillStyle = got ? "#141022" : "rgba(18, 22, 34, 0.7)";
     ctx.fillRect(sx + 1.5, sy + 2, 2, 2);
     ctx.fillRect(sx + 5, sy + 2, 2, 2);
+  }
+
+  // Live Unspent Skill Point Indicator on Desktop HUD (far right, zero overlap with VHS GOAL or badges!)
+  if (state.skills && state.skills.points > 0) {
+    const blink = Math.floor(time * 4) % 2 === 0;
+    ctx.save();
+    ctx.textAlign = "right";
+    ctx.font = "bold 7px monospace";
+    ctx.fillStyle = blink ? "#ffe848" : "#7cf6ff";
+    ctx.fillText(`▲ +${state.skills.points} SKILL [K]`, BASE_W - 14, BASE_H - 24);
+    ctx.restore();
   }
 
   // Spoiler-Free Mysterious Treats / Rescued Poodle Zoomies & Practical Upgrade Badges!

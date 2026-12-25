@@ -186,7 +186,7 @@ export function updateAtmosphere(dt, state, audio, helpers) {
         atmo.grazeCd = 1.65;
         atmo.grazeCount = (atmo.grazeCount || 0) + 1;
         state.tokens = (state.tokens || 0) + 2;
-        state.score = (state.score || 0) + 180;
+        if (state.runStats) state.runStats.score = (state.runStats.score || 0) + 180;
         pl.sanity = Math.min(100, pl.sanity + 6);
         if (state.vcr) state.vcr.charge = Math.min(1.0, (state.vcr.charge || 0) + 0.22);
         state.hitstop = Math.max(state.hitstop || 0, 0.026);

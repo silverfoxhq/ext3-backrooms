@@ -4,7 +4,7 @@
 // 3. B-Side Phantom Broadcasts — Hidden 1994 UHF frequency pockets tuned with Flashlight or Degauss
 // 4. Diegetic 1994 VCR Timecode Radar — Subtle SP counter that reverses when The Bacteria / Mimics are near!
 
-import { ROOM_COLS, ROOM_ROWS, TILE_SIZE } from "./dungeon.js";
+import { ROOM_COLS, ROOM_ROWS, TILE, TILE_SIZE } from "./dungeon.js";
 import { getSkillMods } from "./skillTree.js";
 
 const ROOM_OX = 36;
@@ -140,14 +140,34 @@ export function seedPhantomBroadcast(dungeon) {
   const seed = Math.abs(Math.floor((dungeon.seed || 1994) * 31 + (dungeon.floorNum || 0) * 97));
   const picked = candidates[seed % candidates.length];
   const msg = PHANTOM_BROADCASTS[Math.abs((dungeon.floorNum || 0) + seed) % PHANTOM_BROADCASTS.length];
-  // Place in an open quadrant away from doorways & center props
+  // Place on a guaranteed open TILE.FLOOR tile so it NEVER hides behind solid pipes or pillars!
   const spots = [
     { x: 64, y: 54 },
     { x: ROOM_W - 64, y: 54 },
     { x: 64, y: ROOM_H - 54 },
     { x: ROOM_W - 64, y: ROOM_H - 54 },
   ];
-  const spot = spots[(seed >>> 2) % spots.length] || spots[0];
+  const pref = spots[(seed >>> 2) % spots.length] || spots[0];
+  let spot = pref;
+  if (picked.grid) {
+    const isOpen = (c, r) => c > 1 && c < ROOM_COLS - 2 && r > 1 && r < ROOM_ROWS - 2 && picked.grid[r] && picked.grid[r][c] === TILE.FLOOR;
+    const pc = Math.max(2, Math.min(ROOM_COLS - 3, Math.floor(pref.x / TILE_SIZE)));
+    const pr = Math.max(2, Math.min(ROOM_ROWS - 3, Math.floor(pref.y / TILE_SIZE)));
+    if (isOpen(pc, pr)) {
+      spot = { x: pc * TILE_SIZE + TILE_SIZE / 2, y: pr * TILE_SIZE + TILE_SIZE / 2 };
+    } else {
+      let bestD = Infinity;
+      for (let r = 2; r < ROOM_ROWS - 2; r++) {
+        for (let c = 2; c < ROOM_COLS - 2; c++) {
+          if (!isOpen(c, r)) continue;
+          const wx = c * TILE_SIZE + TILE_SIZE / 2;
+          const wy = r * TILE_SIZE + TILE_SIZE / 2;
+          const d = Math.hypot(wx - pref.x, wy - pref.y);
+          if (d < bestD) { bestD = d; spot = { x: wx, y: wy }; }
+        }
+      }
+    }
+  }
   picked.phantomBroadcast = {
     x: spot.x,
     y: spot.y,
@@ -328,7 +348,7 @@ function completePhantomBroadcast(pb, state, audio, helpers) {
   pb.flareTimer = 3.2;
   if (state.vcr) state.vcr.phantomTunedCount = (state.vcr.phantomTunedCount || 0) + 1;
   state.tokens = (state.tokens || 0) + 8;
-  state.score = (state.score || 0) + 450;
+  if (state.runStats) state.runStats.score = (state.runStats.score || 0) + 450;
   if (state.meta) state.meta.tickets = (state.meta.tickets || 0) + 8;
   if (state.player) state.player.sanity = Math.min(100, state.player.sanity + 20);
   if (audio && audio.playPhantomTune) audio.playPhantomTune();
@@ -419,8 +439,9 @@ export function updateVcrDeck(dt, state, audio, helpers) {
     if (pb.flareTimer > 0) pb.flareTimer = Math.max(0, pb.flareTimer - dt);
     if (!pb.tuned) {
       const dist = Math.hypot(pl.x - pb.x, pl.y - pb.y);
-      const beamOn = (pl.cranking || pl.battery > 12) && dist < 82;
-      if (beamOn && (pl.cranking || dist < 44)) {
+      const reachMul = skMods.beamReachMul || 1.0;
+      const beamOn = (pl.cranking || pl.battery > 12) && dist < 82 * reachMul;
+      if (beamOn && (pl.cranking || dist < 48 * reachMul)) {
         pb.progress = Math.min(1, pb.progress + dt * (pl.cranking ? 1.35 : 0.72));
         if (pb.progress >= 1) {
           completePhantomBroadcast(pb, state, audio, helpers);

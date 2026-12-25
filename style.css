@@ -3726,12 +3726,18 @@ body.touch-mode .dlg-choice-tag {
 }
 
 /* ---------- B. PHYSICAL MINI VHS CASSETTE CARDS (BOOTLEG VHS SPLICE!) ---------- */
+.vhs-draft-box {
+  width: min(780px, 96%) !important;
+}
+
 .vhs-draft-cards {
-  gap: 11px !important;
+  gap: 10px !important;
 }
 
 .vhs-card {
   position: relative;
+  min-width: 0 !important;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 0 !important;
@@ -3784,17 +3790,20 @@ body.touch-mode .dlg-choice-tag {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 4px 6px 4px;
+  gap: 4px;
+  padding: 6px 3px 6px 3px;
   border-bottom: 2px solid #0b0a0d;
+  min-width: 0;
 }
 
 .vhs-code {
   font-family: var(--ext3-display) !important;
-  font-size: 9.5px !important;
+  font-size: 8.5px !important;
   color: var(--mod-color, #ffe848) !important;
-  letter-spacing: 0.04em !important;
+  letter-spacing: 0.02em !important;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .vhs-reels {
@@ -3802,20 +3811,21 @@ body.touch-mode .dlg-choice-tag {
   align-items: center;
   justify-content: center;
   gap: 0;
-  padding: 2px 7px;
+  padding: 2px 5px;
   background: #09080c;
   border: 1.5px solid #443e38;
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.9);
   clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+  flex-shrink: 0;
 }
 
 .vhs-spool {
   display: inline-block;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background:
-    radial-gradient(circle at center, #0c0b0e 0 2.5px, #efe5c8 2.5px 5.2px, #29221c 5.2px 7px);
+    radial-gradient(circle at center, #0c0b0e 0 2px, #efe5c8 2px 4.5px, #29221c 4.5px 6px);
   border: 1px dashed #6b6154;
   flex-shrink: 0;
 }
@@ -3832,9 +3842,9 @@ body.touch-mode .dlg-choice-tag {
 
 .vhs-bridge {
   display: inline-block;
-  width: 22px;
-  height: 6px;
-  margin: 0 3px;
+  width: 14px;
+  height: 5px;
+  margin: 0 2px;
   background: linear-gradient(180deg, #1b1714 0%, #3a2e26 48%, #16120f 100%);
   border-top: 1px solid #52453a;
   border-bottom: 1px solid #09080a;
@@ -4264,15 +4274,50 @@ body.touch-mode .dlg-choice-tag {
   #skill-tree-overlay {
     position: fixed;
     z-index: 64;
-    padding: max(12px, env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom));
+    padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
+  }
+  .skill-box {
+    max-height: 95vh;
+    padding: 10px 10px 10px;
+  }
+  .skill-head {
+    padding-bottom: 6px;
+    margin-bottom: 7px;
+  }
+  .skill-title {
+    font-size: 13px;
+  }
+  .skill-sub {
+    font-size: 14.5px;
   }
   .skill-columns {
     grid-template-columns: 1fr;
-    gap: 8px;
+    gap: 6px;
+  }
+  .skill-col {
+    padding: 6px 7px 6px;
+    gap: 4px;
+  }
+  .skill-col-stat {
+    display: none;
   }
   .skill-nodes {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 5px;
+    gap: 4px;
+  }
+  .skill-node {
+    padding: 3px 5px;
+  }
+  .skill-node-title {
+    font-size: 8px;
+  }
+  .skill-node-desc {
+    font-size: 13.5px;
+    line-height: 1.02;
+  }
+  .skill-up-btn {
+    padding: 5px 6px;
+    font-size: 8.5px;
   }
 }

@@ -2373,7 +2373,8 @@ body.touch-mode #touch-deck {
 @media (max-width: 680px), (orientation: portrait) {
   #title-overlay,
   #floor-map-overlay,
-  #archive-overlay {
+  #archive-overlay,
+  #wardrobe-overlay {
     position: fixed;
     z-index: 62;
     padding: max(14px, env(safe-area-inset-top)) 10px max(16px, env(safe-area-inset-bottom));
@@ -2676,7 +2677,9 @@ body.touch-mode.btn-large #stick-zone {
 
 /* ---------- 2. PAUSE MENU (DESKTOP & MOBILE) ---------- */
 .pause-card {
-  padding: 16px 18px 15px;
+  padding: 12px 15px 12px !important;
+  max-height: 96% !important;
+  overflow-y: auto;
 }
 
 .pause-mobile-card {
@@ -2685,9 +2688,39 @@ body.touch-mode.btn-large #stick-zone {
 
 .pause-head,
 .pm-head {
-  padding-bottom: 10px;
-  margin-bottom: 11px;
+  padding-bottom: 7px;
+  margin-bottom: 8px;
   border-bottom: 2px solid var(--ext3-rule);
+}
+
+.pause-card .pause-quick-bar {
+  margin-bottom: 8px !important;
+}
+
+.pause-card .pause-grid {
+  gap: 10px !important;
+}
+
+.pause-card .pause-section {
+  padding: 8px 10px !important;
+}
+
+.pause-card .key-list,
+.pause-card .guide-list {
+  font-size: 16px !important;
+  line-height: 1.12 !important;
+  gap: 3px !important;
+}
+
+.pause-card .key-list li,
+.pause-card .guide-list li {
+  font-size: 16px !important;
+  line-height: 1.12 !important;
+}
+
+.pause-card .pause-footer-clean {
+  margin-top: 9px !important;
+  padding-top: 8px !important;
 }
 
 .pause-title {
@@ -3549,6 +3582,41 @@ body.touch-mode .dlg-choice-tag {
   border-left: 5px solid var(--ext3-gold) !important;
   background: #1f1a10 !important;
   color: #fce088 !important;
+}
+
+.touch-top-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+body.touch-mode .t-util {
+  white-space: nowrap;
+  padding: 5px 6px !important;
+  font-size: 8.5px !important;
+}
+
+.t-skill-pill {
+  border-color: #ffe848 !important;
+  border-left: 4px solid #3fb2aa !important;
+  background: #231e10 !important;
+  color: #ffe866 !important;
+  animation: skillPillPulse 1.3s ease-in-out infinite;
+}
+
+.t-skill-pill.hidden {
+  display: none !important;
+}
+
+@keyframes skillPillPulse {
+  0%, 100% { filter: drop-shadow(2px 3px 0 rgba(0,0,0,0.8)); }
+  50% { filter: drop-shadow(0 0 6px rgba(255, 232, 72, 0.72)) drop-shadow(2px 3px 0 rgba(0,0,0,0.8)); }
+}
+
+.t-pulse.coil-ready {
+  border-color: #ff8cf6 !important;
+  background: linear-gradient(180deg, #6b1d4a 0%, #4b1230 100%) !important;
+  color: #fff2ff !important;
 }
 
 .t-rew {

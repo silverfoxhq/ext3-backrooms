@@ -232,10 +232,14 @@ export function ignitePrimeTime(state, audio, helpers) {
 export function noteAddictionDamage(state) {
   if (!state.addict) return;
   const ad = state.addict;
-  // Cancel active Sweeps Week No-Hit Challenge cleanly if hit!
+  // Cancel active Sweeps Week No-Hit Challenge cleanly if hit & reset Sweeps TV so it never sticks on "SURVIVE 0s!"
   if (ad.sweepsActive && !ad.sweepsActive.failed) {
     ad.sweepsActive.failed = true;
     ad.sweepsActive = null;
+    if (state.currentRoom && state.currentRoom.sweepsTerminal) {
+      state.currentRoom.sweepsTerminal.active = false;
+      state.currentRoom.sweepsTerminal.used = true;
+    }
     pushHypeTicker(state, "CH-00: \"OOF! COMMERCIAL BREAK! Sweeps Challenge lost—try next floor!\"", "#ff6884", 3.0);
   }
   ad.chainStep = 0;
@@ -419,17 +423,19 @@ export function updateAddictionEngine(dt, state, audio, helpers) {
       if (!bossActive && !room.bootlegDrop && fl >= 1) {
         if (!skillsMaxed && (ad.skillDropsThisFloor || 0) < 1 && ad.roomsCleared % 3 === 0) {
           ad.skillDropsThisFloor = (ad.skillDropsThisFloor || 0) + 1;
+          const dropPt = findOpenFloorSpot(room, pl.x + (pl.x > ROOM_W / 2 ? -28 : 28), pl.y);
           room.bootlegDrop = {
-            x: Math.max(44, Math.min(ROOM_W - 44, pl.x + (pl.x > ROOM_W / 2 ? -28 : 28))),
-            y: Math.max(44, Math.min(ROOM_H - 44, pl.y)),
+            x: dropPt.x,
+            y: dropPt.y,
             collected: false,
             label: "+1 SKILL PT!",
             source: "skill_silent",
           };
         } else if (fl >= 2 && ad.roomsCleared % 4 === 0) {
+          const dropPt = findOpenFloorSpot(room, pl.x + (pl.x > ROOM_W / 2 ? -28 : 28), pl.y);
           room.bootlegDrop = {
-            x: Math.max(44, Math.min(ROOM_W - 44, pl.x + (pl.x > ROOM_W / 2 ? -28 : 28))),
-            y: Math.max(44, Math.min(ROOM_H - 44, pl.y)),
+            x: dropPt.x,
+            y: dropPt.y,
             collected: false,
             label: "BOOTLEG VHS MOD!",
             source: "room_clear",
@@ -482,9 +488,10 @@ export function updateAddictionEngine(dt, state, audio, helpers) {
         if (helpers && helpers.spawnConfettiBurst) helpers.spawnConfettiBurst(52);
         addViewers(state, 4200, "SWEEPS JACKPOT", sw.x, sw.y, audio, helpers);
         pushHypeTicker(state, "★ SWEEPS JACKPOT!! FULL HEAL +20★ +10¢ + FREE VHS MOD!! ★", "#ffe848", 3.8);
+        const prizePt = findOpenFloorSpot(room, sw.x - 24, sw.y);
         room.bootlegDrop = {
-          x: Math.max(44, Math.min(ROOM_W - 44, sw.x - 24)),
-          y: Math.max(44, Math.min(ROOM_H - 44, sw.y)),
+          x: prizePt.x,
+          y: prizePt.y,
           collected: false,
           label: "SWEEPS VHS PRIZE!",
           source: "vending",
@@ -605,7 +612,7 @@ export function drawRatingsOverdriveOSD(ctx, state, time, viewX, viewY, viewW, v
   const bx = viewX + viewW - bw - 6;
   const bossBarUp = Boolean(state.currentRoom && state.currentRoom.exitPortal && state.currentRoom.exitPortal.bossWave && !state.currentRoom.exitPortal.bossCleared);
   const tutBarUp = Boolean(state.tutorial && state.tutorial.active);
-  const by = viewY + (bossBarUp ? 28 : tutBarUp ? 34 : 6);
+  const by = viewY + (bossBarUp ? 42 : tutBarUp ? 34 : 6);
 
   const isPrime = ad.primeTimer > 0;
   ctx.fillStyle = isPrime ? "rgba(38, 12, 22, 0.90)" : "rgba(10, 10, 15, 0.78)";

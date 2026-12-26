@@ -596,30 +596,36 @@ export function drawVcrOsdOverlay(ctx, state, time, viewX, viewY, viewW, viewH) 
   const vcr = state.vcr;
   ctx.save();
 
-  // 1) Active Sony Trinitron << REW On-Screen Tape Banner!
+  const sweepsUp = Boolean(state.addict && state.addict.sweepsActive);
+  const ratingsUp = Boolean(state.addict && state.dungeon && state.dungeon.floorNum >= 1);
+  const bossUp = Boolean(state.currentRoom && state.currentRoom.exitPortal && state.currentRoom.exitPortal.bossWave && !state.currentRoom.exitPortal.bossCleared);
+
+  // 1) Active Sony Trinitron << REW On-Screen Tape Banner (offsets cleanly below Sweeps countdown!)
   if (vcr.rewinding || vcr.rewindFx > 0.25) {
-    ctx.fillStyle = "rgba(8, 18, 56, 0.82)";
-    ctx.fillRect(viewX + 8, viewY + 8, 92, 16);
+    const rewY = viewY + (sweepsUp ? 30 : 8);
+    ctx.fillStyle = "rgba(8, 18, 56, 0.86)";
+    ctx.fillRect(viewX + 8, rewY, 92, 16);
     ctx.strokeStyle = "#eef4ff";
     ctx.lineWidth = 1;
-    ctx.strokeRect(viewX + 8, viewY + 8, 92, 16);
+    ctx.strokeRect(viewX + 8, rewY, 92, 16);
     ctx.font = "bold 8px monospace";
     ctx.textAlign = "left";
     ctx.fillStyle = Math.sin(time * 28) > 0 ? "#8cf8ff" : "#ffffff";
-    ctx.fillText("<< REW  -00:02", viewX + 13, viewY + 19);
+    ctx.fillText("<< REW  -00:02", viewX + 13, rewY + 11);
   }
 
-  // 2) Active DEGAUSS Coil Indicator!
+  // 2) Active DEGAUSS Coil Indicator (offsets cleanly below Ratings Badge / Boss Bar!)
   if (vcr.degaussFx > 0.25) {
-    ctx.fillStyle = "rgba(18, 10, 26, 0.84)";
-    ctx.fillRect(viewX + viewW - 86, viewY + 8, 78, 14);
+    const degY = viewY + (ratingsUp ? (bossUp ? 56 : 34) : 8);
+    ctx.fillStyle = "rgba(18, 10, 26, 0.88)";
+    ctx.fillRect(viewX + viewW - 86, degY, 78, 14);
     ctx.strokeStyle = "#ff8cf6";
     ctx.lineWidth = 1;
-    ctx.strokeRect(viewX + viewW - 86, viewY + 8, 78, 14);
+    ctx.strokeRect(viewX + viewW - 86, degY, 78, 14);
     ctx.font = "bold 7px monospace";
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffe888";
-    ctx.fillText("DEGAUSS COIL", viewX + viewW - 47, viewY + 18);
+    ctx.fillText("DEGAUSS COIL", viewX + viewW - 47, degY + 10);
   }
 
   // 3) Diegetic 1994 Camcorder / VCR Timecode & Proximity Horror Radar (bottom-right of viewport)

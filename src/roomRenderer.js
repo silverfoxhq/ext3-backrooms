@@ -1118,7 +1118,10 @@ function drawLightingAndFlashlight(ctx, room, pal, theme, state, time) {
         darkCtx.fill();
       }
     } else if (curFl === 6 && !room.specialRoom) {
-      const h6 = ((room.gx * 73856093) ^ (room.gy * 19349663) ^ (23 * 83492791)) >>> 0;
+      let h6 = ((room.gx * 73856093) ^ (room.gy * 19349663) ^ (23 * 83492791)) >>> 0;
+      h6 ^= h6 >>> 13;
+      h6 = Math.imul(h6, 1274126177) >>> 0;
+      h6 = (h6 ^ (h6 >>> 16)) >>> 0;
       const lx = ROOM_OX + 52 + (h6 % 3) * 80;
       const ly = ROOM_OY + ROOM_H - 34;
       const gg = darkCtx.createRadialGradient(lx, ly, 3, lx, ly, 32);
@@ -2794,7 +2797,7 @@ export function renderCRTOSD(ctx, state, time) {
   const badgeStr = badgeList.length ? `  [${badgeList.join(" ")}]` : "";
 
   if (dog && (dog.rescued || dog.treats > 0)) {
-    const dxChip = 172;
+    const dxChip = Math.max(172, slotStartX + state.totalTapes * 11 + 6);
     ctx.font = "bold 7.2px monospace";
     if (!dog.rescued) {
       ctx.fillStyle = "#ffd998";
@@ -3000,9 +3003,13 @@ function drawMinimap(ctx, state, time) {
     const revealExit = allTapesReady && r.role === "exit";
     if (!r.visited && !neighborVisited && !revealExit) continue;
 
-    const dx = r.gx - cur.gx;
-    const dy = r.gy - cur.gy;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 2) continue;
+    let dx = r.gx - cur.gx;
+    let dy = r.gy - cur.gy;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 2) {
+      if (!revealExit) continue;
+      dx = Math.max(-3, Math.min(3, dx));
+      dy = Math.max(-2, Math.min(2, dy));
+    }
 
     const rx = cx + dx * (cellW + 2) - cellW / 2;
     const ry = cy + dy * (cellH + 2) - cellH / 2;
@@ -3270,10 +3277,11 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
     }
   }
   const allTapes = state.tapesCollected >= state.totalTapes;
+  const vhsPortX = 36 + Math.max(0, (pl.maxHp || 3) - 3) * 8;
   ctx.font = "bold 6.2px monospace";
   ctx.fillStyle = allTapes ? (Math.floor(time * 5) % 2 === 0 ? "#ffe866" : "#7cf6ff") : "#7cf6ff";
-  ctx.fillText(allTapes ? "EXIT TV!" : "VHS:", 36, topY + 26);
-  const slotX = allTapes ? 72 : 55;
+  ctx.fillText(allTapes ? "EXIT!" : "VHS:", vhsPortX, topY + 26);
+  const slotX = vhsPortX + (allTapes ? 23 : 19);
   for (let i = 0; i < state.totalTapes; i++) {
     const got = i < state.tapesCollected;
     const sx = slotX + i * 9;
@@ -3338,9 +3346,13 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
       rooms.get(`${r.gx},${r.gy - 1}`)?.visited;
     const revealExit = allTapesPort && r.role === "exit";
     if (!r.visited && !neighborVisited && !revealExit) continue;
-    const dx = r.gx - room.gx;
-    const dy = r.gy - room.gy;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 2) continue;
+    let dx = r.gx - room.gx;
+    let dy = r.gy - room.gy;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 2) {
+      if (!revealExit) continue;
+      dx = Math.max(-3, Math.min(3, dx));
+      dy = Math.max(-2, Math.min(2, dy));
+    }
     const rx = mcx + dx * (cellW + 1.5) - cellW / 2;
     const ry = mcy + dy * (cellH + 1.5) - cellH / 2;
     const key = `${r.gx},${r.gy}`;
@@ -3349,8 +3361,9 @@ export function renderPortraitCRTOSD(ctx, state, time, W, H, layout = null) {
     else if (!r.visited) ctx.fillStyle = "rgba(110, 150, 185, 0.34)";
     else if (r.role === "exit") ctx.fillStyle = "#ffaa33";
     else if (r.upgradePedestal && !r.upgradePedestal.collected) ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#ff68e8" : "#ffe866";
+    else if (r.specialRoom) ctx.fillStyle = "#48f29e";
     else if (r.rescueDog && !r.rescueDog.rescued) ctx.fillStyle = Math.floor(time * 5) % 2 === 0 ? "#ff82b8" : "#ffffff";
-    else if (r.role === "tape" && r.pickups.some((p) => p.type === "tape" && !p.collected)) ctx.fillStyle = "#3ceeff";
+    else if (r.pickups && r.pickups.some((p) => p.type === "tape" && !p.collected)) ctx.fillStyle = "#3ceeff";
     else if (r.mode === "sidescroll") ctx.fillStyle = "#76e8a4";
     else ctx.fillStyle = "rgba(226, 174, 198, 0.72)";
     ctx.fillRect(Math.round(rx), Math.round(ry), cellW, cellH);

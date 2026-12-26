@@ -116,7 +116,8 @@ export function grantSkillPoint(state, count = 1, audio = null, helpers = null) 
   sk.points += actual;
   if (audio && audio.playPickup) audio.playPickup(true);
   if (helpers && helpers.spawnPopup && state.player) {
-    helpers.spawnPopup(state.player.x, state.player.y - 20, `+${actual} SKILL PT! [K]`, "#ffe848");
+    const isTouch = typeof document !== "undefined" && document.body && document.body.classList.contains("touch-mode");
+    helpers.spawnPopup(state.player.x, state.player.y - 20, isTouch ? `+${actual} SKILL PT! TAP ▲` : `+${actual} SKILL PT! [K]`, "#ffe848");
   }
   if (helpers && helpers.syncSkillBadges) helpers.syncSkillBadges();
   return true;

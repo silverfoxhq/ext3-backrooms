@@ -139,7 +139,7 @@ const TOUCH_TUTORIAL_STEPS = [
   {
     id: "move",
     prompt: "DRAG THE LEFT STICK TO MOVE",
-    hint: "Walk around the Lobby — push Up in Silos to jump & climb",
+    hint: "Walk around Lobby • Up climbs ladders",
     doneLabel: "MOVEMENT READY",
   },
   {
@@ -421,6 +421,7 @@ function saveCheckpoint(levelNum) {
     upgrades: { ...state.upgrades },
     vhsMods: { ...state.vhsMods },
     skills: { points: sk.points || 0, ranks: { ...sk.ranks } },
+    storyFlags: { ...(state.storyFlags || {}) },
     tokens: state.tokens || 0,
     dogRescued: Boolean(state.dog && state.dog.rescued),
     treats: Math.max(0, (state.dog && state.dog.treats) || 0),
@@ -454,6 +455,9 @@ function restoreFromCheckpoint() {
   state.skills = cp.skills
     ? { points: cp.skills.points || 0, ranks: { speed: 0, light: 0, pulse: 0, ...(cp.skills.ranks || {}) }, open: false }
     : createSkillTreeState();
+  if (cp.storyFlags) {
+    state.storyFlags = { defiance: 0, sync: 0, broadcasterMet: false, miloMet: false, walkmanBuff: false, ...cp.storyFlags };
+  }
   state.tokens = Math.max(0, cp.tokens || 0);
   state.dog.rescued = Boolean(cp.dogRescued);
   state.dog.treats = Math.max(0, cp.treats || 0);
@@ -461,6 +465,7 @@ function restoreFromCheckpoint() {
   state.dog.cooldown = 0;
   state.easterEggsFound = cp.easterEggsFound || 0;
   startNewRun(cp.level, null, false);
+  syncSkillBadges();
   showSubtitle(`* Rewound to Checkpoint — Floor ${String(cp.level).padStart(2, "0")}.\n  Full health & gear restored.`, 5.5, true);
 }
 
@@ -515,6 +520,7 @@ function saveAutoResume() {
       upgrades: { ...state.upgrades },
       vhsMods: { ...state.vhsMods },
       skills: { points: (state.skills && state.skills.points) || 0, ranks: { speed: 0, light: 0, pulse: 0, ...((state.skills && state.skills.ranks) || {}) } },
+      storyFlags: { ...(state.storyFlags || {}) },
       easterEggsFound: state.easterEggsFound || 0,
       runStats: { ...state.runStats },
       elapsed: state.elapsed || 0,
@@ -548,6 +554,9 @@ function restoreAutoResume() {
   state.skills = snap.skills
     ? { points: snap.skills.points || 0, ranks: { speed: 0, light: 0, pulse: 0, ...(snap.skills.ranks || {}) }, open: false }
     : createSkillTreeState();
+  if (snap.storyFlags) {
+    state.storyFlags = { defiance: 0, sync: 0, broadcasterMet: false, miloMet: false, walkmanBuff: false, ...snap.storyFlags };
+  }
   state.tokens = Math.max(0, snap.tokens || 0);
   state.dog.rescued = Boolean(snap.dog && snap.dog.rescued);
   state.dog.treats = Math.max(0, (snap.dog && snap.dog.treats) || 0);
@@ -695,10 +704,10 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
     state.activeFusions = [];
     state.tokens = startQuarters;
     state.tokenMilestone = 0;
-    state.maxHp = Math.min(6, 3 + armorBonus);
+    state.maxHp = Math.min(8, 3 + armorBonus);
     state.storyFlags = { defiance: 0, sync: 0, broadcasterMet: false, miloMet: false, walkmanBuff: false };
   } else {
-    state.maxHp = Math.min(6, Math.max(state.maxHp || 3, 3 + armorBonus));
+    state.maxHp = Math.min(8, Math.max(state.maxHp || 3, 3 + armorBonus));
     if (clamped === 0 && state.tokens < startQuarters) state.tokens = startQuarters;
     // Keep your rescued miniature poodle across ALL additional floors once you've found him!
     state.dog.assistTimer = 0;
@@ -727,7 +736,7 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
     }
   }
 
-  const maxHp = Math.max(3, Math.min(6, state.maxHp || 3));
+  const maxHp = Math.max(3, Math.min(8, state.maxHp || 3));
   state.player = {
     x: ROOM_W / 2,
     y: ROOM_H / 2 + 12,
@@ -2252,9 +2261,10 @@ function triggerPulse() {
     state.delayedEchoes.push({ x: pl.x, y: pl.y, maxR: Math.round(maxR * 1.08), timer: 0.28 });
   }
 
-  // TRINITRON OVERCHARGE: Pulsing at high Crank Flashlight charge fires a FREE DEGAUSS WAVE!
+  // TRINITRON OVERCHARGE: Pulsing at high Crank Light (or within 0.65s release grace for 1-thumb mobile!) fires a FREE DEGAUSS WAVE!
   const degThresh = skm.degaussThreshold || 95;
-  if (pl.battery >= degThresh && (!state.vcr || (state.vcr.degaussCd || 0) <= 0)) {
+  if ((pl.battery >= degThresh || (pl.maxLightGrace || 0) > 0) && (!state.vcr || (state.vcr.degaussCd || 0) <= 0)) {
+    pl.maxLightGrace = 0;
     doDegaussWave(true);
   }
 
@@ -3378,14 +3388,18 @@ function triggerInteract() {
   if (room.exitPortal && !room.exitPortal.ritualActive) {
     const ep = room.exitPortal;
     const d = Math.hypot(pl.x - ep.x, pl.y - ep.y);
-    if (d < 46) {
+    if (d < 54) {
       if (ep.insertedTapes < state.tapesCollected && ep.insertedTapes < state.totalTapes) {
-        ep.insertedTapes += 1;
+        // QoL: Single press/tap auto-inserts ALL carried VHS tapes cleanly instead of requiring 3 separate taps!
+        const beforeCount = ep.insertedTapes;
+        ep.insertedTapes = Math.min(state.totalTapes, state.tapesCollected);
+        const pluggedNow = ep.insertedTapes - beforeCount;
         ep.glowPower = ep.insertedTapes / state.totalTapes;
         audio.playVHSInsert(ep.insertedTapes);
+        if (pluggedNow > 1) setTimeout(() => audio.playVhsInsert(), 110);
         triggerHaptic("vhs");
-        state.tearBoost = Math.max(state.tearBoost, 0.45);
-        spawnParticles(ep.x, ep.y + 4, ["#52f4ff", "#ffe248", "#ff42a8", "#ffffff"], 18, 72);
+        state.tearBoost = Math.max(state.tearBoost, 0.48);
+        spawnParticles(ep.x, ep.y + 4, ["#52f4ff", "#ffe248", "#ff42a8", "#ffffff"], 24, 78);
         if (ep.insertedTapes >= state.totalTapes) {
           const fl = state.dungeon ? state.dungeon.floorNum : 0;
           const bossMeta = {
@@ -3413,12 +3427,9 @@ function triggerInteract() {
             showSubtitle("ALL 3 VHS TAPES INSERTED — CRT SIGNAL LOCKED!\nSTEPPING INTO CHANNEL EXT3...", 3.0);
           }
         } else {
-          const leftInPocket = state.tapesCollected - ep.insertedTapes;
           showSubtitle(
-            leftInPocket > 0
-              ? `VHS TAPE ${ep.insertedTapes}/${state.totalTapes} PLUGGED IN! press [E] for next tape`
-              : `VHS TAPE ${ep.insertedTapes}/${state.totalTapes} PLUGGED IN — find ${state.totalTapes - state.tapesCollected} more tape(s)!`,
-            3.8
+            `VHS TAPE ${ep.insertedTapes}/${state.totalTapes} PLUGGED IN — find ${state.totalTapes - state.tapesCollected} more tape(s)!`,
+            3.6
           );
         }
         return;
@@ -3434,7 +3445,7 @@ function triggerInteract() {
   // 3. Read glowing CRT Lore Terminals
   if (room.terminal) {
     const d = Math.hypot(pl.x - room.terminal.x, pl.y - room.terminal.y);
-    if (d < 42) {
+    if (d < 46) {
       room.terminal.read = true;
       showSubtitle(room.terminal.text, 6.2, true);
       state.tearBoost = Math.max(state.tearBoost, 0.42);
@@ -3504,25 +3515,27 @@ function isWaterAt(room, x, y) {
 }
 
 function moveWithCollision(room, entity, dx, dy, radius = 7, checkFurn = true) {
+  const canStand = (tx, ty) => (
+    !isSolidTile(room, tx - radius, ty - radius * 0.6) &&
+    !isSolidTile(room, tx + radius, ty - radius * 0.6) &&
+    !isSolidTile(room, tx - radius, ty + radius * 0.6) &&
+    !isSolidTile(room, tx + radius, ty + radius * 0.6) &&
+    (!checkFurn || !isBlockedByFurniture(room, tx, ty, radius))
+  );
   const nx = entity.x + dx;
-  if (
-    !isSolidTile(room, nx - radius, entity.y - radius * 0.6) &&
-    !isSolidTile(room, nx + radius, entity.y - radius * 0.6) &&
-    !isSolidTile(room, nx - radius, entity.y + radius * 0.6) &&
-    !isSolidTile(room, nx + radius, entity.y + radius * 0.6) &&
-    (!checkFurn || !isBlockedByFurniture(room, nx, entity.y, radius))
-  ) {
+  if (canStand(nx, entity.y)) {
     entity.x = nx;
+  } else if (dx !== 0 && Math.abs(dy) < 0.05 && entity === state.player) {
+    // Zelda/Isaac Doorway & Pillar Corner-Assist (silky gliding around edges!)
+    if (canStand(nx, entity.y - 5)) entity.y -= Math.min(2.0, Math.abs(dx));
+    else if (canStand(nx, entity.y + 5)) entity.y += Math.min(2.0, Math.abs(dx));
   }
   const ny = entity.y + dy;
-  if (
-    !isSolidTile(room, entity.x - radius, ny - radius * 0.6) &&
-    !isSolidTile(room, entity.x + radius, ny - radius * 0.6) &&
-    !isSolidTile(room, entity.x - radius, ny + radius * 0.6) &&
-    !isSolidTile(room, entity.x + radius, ny + radius * 0.6) &&
-    (!checkFurn || !isBlockedByFurniture(room, entity.x, ny, radius))
-  ) {
+  if (canStand(entity.x, ny)) {
     entity.y = ny;
+  } else if (dy !== 0 && Math.abs(dx) < 0.05 && entity === state.player) {
+    if (canStand(entity.x - 5, ny)) entity.x -= Math.min(2.0, Math.abs(dy));
+    else if (canStand(entity.x + 5, ny)) entity.x += Math.min(2.0, Math.abs(dy));
   }
 }
 
@@ -3706,8 +3719,19 @@ function updateApexStalker(dt) {
   for (const ax of apexes) {
     ax.hitFlash = Math.max(0, ax.hitFlash - dt);
     ax.stunTimer = Math.max(0, ax.stunTimer - dt);
+    ax.blindTimer = Math.max(0, (ax.blindTimer || 0) - dt);
     ax.roarVisual = Math.max(0, (ax.roarVisual || 0) - dt);
     ax.lureCd = Math.max(0, (ax.lureCd || 0) - dt);
+
+    if (ax.roomKey === curKey && ax.blindTimer > 0) {
+      // FIX: Degauss Magnetic Recoil genuinely blinds/staggers The Bacteria & Big Bads!
+      const bdx = ax.x - pl.x;
+      const bdy = ax.y - pl.y;
+      const bd = Math.hypot(bdx, bdy) || 1;
+      ax.x = Math.max(18, Math.min(ROOM_W - 18, ax.x + (bdx / bd) * 26 * dt));
+      ax.y = Math.max(18, Math.min(ROOM_H - 18, ax.y + (bdy / bd) * 26 * dt));
+      continue;
+    }
 
     if (ax.roomKey === curKey) {
       // Big Bad spots you! Emit its signature horror SFX + static shockwave + VHS tear!
@@ -4197,9 +4221,9 @@ function update(dt) {
     if (state.combo && state.combo.count > state.floorMetrics.maxCombo) {
       state.floorMetrics.maxCombo = state.combo.count;
     }
-    // Gentle Golden VHS Signal Compass on LV00–LV05 after 14s without a tape so players NEVER feel stuck!
-    const flNum = state.dungeon ? state.dungeon.floorNum : 0;
-    if (flNum <= 5 && state.tapesCollected < state.totalTapes && state.floorMetrics.sinceTape >= 14) {
+    // Gentle Golden VHS Signal Compass across ALL floors (LV00–99) — quicker (8s) when only 1 tape remains!
+    const compassDelay = (state.totalTapes - state.tapesCollected) <= 1 ? 8 : 14;
+    if (state.tapesCollected < state.totalTapes && state.floorMetrics.sinceTape >= compassDelay) {
       state.tapeWayfinderDir = computeNearestTapeDir();
     } else {
       state.tapeWayfinderDir = null;
@@ -4272,6 +4296,8 @@ function update(dt) {
   pl.rippleCd = Math.max(0, pl.rippleCd - dt);
   pl.crankSfxCd = Math.max(0, pl.crankSfxCd - dt);
   pl.overchargeTimer = Math.max(0, pl.overchargeTimer - dt);
+  pl.maxLightGrace = Math.max(0, (pl.maxLightGrace || 0) - dt);
+  pl.electricSkimTimer = Math.max(0, (pl.electricSkimTimer || 0) - dt);
 
   // Smooth Perspective-Warp interpolation (Isometric Tilt + Dollhouse/Giant Scale!)
   state.perspective.isoBlend += (state.perspective.isoTarget - state.perspective.isoBlend) * Math.min(1, dt * 6.5);
@@ -4296,6 +4322,9 @@ function update(dt) {
     const walkmanMult = state.storyFlags && state.storyFlags.walkmanBuff ? 1.35 : 1.0;
     const chargeRate = (levelRuleId === "voltage" ? 65.0 : 50.0) * walkmanMult * (skmLight.crankSpeedMul || 1.0);
     pl.battery = Math.min(100, pl.battery + dt * chargeRate);
+    if (pl.battery >= (skmLight.degaussThreshold || 95)) {
+      pl.maxLightGrace = 0.65; // 0.65s release grace so 1-thumb mobile players can release Light and tap Pulse for Free Degauss!
+    }
     if (pl.crankSfxCd <= 0) {
       pl.crankSfxCd = wasFull ? 0.38 : 0.24;
       audio.playCrank(wasFull);
@@ -4351,9 +4380,24 @@ function update(dt) {
     const alive = room.enemies.filter((e) => e.hp > 0).length;
     if (bw.spawnCd <= 0 && alive < (bw.floor >= 20 ? 4 : 3)) {
       bw.spawnCd = bw.floor >= 15 ? 2.4 : 2.9;
-      const edge = Math.floor(Math.random() * 4);
-      const sx = edge === 0 ? 24 : edge === 1 ? ROOM_W - 24 : 50 + Math.random() * (ROOM_W - 100);
-      const sy = edge === 2 ? 26 : edge === 3 ? ROOM_H - 26 : 44 + Math.random() * (ROOM_H - 88);
+      // Pick a guaranteed open TILE.FLOOR spot >= 62px away from player (never inside pillars!)
+      let sx = 36;
+      let sy = 36;
+      const openSpots = [];
+      for (let rr = 2; rr < ROOM_ROWS - 2; rr++) {
+        for (let cc = 2; cc < ROOM_COLS - 2; cc++) {
+          if (room.grid && room.grid[rr] && room.grid[rr][cc] === TILE.FLOOR) {
+            const wx = cc * TILE_SIZE + TILE_SIZE / 2;
+            const wy = rr * TILE_SIZE + TILE_SIZE / 2;
+            if (Math.hypot(wx - pl.x, wy - pl.y) >= 62) openSpots.push({ x: wx, y: wy });
+          }
+        }
+      }
+      if (openSpots.length) {
+        const picked = openSpots[Math.floor(Math.random() * openSpots.length)];
+        sx = picked.x;
+        sy = picked.y;
+      }
       const pool = bw.floor === 5 ? ["phantom", "skitter"] : bw.floor === 10 ? ["smiler", "hound"] : ["wretch", "skitter", "smiler"];
       const kind = pool[Math.floor(Math.random() * pool.length)];
       room.enemies.push({
@@ -4540,15 +4584,26 @@ function update(dt) {
       const curTile = room.grid[pr][pc];
       const isElectric = Boolean(state.dungeon.levelConfig.electricWater && !room.safeWater);
       if (curTile === TILE.WATER && isElectric && pl.dashTimer <= 0) {
-        // Level 07 Thalassophobia: Electrified ocean water zaps you & snaps you back to the pier!
-        audio.playElectricZap();
-        spawnParticles(pl.x, pl.y, ["#5cf6ff", "#ffe842", "#ffffff"], 20, 86);
-        pl.x = pl.safeX;
-        pl.y = pl.safeY;
-        damagePlayer(1, "* BZZT! Electrified ocean water! Stick to the platforms or Dash across!");
+        // QoL: SPEED LV3 HYDRO GLIDE grants a brief 0.38s insulated skim grace on LV07 electric water corners!
+        const hasHydro = Boolean(getSkillMods(state).noWaterSlow);
+        if (hasHydro && (pl.electricSkimCooldown || 0) <= 0 && (pl.electricSkimTimer || 0) <= 0) {
+          pl.electricSkimTimer = 0.38;
+          pl.electricSkimCooldown = 1.6;
+          spawnParticles(pl.x, pl.y, ["#7cf6ff", "#ffffff"], 8, 52);
+          spawnPopup(pl.x, pl.y - 14, "HYDRO SKIM!", "#7cf6ff");
+        } else if (!hasHydro || (pl.electricSkimTimer || 0) <= 0) {
+          // Level 07 Thalassophobia: Electrified ocean water zaps you & snaps you cleanly back to safe tile center!
+          audio.playElectricZap();
+          spawnParticles(pl.x, pl.y, ["#5cf6ff", "#ffe842", "#ffffff"], 20, 86);
+          pl.x = pl.safeX;
+          pl.y = pl.safeY;
+          damagePlayer(1, "* BZZT! Electrified ocean water! Stick to the platforms or Dash across!");
+        }
       } else if (curTile === TILE.FLOOR || (curTile === TILE.WATER && !isElectric)) {
-        pl.safeX = pl.x;
-        pl.safeY = pl.y;
+        // Save safe respawn at tile center (prevents 60fps 1px pit-edge bounce loops!)
+        pl.safeX = pc * TILE_SIZE + TILE_SIZE / 2;
+        pl.safeY = pr * TILE_SIZE + TILE_SIZE / 2;
+        if (pl.electricSkimCooldown > 0) pl.electricSkimCooldown = Math.max(0, pl.electricSkimCooldown - dt);
       } else if (curTile === TILE.CRACKED && pl.dashTimer <= 0) {
         const ck = `${pr},${pc}`;
         if (!room.cracks.has(ck)) {
@@ -4557,11 +4612,11 @@ function update(dt) {
           spawnParticles(pc * TILE_SIZE + 12, pr * TILE_SIZE + 12, ["#d8c6a8", "#685848"], 6, 40);
         }
       } else if (curTile === TILE.PITFALL && pl.dashTimer <= 0) {
-        // Fell into an open pitfall!
         audio.playPitfall();
         pl.x = pl.safeX;
         pl.y = pl.safeY;
-        damagePlayer(1, "fell into a pitfall — phase dash [shift] across!");
+        const dashMsg = touchInput.active ? "Fell into a pitfall — tap DASH across!" : "Fell into a pitfall — phase dash [SHIFT] across!";
+        damagePlayer(1, dashMsg);
       }
     }
   }
@@ -5668,7 +5723,10 @@ function update(dt) {
     }
 
     if (room.mode === "sidescroll" && typeof e.patrolMinX === "number") {
-      // Side-scroller catwalk patrol!
+      // Side-scroller catwalk patrol (honors blindTimer from Degauss too!)
+      if (e.blindTimer > 0) {
+        continue;
+      }
       if (e.stunTimer > 0) {
         e.x = Math.max(e.patrolMinX, Math.min(e.patrolMaxX, e.x + e.vx * dt));
         e.vx *= 0.88;
@@ -6281,10 +6339,6 @@ function syncTouchUI() {
       ready = true;
       main = "SAVE!";
       sub = "CHECKPOINT";
-    } else if (room.upgradePedestal && !room.upgradePedestal.collected && Math.hypot(pl.x - room.upgradePedestal.x, pl.y - room.upgradePedestal.y) < 46) {
-      ready = true;
-      main = "UPGRADE!";
-      sub = room.upgradePedestal.name.slice(0, 10);
     } else if (room.rescueDog && !room.rescueDog.rescued && Math.hypot(pl.x - room.rescueDog.x, pl.y - room.rescueDog.y) < 48) {
       ready = true;
       main = "PICK UP!";
@@ -6330,8 +6384,15 @@ function syncTouchUI() {
     btnBezelShop.textContent = canUpgradeShop ? `★ SHOP (${state.meta.tickets}★!)` : `★ SHOP (${state.meta.tickets || 0}★)`;
   }
   if (tBtnPause) {
-    const hasSkillPt = state.skills && state.skills.points > 0;
-    tBtnPause.textContent = hasSkillPt ? "▌▌ PAUSE ▲" : canUpgradeShop ? "▌▌ PAUSE ★" : "▌▌ PAUSE";
+    tBtnPause.textContent = canUpgradeShop ? "▌▌ PAUSE ★" : "▌▌ PAUSE";
+  }
+  // Live Auto-Degauss Readiness Indicator on Mobile PULSE Button!
+  if (btnTouchPulse) {
+    const skmPulse = getSkillMods(state);
+    const coilReady = (pl.battery >= (skmPulse.degaussThreshold || 95) || (pl.maxLightGrace || 0) > 0) && (!state.vcr || (state.vcr.degaussCd || 0) <= 0.05);
+    btnTouchPulse.classList.toggle("coil-ready", coilReady);
+    const pSub = btnTouchPulse.querySelector("span");
+    if (pSub) pSub.textContent = coilReady ? "COIL READY!" : "ATTACK";
   }
   if (state.vcr) {
     const rewReady = (state.vcr.charge || 0) >= 0.99;
@@ -6578,10 +6639,23 @@ function syncSkillBadges() {
   if (btnPauseSkills) {
     btnPauseSkills.textContent = pts > 0 ? `[▲] SKILLS (${pts}!)` : "[▲] SKILLS [K]";
   }
+  const tBtnSkill = document.getElementById("t-btn-skill");
+  if (tBtnSkill) {
+    tBtnSkill.classList.toggle("hidden", pts <= 0);
+    tBtnSkill.textContent = pts > 1 ? `▲ +${pts}` : "▲ SKILL";
+  }
   const mSub = document.getElementById("m-skills-sub");
   if (mSub) {
     mSub.textContent = pts > 0 ? `★ ${pts} POINT${pts === 1 ? "" : "S"} READY!` : `SPD ${sk.ranks.speed} • LIT ${sk.ranks.light} • PLS ${sk.ranks.pulse}`;
   }
+}
+
+const tBtnSkillEl = document.getElementById("t-btn-skill");
+if (tBtnSkillEl) {
+  tBtnSkillEl.addEventListener("click", () => {
+    audio.unlock();
+    if (state.mode === "playing" && !state.dialogPaused && !state.storyCard) openSkillTree();
+  });
 }
 
 function openSkillTree() {
@@ -6780,6 +6854,7 @@ function startFlashbackTape(tapeId, onComplete = null) {
     localStorage.setItem(seenKey, "1");
   } catch {}
   state.intro = { active: true, slides, isFlashback: true, slideIdx: 0, charPos: 0, blipCd: 0, onComplete };
+  if (btnIntroSkip) btnIntroSkip.textContent = "SKIP TAPE >>";
   if (introOverlay) introOverlay.classList.remove("hidden");
   syncTitleOverlayUI();
   syncIntroSlideUI();
@@ -7037,6 +7112,7 @@ if (btnSummaryShop) {
 }
 if (btnSummaryRetry) {
   btnSummaryRetry.addEventListener("click", () => {
+    if ((state.gameOverGrace || 0) > 0) return;
     audio.unlock();
     const wasWin = state.mode === "victory";
     state.mode = "playing";
@@ -7052,6 +7128,7 @@ if (btnSummaryRetry) {
 }
 if (btnSummaryFresh) {
   btnSummaryFresh.addEventListener("click", () => {
+    if ((state.gameOverGrace || 0) > 0) return;
     audio.unlock();
     clearAutoResume();
     state.dailyDate = null;
@@ -7145,16 +7222,16 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
-  if (e.code === "KeyM" && state.mode === "playing" && !state.paused && !state.vhsDraft && !(state.skills && state.skills.open) && !state.shopOpen && !state.archiveOpen) {
+  if (e.code === "KeyM" && state.mode === "playing" && !state.paused && !state.dialogPaused && !state.storyCard && !state.vhsDraft && !(state.skills && state.skills.open) && !state.shopOpen && !state.archiveOpen && !state.wardrobeOpen) {
     toggleFloorMap();
     return;
   }
-  if (e.code === "KeyK" && state.mode === "playing" && !state.paused && !state.vhsDraft && !state.shopOpen && !state.archiveOpen) {
+  if (e.code === "KeyK" && state.mode === "playing" && !state.paused && !state.dialogPaused && !state.storyCard && !state.vhsDraft && !state.shopOpen && !state.archiveOpen && !state.wardrobeOpen) {
     if (state.skills && state.skills.open) closeSkillTree();
     else openSkillTree();
     return;
   }
-  if (state.paused || state.mapOpen || state.archiveOpen || state.shopOpen || (state.skills && state.skills.open)) return;
+  if (state.paused || state.mapOpen || state.archiveOpen || state.shopOpen || state.wardrobeOpen || (state.skills && state.skills.open)) return;
   if (state.dialogPaused && state.subtitle) {
     // Support 1/2/3 keyboard shortcuts for Interactive Dialogue Choices!
     const typingDone = (state.dialogCharPos || 0) >= (state.dialogPlainLen || 0);

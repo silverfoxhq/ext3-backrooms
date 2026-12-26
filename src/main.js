@@ -990,7 +990,7 @@ function applyDialogueChoice(choice) {
     state.storyFlags.defiance += 1;
     awardTickets(5, pl ? pl.x : 156, pl ? pl.y : 120);
     startDialogue([
-      { speaker: "broadcaster", mood: "sinister", tear: 0.7, text: "{shake}OH! A FIERY ONE!!{/} I LOVE it when they fight back—makes the sweeps-week ratings soar! ({gold}+1 DEFIANCE • +5 ★{/})" },
+      { speaker: "broadcaster", mood: "sinister", tear: 0.7, text: "{shake}OH, A FIGHTER!!{/} Love that energy—great for sweeps week! ({gold}+1 DEFIANCE • +5 ★{/})" },
     ]);
     return;
   }
@@ -998,7 +998,7 @@ function applyDialogueChoice(choice) {
     state.storyFlags.sync += 1;
     if (pl) { pl.battery = 100; pl.overchargeTimer = 8.0; }
     startDialogue([
-      { speaker: "broadcaster", mood: "normal", text: "Clever viewer! Each VHS is a slice of 1994—and Milo's waiting up on {cyan}Floor 04{/} if you can keep your light alive! ({cyan}+1 SYNC • 100% OVERCHARGE{/})" },
+      { speaker: "broadcaster", mood: "normal", text: "Smart kid. Every tape's a slice of 1994—and Milo's up on {cyan}Floor 04{/}, if your flashlight holds out. ({cyan}+1 SYNC • FULL LIGHT{/})" },
     ]);
     return;
   }
@@ -1006,7 +1006,7 @@ function applyDialogueChoice(choice) {
     awardTokens(3, pl ? pl.x : 156, pl ? pl.y : 120);
     state.espressoTimer = Math.max(state.espressoTimer || 0, 14);
     startDialogue([
-      { speaker: "broadcaster", mood: "sinister", text: "The strong, silent type? Fine! Have a few arcade tokens on the house—you'll need 'em. ({gold}+3¢ • +SPEED!{/})" },
+      { speaker: "broadcaster", mood: "sinister", text: "Strong, silent type? Cute. Take three tokens—don't spend 'em in one afterlife. ({gold}+3¢ • +SPEED!{/})" },
     ]);
     return;
   }
@@ -1015,7 +1015,7 @@ function applyDialogueChoice(choice) {
     state.dog.treats += 2;
     audio.playDogHappy();
     startDialogue([
-      { speaker: "poodle", mood: "happy", text: "{pink}*PROUD YIP!!*{/} Biscuit puffs out his tiny chest! You pocket {gold}+2 Peanut-Butter Treats{/} and feel unstoppable. ({gold}+1 DEFIANCE{/})" },
+      { speaker: "poodle", mood: "happy", text: "{pink}*FIERCE TINY YIP!*{/} Biscuit puffs his chest out like a lion. ({gold}+2 TREATS • +1 DEFIANCE{/})" },
     ]);
     return;
   }
@@ -1025,7 +1025,7 @@ function applyDialogueChoice(choice) {
     awardTickets(8, state.dog.x, state.dog.y - 10);
     audio.playDogHappy();
     startDialogue([
-      { speaker: "poodle", mood: "happy", text: "Biscuit scratches furiously at a loose floor tile and unearths a hidden stash! ({gold}+4¢ • +8 ★ • +1 SYNC{/})" },
+      { speaker: "poodle", mood: "happy", text: "Biscuit paws up a loose floor tile and grins proudly at a hidden stash! ({gold}+4¢ • +8 ★ • +1 SYNC{/})" },
     ]);
     return;
   }
@@ -1033,8 +1033,8 @@ function applyDialogueChoice(choice) {
     if (pl) { pl.hp = pl.maxHp; pl.sanity = 100; }
     audio.playDrink();
     startDialogue([
-      { speaker: "milo", mood: "normal", text: "I spliced our Bright Oaks home movie onto a blank tape labeled {cyan}EXT3{/}. {red}The Broadcaster{/} latched onto my nostalgia like a magnet—it's scared of being turned off." },
-      { speaker: "milo", mood: "happy", text: "Here—split my last cold Almond Water. See you at the {gold}Floor 05 Terror Hotel{/}! ({mint}FULL HP & SANITY!{/})" },
+      { speaker: "milo", mood: "normal", text: "I dubbed our Bright Oaks summer tape onto {cyan}EXT3{/}. {red}CH-00{/} smelled nostalgia and grabbed on—it's terrified of being turned off." },
+      { speaker: "milo", mood: "happy", text: "Here, split my last cold Almond Water. See you at the {gold}Floor 05 Hotel{/}! ({mint}FULL HP & SANITY!{/})" },
     ]);
     return;
   }
@@ -1044,7 +1044,7 @@ function applyDialogueChoice(choice) {
     state.dog.treats += 2;
     audio.playJackpot();
     startDialogue([
-      { speaker: "milo", mood: "happy", text: "Take everything from my backpack—quarters from the Bright Oaks payphone, arcade tickets, and Biscuit's favorite treats! ({gold}+6¢ • +12 ★ • +2 TREATS{/})" },
+      { speaker: "milo", mood: "happy", text: "Take my whole backpack—payphone quarters, arcade tickets, and Biscuit's stash. ({gold}+6¢ • +12 ★ • +2 TREATS{/})" },
     ]);
     return;
   }
@@ -1055,7 +1055,7 @@ function applyDialogueChoice(choice) {
     audio.playPickup(true);
     spawnConfettiBurst(24);
     startDialogue([
-      { speaker: "milo", mood: "happy", text: "Deal. You, me, and {pink}Biscuit{/}—we're shutting down Channel EXT3 for good! ({pink}+1 MAX HEART • +1 DEFIANCE{/})" },
+      { speaker: "milo", mood: "happy", text: "Deal. You, me, and {pink}Biscuit{/}. Let's pull the plug on this thing. ({pink}+1 MAX HEART • +1 DEFIANCE{/})" },
     ]);
     return;
   }
@@ -1071,7 +1071,7 @@ function applyDialogueChoice(choice) {
     awardTickets(14, pl ? pl.x : 156, pl ? pl.y - 10 : 110);
     state.shake = Math.max(state.shake, 6.0);
     startDialogue([
-      { speaker: "broadcaster", mood: "sinister", tear: 0.85, text: "{shake}{red}HEY!! DO YOU KNOW WHAT A 1994 TRINITRON COSTS?!{/}{/} Fine—take your bounty and go! ({gold}+14 ★ • +6¢ • +1 DEFIANCE{/})" },
+      { speaker: "broadcaster", mood: "sinister", tear: 0.85, text: "{shake}{red}HEY!! DO YOU KNOW WHAT A '94 TRINITRON COSTS?!{/}{/} Take the prize and beat it! ({gold}+14 ★ • +6¢ • +1 DEFIANCE{/})" },
     ]);
     return;
   }
@@ -1085,7 +1085,7 @@ function applyDialogueChoice(choice) {
     state.exitWayfinderDir = computeExitWayfinderDir();
     audio.playPickup(true);
     startDialogue([
-      { speaker: "tape", mood: "normal", text: "You reverse-wire the Broadcaster's antenna! {cyan}ENTIRE FLOOR BLUEPRINT REVEALED{/} on your map + {gold}100% Overcharged Light!{/} ({cyan}+1 SYNC{/})" },
+      { speaker: "tape", mood: "normal", text: "You twist the rabbit ears backward—{cyan}ENTIRE FLOOR MAPPED{/} + {gold}100% Light!{/} ({cyan}+1 SYNC{/})" },
     ]);
     return;
   }
@@ -1097,7 +1097,7 @@ function applyDialogueChoice(choice) {
     if (pl) { pl.battery = 100; pl.sanity = Math.min(100, pl.sanity + 35); }
     audio.playDrink();
     startDialogue([
-      { speaker: "gary", mood: "normal", text: "Look, kid—{red}The Broadcaster{/} showed up in '89 right after we installed the Master Deck on {gold}Floor 20{/}. It can't stand when you break its script. Have a hot coffee on me! ({cyan}100% Light & +35 Sanity{/})" },
+      { speaker: "gary", mood: "normal", text: "{red}CH-00{/} moved in right after we wired the Master Deck on {gold}Floor 20{/}. Hates when you go off-script. Here—burnt coffee on the house. ({cyan}100% Light & +35 Sanity{/})" },
     ]);
     return;
   }

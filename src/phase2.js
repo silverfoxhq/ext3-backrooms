@@ -172,18 +172,18 @@ export function getEvolvingLobbyNote(meta) {
   const hasAnime = Boolean(meta && meta.archive && meta.archive.secrets && meta.archive.secrets.anime_shrine);
   const hasPup = Boolean(meta && meta.archive && meta.archive.secrets && meta.archive.secrets.poodle_rescue);
   if (best >= 20) {
-    return "* MILO'S GOLD STICKY NOTE (LOBBY): \"You broke the Floor 20 Master Lock! Biscuit's dog bed is officially VIP property in Room 1 now.\"";
+    return "* MILO'S NOTE: \"You broke Floor 20! Biscuit's dog bed is officially VIP property in Room 1.\"";
   }
   if (hasAnime) {
-    return "* MILO'S STICKY NOTE: \"Wait—you actually found my secret Evangelion room off Bright Oaks Blvd?! Please do not touch the orange Fanta cooler.\"";
+    return "* MILO'S NOTE: \"Wait—you found my secret Evangelion room off Bright Oaks?! Do NOT drink the orange cooler.\"";
   }
   if (hasPup) {
-    return "* MILO'S STICKY NOTE: \"You found Biscuit on Floor 03! I set up his little blue dog bed right here in the Lobby whenever you start a run.\"";
+    return "* MILO'S NOTE: \"You found Biscuit! Put his little blue dog bed right here in the Lobby for you.\"";
   }
   if (runs >= 2) {
-    return `* MILO'S STICKY NOTE (RUN #${runs + 1}): "Back on Floor 00 again? Don't sweat it—check Bright Oaks Blvd on your way to the Exit TV, and spend your ★ Tickets in the Shop!"`;
+    return `* MILO'S NOTE (TAKE #${runs + 1}): "Back in the Lobby? No sweat—spend your ★ Tickets and try Route 399 south from Bright Oaks!"`;
   }
-  return "* MILO'S STICKY NOTE: \"Welcome to Channel EXT3. Grab 3 VHS Tapes, follow Route 399 south from Bright Oaks Blvd, and keep your crank light charged!\"";
+  return "* MILO'S NOTE: \"Grab 3 VHS Tapes, head south down Route 399 from Bright Oaks, and keep your light charged.\"";
 }
 
 // ===== 3 UNDERTALE-STYLE MID-GAME FLASHBACK TAPES (LV03, LV10, LV20!) =====
@@ -192,36 +192,36 @@ export const FLASHBACK_TAPES = {
     {
       scene: "biscuit_lost",
       tag: "MEMORY REEL // NOVEMBER 1994",
-      text: "The static parts. A tiny black-and-white poodle bolts straight through a glowing blue garage TV—chasing after Milo into the humming yellow dark...",
+      text: "The static parts. One tiny black-and-white poodle leaps straight into a glowing blue garage TV—chasing Milo into the dark...",
     },
     {
       scene: "biscuit_found",
       tag: "MEMORY REEL // BISCUIT FOUND ♥",
-      text: "Milo left a trail of peanut-butter treats hoping someone kind would reach Biscuit first.\nBiscuit wags furiously—his nose can track Milo straight to Floor 04!",
+      text: "Milo left a trail of peanut-butter treats hoping someone kind would find him first.\nBiscuit's tail blurs—he's got Milo's scent on Floor 04!",
     },
   ],
   lv10: [
     {
       scene: "memory_splice",
       tag: "MEMORY REEL // FLOOR 10",
-      text: "Halfway down the spool, the Broadcaster's secret unravels. Bright Oaks Blvd... Navarre Beach... the Terror Hotel...\nCH-00 isn't inventing worlds—it's hoarding 1994 so nobody ever leaves.",
+      text: "Bright Oaks Blvd. Navarre Beach. The Terror Hotel.\nCH-00 isn't making worlds—it's hoarding 1994 so nobody ever leaves.",
     },
     {
       scene: "memory_truth",
-      tag: "MEMORY REEL // MILO IS STILL AWAKE",
-      text: "Through the golden wheat static, Milo's voice breaks through: \"Gary jammed the repeater! Keep climbing to Floor 20—I'm locked inside the Master Deck!\"",
+      tag: "MEMORY REEL // MILO'S VOICE",
+      text: "Through wheat-field static: \"Gary jammed the repeater! Keep pushing to Floor 20—I'm still awake inside the Master Deck!\"",
     },
   ],
   lv20: [
     {
       scene: "finale_1994",
       tag: "MASTER DECK SHATTERED // MILO FREED ★",
-      text: "The Master Tape explodes in blinding cyan-gold phosphor! Static unspools like confetti—and Milo tumbles straight out into Biscuit's ecstatic leaps!",
+      text: "The Master Tape explodes in cyan-gold sparks! Milo tumbles straight out into Biscuit's frantic leaps!",
     },
     {
       scene: "finale_unlock",
-      tag: "ALL 99 CHANNELS OPEN // TRUE CORE ON LV99",
-      text: "The Broadcaster's grip shatters across every floor! Levels 00–99 are now unlocked—dive all the way to Floor 99 to eject CH-00's True Core forever!",
+      tag: "ALL 99 CHANNELS OPEN // LV99 TRUE CORE",
+      text: "The broadcast lock shatters! All 99 floors are now open—hunt CH-00's True Core on Floor 99 to turn it off for good.",
     },
   ],
 };

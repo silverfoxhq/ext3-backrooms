@@ -8,27 +8,27 @@ export const INTRO_SLIDES = [
   {
     id: "culdesac_1994",
     tag: "CHAPTER I // BRIGHT OAKS BLVD, 1994",
-    text: "November 1994. Your friend Milo slid a blank tape into Channel EXT3... and woke up what lives behind the static.",
+    text: "November 1994. Your best friend Milo shoved a blank tape into Channel EXT3... and the TV bit back.",
   },
   {
     id: "broadcaster_rise",
     tag: "CHAPTER II // THE BROADCASTER (CH-00)",
-    text: "A grinning television god reached through the glass and dragged Milo—and his little poodle Biscuit—into the dead broadcast.",
+    text: "A grinning host leaned out of the static and dragged Milo—and his little poodle Biscuit—straight through the glass.",
   },
   {
     id: "infinite_descent",
     tag: "CHAPTER III // 99 FLOORS BELOW",
-    text: "Ninety-nine shifting floors of buzzing yellow halls, drowned towers, and stolen memories. You grabbed a Hazmat Suit and jumped in.",
+    text: "Ninety-nine buzzing floors built out of stolen home movies. You threw on a yellow Hazmat Suit and jumped in after them.",
   },
   {
     id: "light_and_reels",
     tag: "CHAPTER IV // STAY IN THE LIGHT",
-    text: "Crank your flashlight to burn back the dark. Recover 3 Memory Reels per floor to shatter CH-00's signal lock.",
+    text: "Crank your light. Blind the dark. Jam 3 Memory Reels into each Exit TV to blow the channel lock.",
   },
   {
     id: "title_slam",
     tag: "CHANNEL EXT3 // SIGNAL LIVE",
-    text: "Find Biscuit. Save Milo. Unplug the Master Deck on Floor 20.\n\nEXT3 // BACKROOMS 99",
+    text: "Find Biscuit. Save Milo. Pull the plug on Floor 20.\n\nEXT3 // BACKROOMS 99",
   },
 ];
 

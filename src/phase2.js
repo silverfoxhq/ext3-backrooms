@@ -50,38 +50,38 @@ export const GARY_DEALS = [
   {
     id: "heart_tape",
     label: "TRADE 1 HEART → BOOTLEG VHS + 12★",
-    desc: "Gary: \"Look, you got extra hearts. Hand one over and I'll slip you an unlisted Bootleg VHS Draft + 12 Arcade Tickets.\"",
+    desc: "Gary: \"Look, you've got spare pulse to burn. Slide me one Heart and I'll pass you an unlisted Bootleg VHS Draft plus 12 Arcade Tickets under the table.\"",
   },
   {
     id: "sanity_loot",
     label: "TRADE 35 SANITY → 10¢ + 18★",
-    desc: "Gary: \"Who needs calm nerves when you could have ten shiny quarters and eighteen Arcade Tickets?\"",
+    desc: "Gary: \"Peace of mind is overrated. Trade thirty-five points of composure for ten brass quarters and eighteen Arcade Tickets.\"",
   },
   {
     id: "tokens_heart",
     label: "PAY 6¢ → +1 MAX HEART & FULL HEAL",
-    desc: "Gary: \"Found an unopened Async Trauma Kit behind the boiler. Six tokens and it's yours.\"",
+    desc: "Gary: \"Pulled a factory-sealed Async Trauma Kit out from behind Boiler 4. Six tokens, no paperwork.\"",
   },
   {
     id: "free_thermos",
     label: "FREE FACILITIES COFFEE (FULL LIGHT & SANITY)",
-    desc: "Gary: \"Rough floor, huh? Here—on the house. Don't tell HR I'm still down here.\"",
+    desc: "Gary: \"Long floor, huh? Pour yourself a cup—burnt since '94, hits like jumper cables. Don't tell HR.\"",
   },
 ];
 
 export function getGaryGreeting(state) {
   const mods = Object.keys(state.vhsMods || {});
   if (state.dog && state.dog.rescued) {
-    return "* GARY FROM FACILITIES: \"Whoa—you actually found Milo's dog Ruffles?! He used to steal my lunch out of the breakroom.\"";
+    return "* GARY FROM FACILITIES: \"Well I'll be—you actually found Milo's curly menace Ruffles. Stole half my ham-and-Swiss off a clipboard last Tuesday.\"";
   }
   if (mods.includes("clown_cartridge")) {
-    return "* GARY FROM FACILITIES: \"Are you the one launching squeaky rubber ducks at 60 mph down Corridor 4? Respect.\"";
+    return "* GARY FROM FACILITIES: \"So you're the lunatic firing squeaky waterfowl down Corridor 4 at highway speed. Quietly rooting for you.\"";
   }
   if (mods.includes("static_pinball")) {
-    return "* GARY FROM FACILITIES: \"Facilities asked me to write up whoever's bowling swivel chairs into monsters. I lost the clipboard.\"";
+    return "* GARY FROM FACILITIES: \"Facilities ordered me to write up whoever's bowling swivel chairs into monsters. Terrible shame—I lost my pen.\"";
   }
   const fl = state.dungeon ? state.dungeon.floorNum : 0;
-  return `* GARY FROM FACILITIES: "Welcome to Floor ${String(fl).padStart(2, "0")}. I've been on my 15-minute break since 1996. Wanna make a deal?"`;
+  return `* GARY FROM FACILITIES: "Floor ${String(fl).padStart(2, "0")}. Technically been on my fifteen-minute union break since April of '96. Care to barter?"`;
 }
 
 export const HAZMAT_SKINS = [
@@ -172,18 +172,18 @@ export function getEvolvingLobbyNote(meta) {
   const hasAnime = Boolean(meta && meta.archive && meta.archive.secrets && meta.archive.secrets.anime_shrine);
   const hasPup = Boolean(meta && meta.archive && meta.archive.secrets && meta.archive.secrets.poodle_rescue);
   if (best >= 20) {
-    return "* MILO'S NOTE: \"You broke Floor 20! Ruffles's dog bed is officially VIP property in Room 1.\"";
+    return "* MILO'S NOTE: \"You cracked Floor 20 wide open. Ruffles's dog bed in Room 1 is now legally protected landmark property.\"";
   }
   if (hasAnime) {
-    return "* MILO'S NOTE: \"Wait—you found my secret Evangelion room off Bright Oaks?! Do NOT drink the orange cooler.\"";
+    return "* MILO'S NOTE: \"Wait—you found the bootleg Evangelion den behind Bright Oaks?! Whatever you do, don't ask what's in the orange cooler.\"";
   }
   if (hasPup) {
-    return "* MILO'S NOTE: \"You found Ruffles! Put his little blue dog bed right here in the Lobby for you.\"";
+    return "* MILO'S NOTE: \"You brought Ruffles back! Pulled his favorite blue bed straight into the Lobby so he's got home base.\"";
   }
   if (runs >= 2) {
-    return `* MILO'S NOTE (TAKE #${runs + 1}): "Back in the Lobby? No sweat—spend your ★ Tickets and try Route 399 south from Bright Oaks!"`;
+    return `* MILO'S NOTE (TAKE #${runs + 1}): "Dumped back in the Lobby? Shake it off—cash your ★ Tickets and check Route 399 south of Bright Oaks."`;
   }
-  return "* MILO'S NOTE: \"Grab 3 VHS Tapes, head south down Route 399 from Bright Oaks, and keep your light charged.\"";
+  return "* MILO'S NOTE: \"Three VHS Reels crack the Exit TV. Keep your flashlight fed, and trust nothing that smiles from inside glass.\"";
 }
 
 // ===== 3 UNDERTALE-STYLE MID-GAME FLASHBACK TAPES (LV03, LV10, LV20!) =====
@@ -192,36 +192,36 @@ export const FLASHBACK_TAPES = {
     {
       scene: "biscuit_lost",
       tag: "MEMORY REEL // NOVEMBER 1994",
-      text: "The static parts. One tiny curly chocolate-and-white poodle leaps straight into a glowing blue garage TV—chasing Milo into the dark...",
+      text: "The snow parts like curtains. Eleven pounds of curly chocolate-and-white fur vaults straight into a howling garage TV—refusing to let Milo go alone...",
     },
     {
       scene: "biscuit_found",
       tag: "MEMORY REEL // RUFFLES FOUND ♥",
-      text: "Milo left a trail of peanut-butter treats hoping someone kind would find him first.\nRuffles's tail blurs—he's got Milo's scent on Floor 04!",
+      text: "Milo dropped a trail of peanut-butter bones praying someone kind would beat the dark to him.\nRuffles's nose snaps upward—he's got Milo's scent two stairwells up on Floor 04.",
     },
   ],
   lv10: [
     {
       scene: "memory_splice",
       tag: "MEMORY REEL // FLOOR 10",
-      text: "Bright Oaks Blvd. Navarre Beach. The Terror Hotel.\nCH-00 isn't making worlds—it's hoarding 1994 so nobody ever leaves.",
+      text: "Bright Oaks Blvd. Navarre Beach. The Terror Hotel.\nCH-00 isn't inventing worlds—it's hoarding 1994 in amber so nobody ever grows up and walks out.",
     },
     {
       scene: "memory_truth",
       tag: "MEMORY REEL // MILO'S VOICE",
-      text: "Through wheat-field static: \"Gary jammed the repeater! Keep pushing to Floor 20—I'm still awake inside the Master Deck!\"",
+      text: "Through wheat-field hiss: \"Gary jammed the repeater! Keep climbing to Floor 20—I'm still banging on the glass inside the Master Deck!\"",
     },
   ],
   lv20: [
     {
       scene: "finale_1994",
       tag: "MASTER DECK SHATTERED // MILO FREED ★",
-      text: "The Master Tape explodes in cyan-gold sparks! Milo tumbles straight out into Ruffles's frantic leaps!",
+      text: "The Master Tape blows apart in blinding cyan-gold sparks! Milo tumbles straight onto dry floor into Ruffles's airborne tackles!",
     },
     {
       scene: "finale_unlock",
       tag: "ALL 99 CHANNELS OPEN // LV99 TRUE CORE",
-      text: "The broadcast lock shatters! All 99 floors are now open—hunt CH-00's True Core on Floor 99 to turn it off for good.",
+      text: "The broadcast lock snaps clean! All 99 floors stand open—hunt CH-00's True Core on Floor 99 and switch the signal off forever.",
     },
   ],
 };

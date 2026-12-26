@@ -17,17 +17,17 @@ export const CRATE_STYLES = {
 };
 
 export const LOBBY_PA_LINES = [
-  "* [PA INTERCOM] \"Attention wanderers: The damp carpet is damp on purpose. Thank you for cooperating.\"",
-  "* [PA INTERCOM] \"Reminder: Do NOT feed the Bacteria after midnight. Actually, do not feed it ever.\"",
-  "* [PA INTERCOM] \"Lost & Found: One yellow hazmat backpack, three unmarked VHS tapes, and a suspiciously polite poodle.\"",
-  "* [PA INTERCOM] \"Management would like to congratulate Floor 00 on 11,420 consecutive days of buzzing at 60 Hertz.\"",
+  "* [PA INTERCOM] \"Attention wanderers: The carpet is damp by municipal ordinance. Please stop leaving towels.\"",
+  "* [PA INTERCOM] \"Courtesy reminder: Do not make eye contact with the Bacteria, do not name it, and do not offer it your lunch.\"",
+  "* [PA INTERCOM] \"Lost & Found: One yellow parka, three warm cassettes, and an eleven-pound curly poodle demanding peanut butter.\"",
+  "* [PA INTERCOM] \"Management congratulates Floor 00 on 11,420 consecutive days of humming at an unblinking 60 Hertz.\"",
 ];
 
 export const COPIER_MEMOS = [
-  "* [PHOTOCOPIER PRINTS] \"MEMO #404: Gravity in Cubicle Sector B is optional on Tuesdays. Please sign & date.\"",
-  "* [PHOTOCOPIER PRINTS] \"EMPLOYEE OF THE MONTH: THE BACTERIA (100% attendance, never takes lunch breaks).\"",
-  "* [PHOTOCOPIER PRINTS] \"IT NOTICE: Whoever keeps printing 800 copies of 'BUBBA WAS HERE', please refill the cyan toner.\"",
-  "* [PHOTOCOPIER PRINTS] \"HR REMINDER: If an office chair rolls toward you unprompted, hit [SPACE] and assert dominance.\"",
+  "* [PHOTOCOPIER PRINTS] \"MEMO #404: Gravity in Cubicle Sector B is optional on Tuesdays. Initial and return to HR.\"",
+  "* [PHOTOCOPIER PRINTS] \"EMPLOYEE OF THE MONTH: THE BACTERIA (Zero sick days. Never leaves Corridor 4.)\"",
+  "* [PHOTOCOPIER PRINTS] \"IT NOTICE: Whoever printed 800 copies of 'BUBBA WAS HERE' at 3 AM, please order more cyan toner.\"",
+  "* [PHOTOCOPIER PRINTS] \"SAFETY BULLETIN: If an office chair rolls toward you on its own, hit [SPACE] and establish seniority.\"",
 ];
 
 export function computeFloorGrade({ elapsedSec = 90, damageTaken = 0, maxCombo = 0, cratesBroken = 0, secretsFound = 0 }) {

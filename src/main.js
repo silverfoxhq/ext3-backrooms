@@ -938,7 +938,7 @@ function executeGaryDeal(room, g) {
   if (d.id === "heart_tape") {
     if (pl.hp <= 1) {
       audio.playHit(false);
-      startDialogue([{ speaker: "gary", text: "Whoa, you're down to 1 Heart! I'm not taking your last one—grab some {cyan}Almond Water{/} first!" }]);
+      startDialogue([{ speaker: "gary", text: "Easy there—you're running on your last Heart. I'm a facilities guy, not a coroner. Drink some {cyan}Almond Water{/} first." }]);
       return;
     }
     pl.hp -= 1;
@@ -956,11 +956,11 @@ function executeGaryDeal(room, g) {
     addScore(650, g.x, g.y);
     audio.playJackpot();
     spawnConfettiBurst(24);
-    startDialogue([{ speaker: "gary", text: "Nice! Who needs calm nerves when you're rich? ({gold}+10¢{/} & {pink}+18 ★{/}!)" }]);
+    startDialogue([{ speaker: "gary", text: "Pleasure doing business. Sanity's just dead weight anyway—pocket the payout. ({gold}+10¢{/} & {pink}+18 ★{/})" }]);
   } else if (d.id === "tokens_heart") {
     if (state.tokens < 6) {
       audio.playHit(false);
-      startDialogue([{ speaker: "gary", text: `Need {gold}6 Brass Tokens{/} for the Trauma Kit (you have ${state.tokens}¢).` }]);
+      startDialogue([{ speaker: "gary", text: `Trauma Kit runs {gold}6 Brass Tokens{/}. You've got ${state.tokens}¢—go shake a payphone or two.` }]);
       return;
     }
     state.tokens -= 6;
@@ -970,7 +970,7 @@ function executeGaryDeal(room, g) {
     pl.hp = pl.maxHp;
     audio.playPickup(true);
     spawnParticles(pl.x, pl.y, ["#ff5268", "#ffe866", "#ffffff"], 22, 82);
-    startDialogue([{ speaker: "gary", text: "Patched up and reinforced! ({pink}+1 MAX HEART{/} & {mint}FULL HEAL!{/})" }]);
+    startDialogue([{ speaker: "gary", text: "Duct-taped your seams and doubled the lining. Try not to bleed on my wax job. ({pink}+1 MAX HEART{/} & {mint}FULL HEAL{/})" }]);
   } else {
     g.traded = true;
     pl.battery = 100;
@@ -978,7 +978,7 @@ function executeGaryDeal(room, g) {
     pl.sanity = 100;
     audio.playDrink();
     spawnParticles(pl.x, pl.y, ["#ffe268", "#6cf6ff", "#ffffff"], 20, 74);
-    startDialogue([{ speaker: "gary", text: "Facilities dark roast—fresh off the boiler! ({cyan}100% Light & Full Sanity!{/})" }]);
+    startDialogue([{ speaker: "gary", text: "Facilities dark roast—brewed on a hot steam pipe since Tuesday. Wakes the dead. ({cyan}100% Light & Full Sanity{/})" }]);
   }
 }
 
@@ -996,7 +996,7 @@ function applyDialogueChoice(choice) {
     state.storyFlags.defiance += 1;
     awardTickets(5, pl ? pl.x : 156, pl ? pl.y : 120);
     startDialogue([
-      { speaker: "broadcaster", mood: "sinister", tear: 0.7, text: "{shake}OH, A FIGHTER!!{/} Love that energy—great for sweeps week! ({gold}+1 DEFIANCE • +5 ★{/})" },
+      { speaker: "broadcaster", mood: "sinister", tear: 0.7, text: "{shake}OH, THIS ONE BITES BACK!!{/} Sponsors are gonna eat this alive—don't touch that dial! ({gold}+1 DEFIANCE • +5 ★{/})" },
     ]);
     return;
   }
@@ -1004,7 +1004,7 @@ function applyDialogueChoice(choice) {
     state.storyFlags.sync += 1;
     if (pl) { pl.battery = 100; pl.overchargeTimer = 8.0; }
     startDialogue([
-      { speaker: "broadcaster", mood: "normal", text: "Smart kid. Every tape's a slice of 1994—and Milo's up on {cyan}Floor 04{/}, if your flashlight holds out. ({cyan}+1 SYNC • FULL LIGHT{/})" },
+      { speaker: "broadcaster", mood: "normal", text: "Curious little moth. Every floor's a slice of '94—and Milo's pacing the rain up on {cyan}Floor 04{/}, if your battery lasts. ({cyan}+1 SYNC • FULL LIGHT{/})" },
     ]);
     return;
   }
@@ -1012,7 +1012,7 @@ function applyDialogueChoice(choice) {
     awardTokens(3, pl ? pl.x : 156, pl ? pl.y : 120);
     state.espressoTimer = Math.max(state.espressoTimer || 0, 14);
     startDialogue([
-      { speaker: "broadcaster", mood: "sinister", text: "Strong, silent type? Cute. Take three tokens—don't spend 'em in one afterlife. ({gold}+3¢ • +SPEED!{/})" },
+      { speaker: "broadcaster", mood: "sinister", text: "Deadpan? Ooh, brooding cable drama—very '94. Take three tokens for the vending machine, sweetheart. ({gold}+3¢ • +SPEED{/})" },
     ]);
     return;
   }
@@ -1021,7 +1021,7 @@ function applyDialogueChoice(choice) {
     state.dog.treats += 2;
     audio.playDogHappy();
     startDialogue([
-      { speaker: "poodle", mood: "happy", text: "{pink}*FIERCE TINY YIP!*{/} Biscuit puffs his chest out like a lion. ({gold}+2 TREATS • +1 DEFIANCE{/})" },
+      { speaker: "poodle", mood: "happy", text: "{pink}*FIERCE TINY YIP!*{/} Ruffles puffs out his chocolate curls like an eleven-pound lion. ({gold}+2 TREATS • +1 DEFIANCE{/})" },
     ]);
     return;
   }
@@ -1031,7 +1031,7 @@ function applyDialogueChoice(choice) {
     awardTickets(8, state.dog.x, state.dog.y - 10);
     audio.playDogHappy();
     startDialogue([
-      { speaker: "poodle", mood: "happy", text: "Biscuit paws up a loose floor tile and grins proudly at a hidden stash! ({gold}+4¢ • +8 ★ • +1 SYNC{/})" },
+      { speaker: "poodle", mood: "happy", text: "Ruffles pries up a loose floor tile with one snowy paw and sits smugly beside a forgotten stash! ({gold}+4¢ • +8 ★ • +1 SYNC{/})" },
     ]);
     return;
   }
@@ -1039,8 +1039,8 @@ function applyDialogueChoice(choice) {
     if (pl) { pl.hp = pl.maxHp; pl.sanity = 100; }
     audio.playDrink();
     startDialogue([
-      { speaker: "milo", mood: "normal", text: "I dubbed our Bright Oaks summer tape onto {cyan}EXT3{/}. {red}CH-00{/} smelled nostalgia and grabbed on—it's terrified of being turned off." },
-      { speaker: "milo", mood: "happy", text: "Here, split my last cold Almond Water. See you at the {gold}Floor 05 Hotel{/}! ({mint}FULL HP & SANITY!{/})" },
+      { speaker: "milo", mood: "normal", text: "I tried dubbing our Bright Oaks summer tape onto {cyan}EXT3{/}. {red}CH-00{/} smelled real nostalgia and bit down—it's terrified of the power button." },
+      { speaker: "milo", mood: "happy", text: "Here—split my last cold Almond Water. Meet me at the {gold}Floor 05 Hotel{/} before it rewrites the lobby. ({mint}FULL HP & SANITY{/})" },
     ]);
     return;
   }
@@ -1050,7 +1050,7 @@ function applyDialogueChoice(choice) {
     state.dog.treats += 2;
     audio.playJackpot();
     startDialogue([
-      { speaker: "milo", mood: "happy", text: "Take my whole backpack—payphone quarters, arcade tickets, and Biscuit's stash. ({gold}+6¢ • +12 ★ • +2 TREATS{/})" },
+      { speaker: "milo", mood: "happy", text: "Empty my pack—laundromat quarters, prize tickets, and Ruffles's emergency peanut-butter stash. ({gold}+6¢ • +12 ★ • +2 TREATS{/})" },
     ]);
     return;
   }
@@ -1061,7 +1061,7 @@ function applyDialogueChoice(choice) {
     audio.playPickup(true);
     spawnConfettiBurst(24);
     startDialogue([
-      { speaker: "milo", mood: "happy", text: "Deal. You, me, and {pink}Biscuit{/}. Let's pull the plug on this thing. ({pink}+1 MAX HEART • +1 DEFIANCE{/})" },
+      { speaker: "milo", mood: "happy", text: "Deal. You, me, and {pink}Ruffles{/}. Nobody ends up on a rerun shelf tonight. ({pink}+1 MAX HEART • +1 DEFIANCE{/})" },
     ]);
     return;
   }
@@ -1077,7 +1077,7 @@ function applyDialogueChoice(choice) {
     awardTickets(14, pl ? pl.x : 156, pl ? pl.y - 10 : 110);
     state.shake = Math.max(state.shake, 6.0);
     startDialogue([
-      { speaker: "broadcaster", mood: "sinister", tear: 0.85, text: "{shake}{red}HEY!! DO YOU KNOW WHAT A '94 TRINITRON COSTS?!{/}{/} Take the prize and beat it! ({gold}+14 ★ • +6¢ • +1 DEFIANCE{/})" },
+      { speaker: "broadcaster", mood: "sinister", tear: 0.85, text: "{shake}{red}HEY!! DO YOU HAVE ANY IDEA WHAT A '94 TRINITRON COSTS?!{/}{/} That comes out of your prize pool—get off my stage! ({gold}+14 ★ • +6¢ • +1 DEFIANCE{/})" },
     ]);
     return;
   }
@@ -1091,7 +1091,7 @@ function applyDialogueChoice(choice) {
     state.exitWayfinderDir = computeExitWayfinderDir();
     audio.playPickup(true);
     startDialogue([
-      { speaker: "tape", mood: "normal", text: "You twist the rabbit ears backward—{cyan}ENTIRE FLOOR MAPPED{/} + {gold}100% Light!{/} ({cyan}+1 SYNC{/})" },
+      { speaker: "tape", mood: "normal", text: "You bend the rabbit ears backward until CH-00's own telemetry bleeds out—{cyan}ENTIRE FLOOR MAPPED{/} + {gold}100% Light{/}. ({cyan}+1 SYNC{/})" },
     ]);
     return;
   }
@@ -1103,7 +1103,7 @@ function applyDialogueChoice(choice) {
     if (pl) { pl.battery = 100; pl.sanity = Math.min(100, pl.sanity + 35); }
     audio.playDrink();
     startDialogue([
-      { speaker: "gary", mood: "normal", text: "{red}CH-00{/} moved in right after we wired the Master Deck on {gold}Floor 20{/}. Hates when you go off-script. Here—burnt coffee on the house. ({cyan}100% Light & +35 Sanity{/})" },
+      { speaker: "gary", mood: "normal", text: "{red}CH-00{/} moved in the night we powered the Master Deck on {gold}Floor 20{/}. Hates silence, hates ad-libs, hates being turned off. Here—burnt coffee on the house. ({cyan}100% Light & +35 Sanity{/})" },
     ]);
     return;
   }
@@ -1133,7 +1133,7 @@ function getNextFloorTeaser(nextLvl) {
   const teasers = {
     1: "NEXT ▶ LV01 HABITABLE ZONE • ⚠ Skitter Spiders • 🎙 Live Broadcaster Call-In",
     2: "NEXT ▶ LV02 PIPE DREAMS • ⚙ Steam Valves • 🏃 Spring Boots Upgrade!",
-    3: "NEXT ▶ LV03 ELECTRICAL STATION • 🐾 BISCUIT DISTRESS SIGNAL DETECTED!",
+    3: "NEXT ▶ LV03 ELECTRICAL STATION • 🐾 RUFFLES'S SIGNAL DETECTED!",
     4: "NEXT ▶ LV04 ABANDONED OFFICE • 🎙 Milo's Hideout • 🔦 UV Lens Upgrade!",
     5: "NEXT ▶ LV05 TERROR HOTEL • ⚠ CLIMAX BOSS LOCKDOWN • ★ +20 TICKET BOUNTY!",
     6: "NEXT ▶ LV06 LIGHTS OUT • 🔦 Pure Blackout Tension • ⚡ Crank Flashlight Test",
@@ -1787,7 +1787,7 @@ function syncRunSummaryUI() {
     : tapesLeft === 1
     ? `SO CLOSE!! Only 1 VHS away from ${getNextFloorTeaser(curFloor + 1).replace("NEXT ▶ ", "")}`
     : curFloor < 3 && !(state.dog && state.dog.rescued)
-    ? `Biscuit's distress signal is waiting on LV03 — spend ★${state.meta.tickets || 0} Tickets & jump back in!`
+    ? `Ruffles's red star tag is pinging on LV03 — spend ★${state.meta.tickets || 0} Tickets & dive back in!`
     : `TICKET BANK: ★ ${state.meta.tickets || 0} (+${state.runStats.ticketsEarned || 0} ★ EARNED THIS RUN)`;
   if (titleEl) titleEl.textContent = isWin ? "EXT3 // TAPE ESCAPED!" : "EXT3 // SIGNAL LOST";
   if (subEl) subEl.textContent = soCloseHook;
@@ -2030,7 +2030,7 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
     awardTokens(6, tv.x - 8, tv.y);
     awardTickets(14, tv.x + 8, tv.y);
     startDialogue([
-      { speaker: "broadcaster", mood: "sinister", tear: 0.75, text: "{shake}{red}MY DECOY TRINITRON!!{/}{/} You saw right through my little trick, Viewer #09! ({gold}+14 ★ • +6¢ • +1 DEFIANCE{/})" },
+      { speaker: "broadcaster", mood: "sinister", tear: 0.75, text: "{shake}{red}MY DECOY TRINITRON!!{/}{/} That was mahogany-grain laminate, Viewer #09! ({gold}+14 ★ • +6¢ • +1 DEFIANCE{/})" },
     ]);
   }
 
@@ -2544,7 +2544,7 @@ function triggerInteract() {
       startDialogue(getMiloReunionScene(state.dog.rescued, state.storyFlags.defiance));
     } else {
       startDialogue([
-        { speaker: "milo", mood: "happy", text: "Meet me at the {gold}Floor 05 Terror Hotel Exit TV{/} once you grab all 3 Memory Reels—we'll break past CH-00 together!" },
+        { speaker: "milo", mood: "happy", text: "Grab all 3 Memory Reels and meet me at the {gold}Floor 05 Terror Hotel Exit TV{/}—we're kicking CH-00's door off its hinges." },
       ]);
     }
     return;
@@ -2614,9 +2614,9 @@ function triggerInteract() {
       audio.playPickup(true);
       triggerHaptic("rescue");
       spawnPopup(camp.x, camp.y - 18, "⚡ ESPRESSO BOOST!!", "#ffe848");
-      showSubtitle("* M.E.G. BREAKROOM CAMP: You slam a hot Lucky Espresso!\n  +20% Speed for 20s, +1 Heart, Full Sanity, +3¢ & +6 ★!", 5.8, true, "hazmat");
+      showSubtitle("* M.E.G. BREAKROOM CAMP: You down an espresso thick enough to patch drywall.\n  +20% Speed for 20s, +1 Heart, Full Sanity, +3¢ & +6 ★.", 5.8, true, "hazmat");
     } else {
-      showSubtitle("* M.E.G. Camp Lantern hums warmly. Empty espresso pot and a sticky note: \"GOOD LUCK ON FLOOR 02!\"", 4.8, true, "hazmat");
+      showSubtitle("* The camp lantern ticks warmly. Empty carafe, burnt grounds, and a sticky note: \"DON'T BLINK ON FLOOR 02.\"", 4.8, true, "hazmat");
     }
     return;
   }
@@ -2739,7 +2739,7 @@ function triggerInteract() {
     if (hb.dingsLeft <= 0) {
       audio.playUiDenied();
       spawnPopup(hb.x, hb.y - 12, "BELL QUIET", "#d8b4a0");
-      showSubtitle("* The brass concierge bell rests silently. Room service has retired for the century.", 4.4, false, "hazmat");
+      showSubtitle("* The brass concierge bell rests cold and silent. Room service checked out in 1929.", 4.4, false, "hazmat");
       return;
     }
     hb.dingsLeft -= 1;
@@ -2754,16 +2754,16 @@ function triggerInteract() {
     if (hb.dingsLeft === 2) {
       room.pickups.push({ type: "almond", x: hb.x + 18, y: hb.y + 8, collected: false });
       spawnPopup(hb.x, hb.y - 18, "♪ ROOM SERVICE!!", "#ffe866");
-      showSubtitle("* DING!! A velvet-gloved phantom sets a silver cloche on the counter — ice-cold Almond Water, +3¢ & +6 ★!", 5.8, true, "hazmat");
+      showSubtitle("* DING!! A velvet-gloved phantom glides out of the wallpaper and sets down a silver cloche — chilled Almond Water, +3¢ & +6 ★.", 5.8, true, "hazmat");
     } else if (hb.dingsLeft === 1) {
       room.pickups.push({ type: "treat", x: hb.x + 18, y: hb.y + 8, collected: false });
       spawnPopup(hb.x, hb.y - 18, "♪ VIP TREAT!!", "#ffe866");
-      showSubtitle("* DING!! Room service delivers a silver-plated dog biscuit (+3¢ & +6 ★) while 1920s jazz drifts down the hall!", 5.8, true, "hazmat");
+      showSubtitle("* DING!! Room service presents a gourmet peanut-butter bone on a silver saucer (+3¢ & +6 ★) as distant 1920s brass swells.", 5.8, true, "hazmat");
     } else {
       pl.sanity = 100;
       spawnConfettiBurst(26);
       spawnPopup(hb.x, hb.y - 18, "♪ PENTHOUSE TIP!!", "#ff88e8");
-      showSubtitle("* DING!! Final concierge blessing: Full Sanity restored, +3¢ & +6 ★! Enjoy your stay at Terror Hotel.", 5.8, true, "hazmat");
+      showSubtitle("* DING!! Final concierge courtesy: Full Sanity restored, +3¢ & +6 ★. Please do not look under the mattress.", 5.8, true, "hazmat");
     }
     return;
   }
@@ -2864,7 +2864,7 @@ function triggerInteract() {
     if (g.traded) {
       audio.playVoiceBlip("gary");
       startDialogue([
-        { speaker: "gary", text: "All out of deals on this floor, pal. Catch ya two hallways down—and watch out for {red}CH-00's{/} decoy TVs!" },
+        { speaker: "gary", text: "Lunchbox is tapped out on this floor, pal. See you two stairwells down—and kick any TV that bleeds {red}red snow{/}." },
       ]);
       return;
     }
@@ -3051,10 +3051,10 @@ function triggerInteract() {
           triggerHaptic("pickup");
           spawnParticles(sh.coolers.x, sh.coolers.y - 6, ["#ff9228", "#ffe866", "#5ceeff", "#ffffff"], 20, 74);
           spawnPopup(sh.coolers.x, sh.coolers.y - 16, "+1 HEART // LCL!", "#ff9838");
-          showSubtitle("* Ice-cold NERV LCL tank... wait, it's just orange Fanta. (+1 Heart & +25 Sanity)", 4.4, false, "eva01");
+          showSubtitle("* Ice-cold NERV LCL tank... okay, it's definitely flat orange Fanta. Still hits. (+1 Heart & +25 Sanity)", 4.4, false, "eva01");
         } else {
           audio.playAnimeSparkle();
-          showSubtitle("* Empty Fanta cans and a sticky note: \"GET IN THE ROBOT, KID.\"", 3.6, false, "eva01");
+          showSubtitle("* Crushed orange cans and a masking-tape note: \"GET IN THE HAZMAT SUIT, KID.\"", 3.6, false, "eva01");
         }
         return;
       }
@@ -3068,10 +3068,10 @@ function triggerInteract() {
           sh.katanaRack.sharpened = true;
           state.bladeFocusCharges = (state.bladeFocusCharges || 0) + 3;
           spawnPopup(sh.katanaRack.x, sh.katanaRack.y - 16, "⚔ +3 BLADE PULSES!", "#ff78e8");
-          showSubtitle("* While the monsters chased you, you studied the blade. (Next 3 Pulses deal +1 DMG!)", 4.6, false, "eva01");
+          showSubtitle("* While the dark buzzed outside, you studied the mall-kiosk blade. (Next 3 Pulses deal +1 DMG.)", 4.6, false, "eva01");
         } else {
           spawnPopup(sh.katanaRack.x, sh.katanaRack.y - 14, "SHING!!", "#5ceeff");
-          showSubtitle("* Plastic mall-ninja katana. Surprisingly aerodynamic.", 3.2, false, "eva01");
+          showSubtitle("* Hollow stainless steel bought at a 1996 food court. Terrifyingly shiny.", 3.2, false, "eva01");
         }
         return;
       }
@@ -3094,7 +3094,7 @@ function triggerInteract() {
           () => { pl.hp = Math.min(pl.maxHp, pl.hp + 1); pl.sanity = Math.min(100, pl.sanity + 30); spawnPopup(gp.x, gp.y - 18, "★ RAMUNE SODA! +1 HP", "#5ceeff"); return "Capsule popped: Fizzing Ramune Soda! (+1 Heart & +30 Sanity)"; },
           () => { pl.battery = 100; pl.overchargeTimer = 8; awardTokens(3, gp.x, gp.y); spawnPopup(gp.x, gp.y - 18, "★ SHURIKEN! +3¢ LITE", "#ffe848"); return "Capsule popped: Shiny Plastic Shuriken + 3¢ & Full Light!"; },
           () => { awardTickets(8, gp.x, gp.y); spawnPopup(gp.x, gp.y - 18, "★ MECHA DECAL! +8★", "#ff78e8"); return "Capsule popped: Holographic Unit-01 Decal! (+8 Arcade Tickets!)"; },
-          () => { state.dog.treats += 2; spawnPopup(gp.x, gp.y - 18, "★ ONIGIRI! +2 TREATS", "#74ff9e"); return "Capsule popped: Tuna Rice Balls—Biscuit's favorite! (+2 Treats)"; },
+          () => { state.dog.treats += 2; spawnPopup(gp.x, gp.y - 18, "★ ONIGIRI! +2 TREATS", "#74ff9e"); return "Capsule popped: Tuna Rice Balls—Ruffles's weakness! (+2 Treats)"; },
         ];
         const msg = prizes[(gp.spins + (sh.floorNum || 0)) % prizes.length]();
         pushHypeTicker(state, `★ ANIME GACHA: ${msg}`, "#ff88e8", 3.4);
@@ -3106,9 +3106,9 @@ function triggerInteract() {
         audio.playAnimeSparkle();
         spawnParticles(sc.x, sc.y + 6, ["#ff78e8", "#ffe848", "#ffffff"], 14, 64);
         const lines = [
-          "* Wall Scroll #1: \"Notice me, Hazmat-senpai!! ♥\" (It's laminated.)",
-          "* Wall Scroll #2: \"EVA-00 // Pilot's note: Do not lose your flashlight in the dark.\"",
-          "* Wall Scroll #3: \"BAKA!!\" — Someone taped a 1997 Anime Club flyer to the corner.",
+          "* Wall Scroll #1: \"Notice me, Hazmat-senpai!! ♥\" (Someone laminated it against fluorescent moisture.)",
+          "* Wall Scroll #2: \"EVA-00 // Field Reminder: Never let your dynamo go dry in the blackout.\"",
+          "* Wall Scroll #3: \"BAKA!!\" — Corner pinned down with a 1997 Anime Club meeting flyer.",
         ];
         spawnPopup(sc.x, sc.y + 12, sc.tag, "#ff9ce8");
         if (!sh.otakuSynced && sh.scrolls.every((s) => s.inspected)) {
@@ -3138,9 +3138,9 @@ function triggerInteract() {
           showSubtitle("* 6-ft EVA-01 cutout & 8-bit 'Cruel Angel's Thesis' blasting from nowhere! (+15 Sanity, +3¢, +6 ★)", 4.6, false, "eva01");
         } else {
           const quips = [
-            "* EVA-01 stares into your visor. Sync Rate: 400%.",
-            "* Someone left bootleg 1997 VHS tapes labeled 'RAW — NO SUBS — GOOD LUCK.'",
-            "* A tiny speaker behind the cutout refuses to stop playing 8-bit synth.",
+            "* EVA-01 judges your posture from cardboard eternity. Sync Rate: 400%.",
+            "* A milk crate of bootleg '97 fansubs labeled 'RAW — NO SUBS — PRAY.'",
+            "* Somewhere behind the foamboard, an 8-bit synth refuses to run out of batteries.",
           ];
           sh.quipIdx = ((sh.quipIdx || 0) + 1) % quips.length;
           showSubtitle(quips[sh.quipIdx], 3.8, false, "eva01");
@@ -3686,9 +3686,9 @@ function triggerInteract() {
     const vipRank = (state.meta.ranks && state.meta.ranks.good_boy_vip) || 0;
     if (Math.random() < (0.32 + vipRank * 0.22)) {
       awardTokens(1 + (vipRank >= 2 ? 1 : 0), dog.x + 10, dog.y - 4);
-      showSubtitle("* You pet your miniature poodle! They do a tiny spin and kick up shiny Brass Tokens!", 4.2, false);
+      showSubtitle("* You ruffle Ruffles's chocolate curls! He does an outraged happy spin and kicks up stray Brass Tokens.", 4.2, false);
     } else {
-      showSubtitle("* You pet your miniature poodle! (+6 Sanity — 10/10 good dog.)", 3.6, false);
+      showSubtitle("* You scratch behind Ruffles's curly ears. His red star tag jingles softly. (+6 Sanity — eleven pounds of pure nerve.)", 3.6, false);
     }
     return;
   }
@@ -8535,7 +8535,7 @@ if (preview) {
   } else if (preview === "storylog") {
     state.tutorial.active = false;
     logStoryEntry("VHS TRACK 01: \"Wait—did you just walk through Bright Oaks Boulevard?!\"", "hazmat");
-    logStoryEntry("* MILO'S LOG #01: My dog Biscuit bolted into Floor 03. Keep any mysterious treats you find!", "poodle");
+    logStoryEntry("* MILO'S LOG #01: Ruffles bolted straight down into Floor 03. Keep any peanut-butter treats you find!", "poodle");
     logStoryEntry("* The Hoodie Kid's pet bear stares straight into your soul and rips a massive BRAAAP!!", "bear");
     openArchive("log");
   } else if (preview === "gary") {
@@ -8628,7 +8628,7 @@ if (preview) {
       state.player.y = tRoom.teslaCoil.y + 8;
     }
     state.tutorial.active = false;
-    showSubtitle("* LV03 ELECTRICAL STATION: Tesla Arc Coils stun every entity in the room + Biscuit's glowing pawprint trail!", 6.5, true, "poodle");
+    showSubtitle("* LV03 ELECTRICAL STATION: Tesla Arc Coils stun every entity in the room + Ruffles's glowing pawprint trail!", 6.5, true, "poodle");
   } else if (preview === "copier_rain") {
     const cRoom = [...state.dungeon.rooms.values()].find((r) => r.copier) || state.currentRoom;
     cRoom.visited = true;

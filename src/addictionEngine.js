@@ -16,11 +16,11 @@ const BEST_VIEWERS_KEY = "ext3_best_viewers_v1";
 
 const RATINGS_TIERS = [
   { min: 0,     grade: "D",  label: "PUBLIC ACCESS",  color: "#9aa8b8", hype: null },
-  { min: 1200,  grade: "C",  label: "LATE NIGHT",     color: "#74ff9e", hype: "CH-00: \"Hey, a few insomniacs just tuned in!\"" },
-  { min: 3500,  grade: "B",  label: "CABLE HIT",      color: "#5ceeff", hype: "CH-00: \"Not bad, #09! Sponsors are calling!\"" },
-  { min: 8000,  grade: "A",  label: "SWEEPS HIT!",    color: "#ffe848", hype: "CH-00: \"RATINGS SPIKING!! KEEP SMASHING!\"" },
-  { min: 16000, grade: "S",  label: "MUST-SEE TV!",   color: "#ff72c8", hype: "CH-00: \"WE'RE BEATING SEINFELD AT 9PM!!\"" },
-  { min: 30000, grade: "S+", label: "PRIME TIME!!",   color: "#ff4868", hype: "CH-00: \"99% SHARE!! 1994 BROADCAST LEGEND!!\"" },
+  { min: 1200,  grade: "C",  label: "LATE NIGHT",     color: "#74ff9e", hype: "CH-00: \"Look at that—three insomniacs just stopped flipping!\"" },
+  { min: 3500,  grade: "B",  label: "CABLE HIT",      color: "#5ceeff", hype: "CH-00: \"Not half bad, #09! Mattresses and car lots are calling!\"" },
+  { min: 8000,  grade: "A",  label: "SWEEPS HIT!",    color: "#ffe848", hype: "CH-00: \"NEEDLES IN THE RED!! GIVE 'EM CHAIRS, KID!!\"" },
+  { min: 16000, grade: "S",  label: "MUST-SEE TV!",   color: "#ff72c8", hype: "CH-00: \"WE'RE CRUSHING SEINFELD AT 9 PM!! DON'T DIE NOW!!\"" },
+  { min: 30000, grade: "S+", label: "PRIME TIME!!",   color: "#ff4868", hype: "CH-00: \"99% HOUSEHOLD SHARE!! PURE 1994 GOLD!!\"" },
 ];
 
 function loadBestViewers() {

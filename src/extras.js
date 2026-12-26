@@ -9,7 +9,7 @@ export const ERGO_KEY = "ext3_ergo_v1";
 export const ARCHIVE_SECRETS = [
   { id: "bright_oaks", name: "BRIGHT OAKS BLVD", tag: "LV00 SAFE", desc: "A suburban cul-de-sac with riderless bikes, four wild neighbors, a farting pet bear, and goats in the woods." },
   { id: "anime_shrine", name: "ANIME DEN // EVA-01", tag: "LV00 SECRET", desc: "Hidden room off Bright Oaks Blvd stuffed with neon waifu scrolls, a 6-ft Evangelion cutout, and orange LCL Fanta." },
-  { id: "poodle_rescue", name: "MINIATURE POODLE", tag: "LV03 COMPANION", desc: "Rescued the shivering black-and-white runt! Follows you across every floor, glows in the dark, and swims!" },
+  { id: "poodle_rescue", name: "RUFFLES ♥", tag: "LV03 COMPANION", desc: "Rescued Milo's fearless curly chocolate-and-white poodle! Follows you across every floor, glows in the dark, and swims!" },
   { id: "navarre_beach", name: "NAVARRE BEACH, FL", tag: "LV07 SET-PIECE", desc: "White sugar sand, wooden fishing pier, and emerald Florida water where you swim under the causeway bridge." },
   { id: "boss_05", name: "HOTEL AMBUSH", tag: "LV05 CLIMAX", desc: "Survived the Terror Hotel Signal Lockdown on Floor 05!" },
   { id: "boss_10", name: "HARVEST STORM", tag: "LV10 CLIMAX", desc: "Survived the Bumper Crop Static Storm on Floor 10!" },

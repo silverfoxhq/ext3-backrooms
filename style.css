@@ -4389,3 +4389,319 @@ body.touch-mode .t-util {
     font-size: 8.5px;
   }
 }
+
+
+/* ============================================================================
+   BACKROOMED — GOTY GRAPHIC-NOVEL INK × 1994 VHS EDITORIAL UI OVERHAUL
+   Replaces generic stacked dark modal cards with sharp angled comic-ink plates,
+   asymmetric key-art framing, high-contrast ivory/obsidian/crimson/cyan theory!
+   ============================================================================ */
+
+/* 1. TITLE SCREEN — Full-Bleed Graphic-Novel Key-Art Sleeve */
+#title-overlay {
+  background: radial-gradient(circle at 50% 30%, rgba(16, 12, 30, 0.78), rgba(4, 3, 9, 0.94)) !important;
+  backdrop-filter: blur(6px) !important;
+}
+
+.title-card.goty-title {
+  padding: 0 !important;
+  overflow: hidden !important;
+  background: #0b0914 !important;
+  border: 2.5px solid #f2e5c6 !important;
+  border-radius: 0 !important;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)) !important;
+  box-shadow: 7px 7px 0 #ff3248, -4px -4px 0 rgba(58, 232, 255, 0.45), 0 24px 60px rgba(0, 0, 0, 0.9) !important;
+  max-width: 440px !important;
+  width: min(92%, 440px) !important;
+}
+.title-card.goty-title::before,
+.title-card.goty-title::after {
+  display: none !important;
+}
+
+.title-hero-banner {
+  position: relative;
+  width: 100%;
+  height: 176px;
+  overflow: hidden;
+  background: #080710;
+  border-bottom: 3px solid #f2e5c6;
+  clip-path: polygon(0 0, 100% 0, 100% 88%, 0 100%);
+}
+.title-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 45%;
+  filter: contrast(1.08) saturate(1.12);
+  transform: scale(1.03);
+}
+.title-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(8, 6, 16, 0.22) 0%, rgba(8, 6, 16, 0.35) 52%, rgba(9, 7, 18, 0.95) 100%),
+    repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0 1px, transparent 1px 3px);
+}
+.title-hero-banner .title-badge {
+  position: absolute !important;
+  top: 10px;
+  left: 12px;
+  margin: 0 !important;
+  background: #f2e5c6 !important;
+  color: #0b0914 !important;
+  border: 2px solid #08070f !important;
+  border-radius: 0 !important;
+  font-size: 9px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.14em !important;
+  padding: 3px 8px !important;
+  transform: skewX(-8deg);
+  box-shadow: 3px 3px 0 #ff3248 !important;
+}
+.title-hero-banner .title-logo {
+  position: absolute !important;
+  bottom: 14px;
+  left: 0;
+  right: 0;
+  margin: 0 !important;
+  font-family: "Silkscreen", monospace !important;
+  font-size: clamp(24px, 6.2vw, 34px) !important;
+  letter-spacing: 0.06em !important;
+  color: #f7edd4 !important;
+  text-shadow: 3px 3px 0 #ff3248, -2px -2px 0 #3aeaff, 0 6px 18px rgba(0, 0, 0, 0.95) !important;
+  transform: rotate(-1.5deg);
+}
+
+.title-body {
+  padding: 12px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.title-body .title-sub {
+  font-size: 9.5px !important;
+  letter-spacing: 0.14em !important;
+  color: #8eeeff !important;
+  margin: 0 !important;
+  text-align: center;
+}
+.title-body .title-resume-note {
+  background: rgba(242, 229, 198, 0.1) !important;
+  border: 1.5px solid rgba(242, 229, 198, 0.45) !important;
+  border-left: 4px solid #48f0ff !important;
+  border-radius: 0 !important;
+  color: #f5ebd4 !important;
+  font-size: 9.5px !important;
+  padding: 5px 9px !important;
+}
+.title-body .title-btn-primary {
+  background: linear-gradient(135deg, #f5be32 0%, #e88e1c 100%) !important;
+  color: #0b0914 !important;
+  border: 2px solid #08070f !important;
+  border-radius: 0 !important;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%) !important;
+  font-family: "Silkscreen", monospace !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em !important;
+  padding: 12px 14px !important;
+  box-shadow: 4px 4px 0 #ff3248 !important;
+  transition: transform 0.12s ease, filter 0.12s ease !important;
+}
+.title-body .title-btn-primary:hover,
+.title-body .title-btn-primary:active {
+  transform: translate(-1px, -1px) !important;
+  filter: brightness(1.08) !important;
+}
+.title-body .title-btn-daily,
+.title-body .title-btn {
+  background: #141122 !important;
+  color: #f2e6ca !important;
+  border: 1.5px solid rgba(242, 230, 202, 0.42) !important;
+  border-radius: 0 !important;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%) !important;
+  font-size: 10px !important;
+  letter-spacing: 0.06em !important;
+  padding: 8px 8px !important;
+  box-shadow: 2px 2px 0 rgba(58, 234, 255, 0.35) !important;
+}
+.title-body .title-btn-daily {
+  border-color: #46eeff !important;
+  color: #9bf6ff !important;
+}
+.title-body .title-row {
+  display: flex !important;
+  gap: 8px !important;
+}
+.title-body .title-row > button {
+  flex: 1 1 0 !important;
+}
+.title-util-dock {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.title-util-dock .title-btn {
+  padding: 7px 4px !important;
+  font-size: 9px !important;
+  text-align: center;
+}
+.pause-card .pause-quick-bar {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)) !important;
+  gap: 6px !important;
+}
+
+/* 2. PAUSE MENUS (DESKTOP & MOBILE) — Graphic-Novel Ink Field Dossier (ZERO generic dark pill cards!) */
+#pause-overlay {
+  background: rgba(5, 4, 12, 0.86) !important;
+  backdrop-filter: blur(8px) !important;
+}
+.pause-card.vhs-chassis,
+.pause-mobile-card.vhs-chassis {
+  background:
+    linear-gradient(160deg, #100d1c 0%, #090811 100%) !important;
+  border: 2.5px solid #f2e5c6 !important;
+  border-radius: 0 !important;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)) !important;
+  box-shadow: 6px 6px 0 #ff3248, -3px -3px 0 rgba(68, 238, 255, 0.4) !important;
+  padding: 0 14px 14px !important;
+}
+.pause-card.vhs-chassis::before,
+.pause-card.vhs-chassis::after,
+.pause-mobile-card.vhs-chassis::before,
+.pause-mobile-card.vhs-chassis::after {
+  display: none !important;
+}
+.pause-card .vhs-tape-strip,
+.pause-mobile-card .vhs-tape-strip {
+  margin: 0 -14px 12px -14px !important;
+  padding: 7px 14px !important;
+  background: #f2e5c6 !important;
+  color: #0b0914 !important;
+  border-bottom: 3px solid #ff3248 !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.12em !important;
+}
+.pause-card .vhs-strip-left,
+.pause-card .vhs-strip-right,
+.pause-mobile-card .vhs-strip-left,
+.pause-mobile-card .vhs-strip-right {
+  color: #0b0914 !important;
+  text-shadow: none !important;
+}
+.pause-card .pause-title,
+.pause-mobile-card .pause-title {
+  font-family: "Silkscreen", monospace !important;
+  color: #f7edd4 !important;
+  text-shadow: 2.5px 2.5px 0 #ff3248, -1.5px -1.5px 0 #3eeeff !important;
+  letter-spacing: 0.06em !important;
+}
+.pause-card .pause-sub,
+.pause-mobile-card .pause-sub {
+  color: #8eeeff !important;
+  font-size: 10px !important;
+  letter-spacing: 0.08em !important;
+}
+.pause-card .vcr-key,
+.pause-mobile-card .vcr-key {
+  background: linear-gradient(135deg, #f5be32 0%, #e88e1c 100%) !important;
+  color: #0b0914 !important;
+  border: 2px solid #08070f !important;
+  border-radius: 0 !important;
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%) !important;
+  box-shadow: 3px 3px 0 #ff3248 !important;
+  font-weight: 800 !important;
+}
+.pause-card .pause-tile,
+.pause-mobile-card .pm-tile {
+  background: #151224 !important;
+  border: 1.5px solid rgba(242, 229, 198, 0.45) !important;
+  border-left: 4px solid #48f0ff !important;
+  border-radius: 0 !important;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.65) !important;
+  color: #f4ead2 !important;
+}
+.pause-card .pause-tile.tile-gold,
+.pause-mobile-card .pm-tile.tile-gold {
+  border-left-color: #f5be32 !important;
+  background: linear-gradient(135deg, #211912 0%, #14101c 100%) !important;
+}
+.pause-card .pause-tile.tile-crimson,
+.pause-mobile-card .pm-tile.tile-crimson {
+  border-left-color: #ff3b52 !important;
+  background: linear-gradient(135deg, #24101a 0%, #14101c 100%) !important;
+}
+.pause-card .pause-tile.tile-paper,
+.pause-mobile-card .pm-tile.tile-paper {
+  border-left-color: #f2e5c6 !important;
+}
+.pause-mobile-card .pm-tabs {
+  background: #080710 !important;
+  border: 1.5px solid rgba(242, 229, 198, 0.35) !important;
+  border-radius: 0 !important;
+  padding: 3px !important;
+}
+.pause-mobile-card .pm-tab {
+  border-radius: 0 !important;
+  font-weight: 700 !important;
+}
+.pause-mobile-card .pm-tab.active {
+  background: #f2e5c6 !important;
+  color: #0b0914 !important;
+  border-color: transparent !important;
+}
+.pause-card .pause-section,
+.pause-mobile-card .pm-panel {
+  background: rgba(8, 7, 16, 0.78) !important;
+  border: 1.5px solid rgba(242, 229, 198, 0.25) !important;
+  border-radius: 0 !important;
+}
+.pause-card .pause-footer-clean button,
+.pause-mobile-card .pm-setting-btn,
+.pause-mobile-card .pm-foot-btn {
+  border-radius: 0 !important;
+  border: 1.5px solid rgba(242, 229, 198, 0.38) !important;
+  background: #141122 !important;
+  color: #f2e6ca !important;
+}
+.pause-card .danger-btn,
+.pause-mobile-card .pm-foot-btn.danger-btn {
+  background: #36101b !important;
+  border-color: #ff3b52 !important;
+  color: #ffd8de !important;
+  box-shadow: 2px 2px 0 #ff3248 !important;
+}
+
+/* 3. INTRO CUTSCENE BOX — Stark Graphic-Novel Letterbox Frame */
+.intro-box {
+  background: #0a0812 !important;
+  border: 2.5px solid #f2e5c6 !important;
+  border-radius: 0 !important;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)) !important;
+  box-shadow: 6px 6px 0 #ff3248, -3px -3px 0 rgba(68, 238, 255, 0.45) !important;
+}
+.intro-box::before,
+.intro-box::after {
+  display: none !important;
+}
+#intro-canvas {
+  border: 2px solid #f2e5c6 !important;
+  border-radius: 0 !important;
+}
+.intro-text {
+  background: #120f1e !important;
+  border: 1.5px solid rgba(242, 229, 198, 0.35) !important;
+  border-left: 4px solid #f5be32 !important;
+  border-radius: 0 !important;
+  color: #f6ecd4 !important;
+}
+.intro-skip-btn {
+  background: #f2e5c6 !important;
+  color: #0b0914 !important;
+  border: 2px solid #08070f !important;
+  border-radius: 0 !important;
+  box-shadow: 2px 2px 0 #ff3248 !important;
+  font-weight: 800 !important;
+}

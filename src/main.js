@@ -326,7 +326,7 @@ const state = {
   drawPlayerInThisRoom: true,
   sanityTickCd: 0,
   tutorial: {
-    active: true,
+    active: false, // Discovery-first opening: never clutter Floor 00 with blocking tutorial banners!
     stepIdx: 0,
     completeFlash: 0,
     moveDist: 0,
@@ -794,8 +794,12 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
   state.floorMetrics = { elapsed: 0, damage: 0, crates: 0, maxCombo: 0, secrets: 0, sinceTape: 0 };
   audio.setEvaChiptune(false);
   audio.setSiloAmbience(false);
+  audio.setFloor(clamped);
   audio.setTheme(cfg.theme, cfg.musicPitchShift);
-  showSubtitle(cfg.whisper, 5.8, false);
+  // Keep Floor 00 opening uncluttered & discovery-first (no instant popup banner blocking Room 1!)
+  if (clamped > 0) {
+    showSubtitle(cfg.whisper, 5.2, false);
+  }
 }
 
 function triggerHaptic(kind) {

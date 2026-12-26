@@ -1,752 +1,545 @@
-// EXT3 // BACKROOMS 99 — CRISP 32-BIT INDIE PIXEL ART SPRITE BAKERY (Option #1: Eastward / HLD × Riso Chromatic Rim)
-// Pure integer pixel-grid sprites with deep dark outlines, moody 3-tone pixel shading, taller grounded silhouettes,
-// and subtle cobalt-cyan / vermilion-orange chromatic rim accents inspired by 1994 CRT phosphors & risograph grain.
+// BACKROOMED — COMPACT BOLD ANGULAR INK & CEL-SHADED SPRITE BAKERY (#3 Hades/Darkest Dungeon × #1 Detail × #2 Gritty Rim)
+// Sharp faceted polygons, heavy pure-black comic-ink shadow halves, blazing cyan/amber/crimson rim-light slashes,
+// compact room-fitting proportions, and zero soft round cartoon blobs!
 
-function makePx(logicalW, logicalH, pxScale = 2) {
+function makeInk(logicalW, logicalH) {
+  const S = 3; // Crisp 3x supersampled razor-sharp angular ink lines!
   const c = document.createElement("canvas");
-  c.width = logicalW * pxScale;
-  c.height = logicalH * pxScale;
+  c.width = logicalW * S;
+  c.height = logicalH * S;
   c.logicalW = logicalW;
   c.logicalH = logicalH;
   const ctx = c.getContext("2d");
-  ctx.imageSmoothingEnabled = false;
-  return { c, ctx, s: pxScale };
+  ctx.scale(S, S);
+  ctx.lineJoin = "miter";
+  ctx.lineCap = "square";
+  return { c, ctx };
 }
 
-function pxShadow(ctx, s, x, y, w, h, color = "rgba(6, 8, 16, 0.62)") {
-  ctx.fillStyle = color;
-  ctx.fillRect(Math.round(x * s), Math.round(y * s), Math.round(w * s), Math.round(h * s));
-  ctx.fillRect(Math.round((x + 1) * s), Math.round((y - 1) * s), Math.round((w - 2) * s), Math.round((h + 2) * s));
+function poly(ctx, pts, fill, stroke = null, lw = 1.2) {
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    if (i === 0) ctx.moveTo(pts[i][0], pts[i][1]);
+    else ctx.lineTo(pts[i][0], pts[i][1]);
+  }
+  ctx.closePath();
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lw;
+    ctx.stroke();
+  }
 }
 
-// Draws an ASCII pixel-art bitmap onto a makePx canvas at exact integer pixel coordinates!
-// Optionally adds a 1-pixel riso/CRT chromatic rim-split (cobalt left, vermilion right) on silhouette edges!
-function blitPx(ctx, s, ox, oy, rows, pal, cell = 1, chromaRim = true) {
-  const h = rows.length;
-  const w = rows[0] ? rows[0].length : 0;
-  const solid = (r, c) => r >= 0 && r < h && c >= 0 && c < w && rows[r][c] !== "." && rows[r][c] !== " ";
-
-  if (chromaRim) {
-    // Subtle 1px risograph chromatic prism bleed (cobalt left/top, warm vermilion right)
-    for (let r = 0; r < h; r++) {
-      for (let c = 0; c < w; c++) {
-        if (!solid(r, c)) continue;
-        if (!solid(r, c - 1)) {
-          ctx.fillStyle = "rgba(56, 224, 255, 0.34)";
-          ctx.fillRect(Math.round((ox + (c - 0.5) * cell) * s), Math.round((oy + r * cell) * s), Math.max(1, Math.round(cell * s * 0.6)), Math.round(cell * s));
-        }
-        if (!solid(r, c + 1)) {
-          ctx.fillStyle = "rgba(255, 86, 48, 0.28)";
-          ctx.fillRect(Math.round((ox + (c + 0.9) * cell) * s), Math.round((oy + r * cell) * s), Math.max(1, Math.round(cell * s * 0.6)), Math.round(cell * s));
-        }
-      }
-    }
-  }
-
-  for (let r = 0; r < h; r++) {
-    const row = rows[r];
-    for (let c = 0; c < row.length; c++) {
-      const ch = row[c];
-      if (ch === "." || ch === " ") continue;
-      const col = pal[ch];
-      if (!col) continue;
-      ctx.fillStyle = col;
-      ctx.fillRect(Math.round((ox + c * cell) * s), Math.round((oy + r * cell) * s), Math.round(cell * s), Math.round(cell * s));
-    }
-  }
+function inkShadow(ctx, cx, cy, rx, ry, col = "rgba(5, 4, 12, 0.72)") {
+  // Sharp angular ground shadow (faceted octagon instead of soft blurry oval!)
+  poly(ctx, [
+    [cx - rx, cy],
+    [cx - rx * 0.65, cy - ry],
+    [cx + rx * 0.65, cy - ry],
+    [cx + rx, cy],
+    [cx + rx * 0.65, cy + ry],
+    [cx - rx * 0.65, cy + ry],
+  ], col);
 }
 
 // =========================================================================
-// 1. HERO: CRISP 32-BIT PIXEL HAZMAT EXPLORER (4 DIRECTIONS × 3 FRAMES)
+// 1. HERO: COMPACT HADES-STYLE ANGULAR HOODED PARKA EXPLORER (26x30)
 // =========================================================================
 export function buildHDPlayer(frameIdx = 0, dir = "down") {
-  const { c, ctx, s } = makePx(36, 40, 2);
-  const bob = frameIdx === 1 ? -1 : 0;
-  pxShadow(ctx, s, 10, 35, 16, 3);
+  const { c, ctx } = makeInk(26, 30);
+  const bob = frameIdx === 1 ? -0.9 : frameIdx === 2 ? 0.4 : 0;
+  const stride = frameIdx === 1 ? -1.4 : frameIdx === 2 ? 1.4 : 0;
 
-  const pal = {
-    o: "#090b12",
-    y: "#d99b26", // weathered industrial ochre-yellow
-    Y: "#ffe066", // bright top highlight
-    d: "#8f5714", // deep fabric fold shadow
-    k: "#1a202e", // dark tactical slate
-    K: "#3b4b64", // boot / pack steel highlight
-    c: "#3ce8ff", // blazing CRT cyan visor
-    g: "#d6fcff", // visor specular glint
-    r: "#e83b4a", // crimson cuff / tape detail
-    b: "#4c3626", // pack strap / glove leather
-    l: "#fff3b0", // flashlight beam lens
+  inkShadow(ctx, 13, 27.6, 7.6, 2.2);
+
+  // Subtle angular chromatic rim slash behind silhouette (cobalt left, vermilion right)
+  poly(ctx, [[6.2, 12 + bob], [12.5, 2.5 + bob], [18.2, 12 + bob], [19.6, 24 + bob], [6.4, 24 + bob]], "rgba(48, 224, 255, 0.22)");
+
+  // Heavy angular tactical boots with crimson cuff tape
+  const drawBoot = (bx, by) => {
+    poly(ctx, [[bx, by], [bx + 3.6, by], [bx + 4.1, by + 4.8], [bx - 0.5, by + 4.8]], "#181d2c", "#06070c", 1.1);
+    poly(ctx, [[bx + 0.3, by + 0.2], [bx + 1.8, by + 0.2], [bx + 1.6, by + 3.8], [bx + 0.1, by + 3.8]], "#344460");
+    ctx.fillStyle = "#e8384a";
+    ctx.fillRect(bx - 0.2, by - 0.4, 4.0, 1.2);
   };
+  drawBoot(8.2, 22.8 + stride * 0.5);
+  drawBoot(14.1, 22.8 - stride * 0.5);
 
-  let rows;
-  if (dir === "up") {
-    const legA = frameIdx === 1 ? "...okko..oko.." : frameIdx === 2 ? "..oko..okko..." : "...okko.okko..";
-    const legB = frameIdx === 1 ? "...orro..oro.." : frameIdx === 2 ? "..oro..orro..." : "...orro.orro..";
-    rows = [
-      "....oooooo....",
-      "...oYYYYYYo...",
-      "..oYyyyyyyYo..",
-      "..oyyyyyyyyo..",
-      "..oyydyyydyo..",
-      "...ooddddoo...",
-      "..ooykKKkyoo..",
-      ".oboykcckyobo.",
-      ".oboykKKkyobo.",
-      ".oboykKKkyobo.",
-      "..ooykkkkYoo..",
-      "..ooyddddyoo..",
-      "..ookkkkkkoo..",
-      legA,
-      legB,
-      "...oKKo.oKKo..",
-      "..ooooo.ooooo.",
-    ];
-  } else if (dir === "left") {
-    const legA = frameIdx === 1 ? "...okko.oko..." : frameIdx === 2 ? "..oko..okko..." : "....okkokko...";
-    const legB = frameIdx === 1 ? "...orro.oro..." : frameIdx === 2 ? "..oro..orro..." : "....orrorro...";
-    rows = [
-      "....oooooo....",
-      "...oYYYYYYo...",
-      "..oYyyyyyyYo..",
-      "..okkkkyyyyo..",
-      "..ogcckyyyyo..",
-      "..okkkkyddyo..",
-      "...oYYYYYYo...",
-      "..ooyyyykkKo..",
-      ".looyyyykkco..",
-      "..ooyyddkkKo..",
-      "...oyyyyykko..",
-      "...ooddddoo...",
-      "...okkkkkko...",
-      legA,
-      legB,
-      "...oKKo.oKKo..",
-      "...oooo.oooo..",
-    ];
-  } else if (dir === "right") {
-    const legA = frameIdx === 1 ? "...oko.okko..." : frameIdx === 2 ? "...okko..oko.." : "...okkokko....";
-    const legB = frameIdx === 1 ? "...oro.orro..." : frameIdx === 2 ? "...orro..oro.." : "...orrorro....";
-    rows = [
-      "....oooooo....",
-      "...oYYYYYYo...",
-      "..oYyyyyyyYo..",
-      "..oyyyykkkko..",
-      "..oyyyykccgo..",
-      "..oyddykKKko..",
-      "...oYYYYYYo...",
-      "..oKkkyyyyoo..",
-      "..ockkyyyyool.",
-      "..oKkkyddyyoo.",
-      "..okkyyyyyo...",
-      "...ooddddoo...",
-      "...okkkkkko...",
-      legA,
-      legB,
-      "..oKKo.oKKo...",
-      "..oooo.oooo...",
-    ];
-  } else {
-    // Facing down (iconic front view with glowing cyan visor + harness + flashlight!)
-    const legA = frameIdx === 1 ? "...okko..oko.." : frameIdx === 2 ? "..oko..okko..." : "...okko.okko..";
-    const legB = frameIdx === 1 ? "...orro..oro.." : frameIdx === 2 ? "..oro..orro..." : "...orro.orro..";
-    rows = [
-      "....oooooo....",
-      "...oYYYYYYo...",
-      "..oYyyyyyyYo..",
-      "..oyokkkkoYo..",
-      "..oykgccgkYo..",
-      "..oyokkkkoYo..",
-      "...oYYYYYYo...",
-      "..ooyyddyyoo..",
-      ".oboyyKKyyobo.",
-      ".oboyyrryyobl.",
-      ".oboyyyyyyobo.",
-      "..ooyyddyyoo..",
-      "..ookkkkkkoo..",
-      legA,
-      legB,
-      "...oKKo.oKKo..",
-      "..ooooo.ooooo.",
-    ];
+  // Angular steel O2/Tape backpack on up/side views
+  if (dir === "up" || dir === "left" || dir === "right") {
+    const px = dir === "up" ? 8.6 : dir === "left" ? 15.8 : 5.2;
+    const pw = dir === "up" ? 8.8 : 4.6;
+    poly(ctx, [[px, 12.2 + bob], [px + pw, 12.2 + bob], [px + pw - 0.4, 21.6 + bob], [px + 0.4, 21.6 + bob]], "#263246", "#06070c", 1.15);
+    poly(ctx, [[px + pw * 0.52, 12.5 + bob], [px + pw - 0.2, 12.5 + bob], [px + pw - 0.5, 21.2 + bob], [px + pw * 0.52, 21.2 + bob]], "#0a0c14");
+    ctx.fillStyle = "#48f0ff";
+    ctx.fillRect(px + 1.0, 13.8 + bob, pw - 2.0, 1.8);
   }
 
-  blitPx(ctx, s, 4, 3 + bob, rows, pal, 2, true);
+  // Flared angular industrial ochre-gold trench/hazmat coat (Hades stark 2-tone ink split!)
+  const coatPts = [
+    [8.2, 12.2 + bob],
+    [17.8, 12.2 + bob],
+    [20.2, 23.4 + bob],
+    [14.2, 22.4 + bob],
+    [13.0, 23.6 + bob],
+    [11.8, 22.4 + bob],
+    [5.8, 23.4 + bob],
+  ];
+  poly(ctx, coatPts, "#e6a224", "#06070c", 1.35);
+
+  // Pure-black comic-ink shadow half on right side of coat!
+  poly(ctx, [
+    [13.6, 12.6 + bob],
+    [17.4, 12.6 + bob],
+    [19.5, 22.9 + bob],
+    [14.2, 22.0 + bob],
+    [13.4, 22.7 + bob],
+  ], "#0b0d16");
+
+  // Hot electric-cyan rim highlight slash on left shoulder!
+  poly(ctx, [
+    [8.6, 12.8 + bob],
+    [12.4, 12.8 + bob],
+    [10.4, 15.2 + bob],
+    [7.5, 18.6 + bob],
+  ], "#6cf4ff");
+  // Crisp amber fold highlight
+  poly(ctx, [
+    [9.4, 15.6 + bob],
+    [12.8, 15.0 + bob],
+    [12.4, 21.6 + bob],
+    [7.4, 22.4 + bob],
+  ], "#ffcf4d");
+
+  // Angular cross-body harness strap & belt buckle
+  if (dir !== "up") {
+    poly(ctx, [[9.2, 12.6 + bob], [10.8, 12.6 + bob], [16.6, 21.0 + bob], [14.8, 21.2 + bob]], "#181d2b");
+    ctx.fillStyle = "#ff4252";
+    ctx.fillRect(10.6, 15.4 + bob, 3.2, 1.5);
+  }
+  // Held crank flashlight jutting cleanly at side
+  if (dir === "right" || dir === "down") {
+    poly(ctx, [[17.6, 17.6 + bob], [22.2, 16.8 + bob], [22.2, 19.2 + bob], [17.6, 19.4 + bob]], "#36445c", "#06070c", 0.9);
+    ctx.fillStyle = "#fff4a8";
+    ctx.fillRect(21.4, 17.0 + bob, 1.6, 2.0);
+  } else if (dir === "left") {
+    poly(ctx, [[3.8, 16.8 + bob], [8.4, 17.6 + bob], [8.4, 19.4 + bob], [3.8, 19.2 + bob]], "#36445c", "#06070c", 0.9);
+    ctx.fillStyle = "#fff4a8";
+    ctx.fillRect(3.0, 17.0 + bob, 1.6, 2.0);
+  }
+
+  // Sharp faceted pointed hood & helmet (Hades angular silhouette!)
+  const hoodPts = [
+    [13.0, 2.2 + bob],
+    [18.8, 5.4 + bob],
+    [17.8, 12.8 + bob],
+    [8.2, 12.8 + bob],
+    [7.2, 5.4 + bob],
+  ];
+  poly(ctx, hoodPts, "#f0b42c", "#06070c", 1.35);
+  // Stark comic-ink shadow bevel on right side of hood
+  poly(ctx, [[13.2, 2.8 + bob], [18.2, 5.6 + bob], [17.3, 12.3 + bob], [14.2, 12.3 + bob]], "#0b0d16");
+  // Blazing top-left cyan rim slash on hood peak
+  poly(ctx, [[12.8, 2.9 + bob], [7.9, 5.6 + bob], [8.4, 7.6 + bob], [12.5, 4.8 + bob]], "#76f5ff");
+
+  // Face recess + messy dark bangs + blazing angular cyan visor slit!
+  if (dir === "down") {
+    poly(ctx, [[9.0, 6.8 + bob], [17.0, 6.8 + bob], [16.2, 11.8 + bob], [9.8, 11.8 + bob]], "#07080e");
+    // Stylized angular hair bangs peeking at top of hood opening
+    poly(ctx, [[9.4, 6.6 + bob], [12.4, 6.6 + bob], [10.6, 8.6 + bob]], "#1f1828");
+    poly(ctx, [[12.0, 6.6 + bob], [15.4, 6.6 + bob], [13.8, 8.4 + bob]], "#1f1828");
+    // Razor cyan visor eye-slash
+    poly(ctx, [[10.0, 8.6 + bob], [15.8, 8.6 + bob], [15.2, 10.4 + bob], [10.6, 10.4 + bob]], "#44f0ff");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(10.8, 8.9 + bob, 2.6, 0.9);
+  } else if (dir === "left") {
+    poly(ctx, [[7.6, 7.0 + bob], [12.4, 7.0 + bob], [11.8, 11.6 + bob], [8.2, 11.6 + bob]], "#07080e");
+    poly(ctx, [[8.0, 8.6 + bob], [11.6, 8.6 + bob], [11.2, 10.3 + bob], [8.2, 10.3 + bob]], "#44f0ff");
+  } else if (dir === "right") {
+    poly(ctx, [[13.6, 7.0 + bob], [18.4, 7.0 + bob], [17.8, 11.6 + bob], [14.2, 11.6 + bob]], "#07080e");
+    poly(ctx, [[14.4, 8.6 + bob], [18.0, 8.6 + bob], [17.8, 10.3 + bob], [14.8, 10.3 + bob]], "#44f0ff");
+  }
+
   return c;
 }
 
 // =========================================================================
-// 2. BISCUIT THE COMPANION DOG (SCRUFFY CRISP 32-BIT PIXEL HOUND!)
+// 2. BISCUIT — COMPACT SHARP ANGULAR INK HOUND WITH RED BANDANA (24x20)
 // =========================================================================
 export function buildHDPoodle(frameIdx = 0, mode = "right") {
-  const { c, ctx, s } = makePx(34, 30, 2);
-  const bob = frameIdx === 1 ? -1 : 0;
-  pxShadow(ctx, s, 7, 25, 20, 3);
+  const { c, ctx } = makeInk(24, 20);
+  const bob = frameIdx === 1 ? -0.8 : 0;
+  const flip = mode === "left";
+  inkShadow(ctx, 12, 17.6, 7.5, 1.9);
 
-  const pal = {
-    o: "#090b12",
-    W: "#ebe3d3",
-    w: "#b8ad99",
-    s: "#807566",
-    b: "#8c512b",
-    r: "#e84338", // bright red bandana!
-    k: "#161a24",
-    p: "#ff9cb0",
-  };
-
-  let rows;
-  if (mode === "bark") {
-    rows = [
-      ".........ooo..",
-      ".oo.....oWWwo.",
-      "..oo...oWkkWwo",
-      "...oooooWWWWWoo",
-      "..oWWWWWrWWWWko",
-      ".oWbbWWrrWWppko",
-      ".oWWWWWWWWWooo.",
-      "..oWWwWWwWWo...",
-      "..oWwo..oWwo...",
-      "..ooo....ooo...",
-    ];
-  } else if (mode === "left") {
-    const paws = frameIdx === 1 ? "..oWo....oWo..." : "..oWwo..oWwo...";
-    rows = [
-      "..ooo.........",
-      ".owWWo.....oo.",
-      "owWkkWo...oo..",
-      "ooWWWWWooooo..",
-      "okWWWWrWWWWo..",
-      ".ooWWWWrrbbWo.",
-      "..oWWWWWWWWWo.",
-      "...oWWwWWwWWo.",
-      paws,
-      "..ooo....ooo..",
-    ];
-  } else {
-    const paws = frameIdx === 1 ? "..oWo....oWo..." : "..oWwo..oWwo...";
-    rows = [
-      ".........ooo..",
-      ".oo.....oWWwo.",
-      "..oo...oWkkWwo",
-      "...oooooWWWWWoo",
-      "..oWWWWWrWWWWko",
-      ".oWbbWWrrWWWWoo",
-      ".oWWWWWWWWWWo..",
-      "..oWWwWWwWWo...",
-      paws,
-      "..ooo....ooo...",
-    ];
+  ctx.save();
+  if (flip) {
+    ctx.translate(24, 0);
+    ctx.scale(-1, 1);
   }
+  const wag = frameIdx === 1 ? -1.4 : 0.8;
+  // Sharp angular hound silhouette (pointed ears, jaunty tail, tapered legs!)
+  poly(ctx, [
+    [2.6, 8.8 + bob + wag], [5.4, 10.4 + bob], [14.2, 9.8 + bob],
+    [16.2, 5.2 + bob], [17.8, 7.4 + bob], [20.6, 7.2 + bob], [21.6, 9.4 + bob],
+    [18.8, 11.2 + bob], [17.6, 17.2], [15.4, 17.2], [15.0, 13.6 + bob],
+    [9.2, 13.6 + bob], [8.6, 17.2], [6.2, 17.2], [5.8, 12.2 + bob], [2.2, 10.6 + bob + wag],
+  ], "#ece4d4", "#06070c", 1.25);
 
-  blitPx(ctx, s, 2, 6 + bob, rows, pal, 2, true);
+  // Dark ink underbelly & brown saddle patch
+  poly(ctx, [[7.2, 10.4 + bob], [13.2, 10.2 + bob], [12.2, 13.2 + bob], [6.6, 12.4 + bob]], "#8c4e28");
+  poly(ctx, [[6.4, 12.8 + bob], [16.8, 12.6 + bob], [16.2, 13.8 + bob], [6.6, 13.8 + bob]], "#12131c");
+  // Blazing crimson bandana!
+  poly(ctx, [[13.8, 9.6 + bob], [17.6, 10.4 + bob], [15.4, 12.8 + bob]], "#f03848", "#06070c", 0.85);
+  // Crisp eye & nose glint
+  ctx.fillStyle = "#08090e";
+  ctx.fillRect(17.5, 8.1 + bob, 1.5, 1.5);
+  ctx.fillRect(20.6, 8.6 + bob, 1.3, 1.3);
+  if (mode === "bark") {
+    poly(ctx, [[21.4, 7.0 + bob], [23.6, 5.4 + bob], [22.2, 8.4 + bob]], "#ffe866");
+  }
+  ctx.restore();
   return c;
 }
 
 export function buildHDPoodleRunt(frameIdx = 0) {
-  const { c, ctx, s } = makePx(22, 20, 2);
-  const bob = frameIdx === 1 ? -1 : 0;
-  pxShadow(ctx, s, 4, 16, 14, 2);
-  const rows = [
-    "......oo..",
-    "o....oWwo.",
-    ".ooooWkWoo",
-    "oWWbWrWWko",
-    "oWWWWWWoo.",
-    ".oWo.oWo..",
-    ".oo...oo..",
-  ];
-  blitPx(ctx, s, 1, 4 + bob, rows, { o: "#090b12", W: "#efe7d8", w: "#bfb4a0", b: "#8c512b", r: "#42e8ff", k: "#141822" }, 2, true);
+  const { c, ctx } = makeInk(18, 16);
+  const bob = frameIdx === 1 ? -0.7 : 0;
+  inkShadow(ctx, 9, 13.8, 5.2, 1.5);
+  poly(ctx, [
+    [2.5, 7.8 + bob], [10.6, 7.4 + bob], [12.4, 4.0 + bob], [15.8, 6.2 + bob],
+    [14.2, 9.4 + bob], [13.4, 13.4], [11.6, 13.4], [11.2, 10.6 + bob],
+    [7.2, 10.6 + bob], [6.6, 13.4], [4.8, 13.4],
+  ], "#efe7d6", "#06070c", 1.1);
+  poly(ctx, [[10.6, 7.4 + bob], [13.4, 8.2 + bob], [11.8, 10.0 + bob]], "#44f0ff");
+  ctx.fillStyle = "#08090e";
+  ctx.fillRect(13.0, 6.2 + bob, 1.2, 1.2);
   return c;
 }
 
 // =========================================================================
-// 3. SMALL MONSTERS — SHARP 32-BIT PIXEL BACKROOMS HORROR CREATURES!
+// 3. SMALL MONSTERS — SHARP DARKEST-DUNGEON × HADES ANGULAR INK CREATURES!
 // =========================================================================
 export function buildHDSmudge(frameIdx = 0, awake = false) {
-  const { c, ctx, s } = makePx(30, 30, 2);
-  const bob = frameIdx === 1 ? -1 : 0;
-  pxShadow(ctx, s, 6, 25, 18, 3);
-  const pal = {
-    o: "#05060a",
-    d: "#141722",
-    m: "#283044",
-    e: awake ? "#ff3b52" : "#ffaa38",
-    g: awake ? "#fff0f4" : "#ffe89e",
-    c: "#38d9f0",
-  };
-  const rows = awake
-    ? [
-        "....oooo....",
-        "..ooddddoo..",
-        ".oddmddmddo.",
-        ".odgddddgdo.",
-        ".odeeddeedo.",
-        "ooddddddddoo",
-        "oddmddddmddo",
-        "oddddddddddo",
-        ".odddoodddo.",
-        ".oddo..oddo.",
-        "o.oo....oo.o",
-      ]
-    : [
-        "............",
-        "....oooo....",
-        "..ooddddoo..",
-        ".oddmddmddo.",
-        ".oddeddeddo.",
-        ".oddddddddo.",
-        "..oddddddo..",
-        ".ooddddddoo.",
-        "..oooooooo..",
-      ];
-  blitPx(ctx, s, 3, 5 + bob, rows, pal, 2, true);
+  const { c, ctx } = makeInk(24, 24);
+  const bob = frameIdx === 1 ? -1.0 : 0;
+  inkShadow(ctx, 12, 21.4, 7.6, 2.0);
+  const rim = awake ? "#ff3855" : "#ffaa36";
+  poly(ctx, [
+    [12, 3.0 + bob], [17.8, 6.2 + bob], [20.6, 14.2 + bob], [18.2, 20.6 + bob],
+    [14.5, 17.4 + bob], [12, 21.0 + bob], [9.5, 17.4 + bob], [5.8, 20.6 + bob],
+    [3.4, 14.2 + bob], [6.2, 6.2 + bob],
+  ], "#090a12", rim, 1.25);
+  // Angular inner facet
+  poly(ctx, [[12, 4.4 + bob], [15.4, 7.6 + bob], [14.2, 15.8 + bob], [12, 13.2 + bob]], "#1b2032");
+  // Razor angular eyes
+  poly(ctx, [[7.6, 10.0 + bob], [10.8, 11.4 + bob], [8.2, 12.2 + bob]], awake ? "#fff0f4" : "#ffe078");
+  poly(ctx, [[16.4, 10.0 + bob], [13.2, 11.4 + bob], [15.8, 12.2 + bob]], awake ? "#fff0f4" : "#ffe078");
   return c;
 }
 
 export function buildHDSkitter(frameIdx = 0) {
-  const { c, ctx, s } = makePx(30, 26, 2);
-  const shift = frameIdx === 1 ? 1 : 0;
-  pxShadow(ctx, s, 5, 21, 20, 3);
-  const pal = { o: "#06070c", d: "#1d2230", m: "#3c4860", r: "#ff4055", g: "#ffd266" };
-  const leg1 = shift ? "o..oddddo..o" : ".o.oddddo.o.";
-  const leg2 = shift ? ".o.o.oo.o.o." : "o..o.oo.o..o";
-  const rows = [
-    "...oooooo...",
-    "..odmmmmmo..",
-    ".oddddddddo.",
-    "o.odrgrgdo.o",
-    "o.oddddddo.o",
-    leg1,
-    leg2,
-    "o..........o",
-  ];
-  blitPx(ctx, s, 3, 6, rows, pal, 2, true);
+  const { c, ctx } = makeInk(24, 20);
+  const s = frameIdx === 1 ? 1.2 : -0.8;
+  inkShadow(ctx, 12, 17.2, 8.2, 1.8);
+  // Jagged insectoid legs
+  ctx.strokeStyle = "#080910";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(7, 10); ctx.lineTo(2.4, 6.5 + s); ctx.lineTo(1.8, 16.5);
+  ctx.moveTo(17, 10); ctx.lineTo(21.6, 6.5 - s); ctx.lineTo(22.2, 16.5);
+  ctx.moveTo(8, 12); ctx.lineTo(4.2, 11.5 - s); ctx.lineTo(4.0, 17.2);
+  ctx.moveTo(16, 12); ctx.lineTo(19.8, 11.5 + s); ctx.lineTo(20.0, 17.2);
+  ctx.stroke();
+  poly(ctx, [[12, 4.2], [17.8, 8.4], [16.2, 14.4], [7.8, 14.4], [6.2, 8.4]], "#161a28", "#ff4258", 1.15);
+  poly(ctx, [[12, 5.0], [16.8, 8.6], [12.6, 13.6]], "#08090f");
+  ctx.fillStyle = "#ffe066";
+  ctx.fillRect(9.2, 9.2, 1.8, 1.8);
+  ctx.fillRect(13.0, 9.2, 1.8, 1.8);
   return c;
 }
 
 export function buildHDPhantom(frameIdx = 0) {
-  const { c, ctx, s } = makePx(32, 38, 2);
-  const bob = frameIdx === 1 ? -2 : frameIdx === 2 ? 1 : 0;
-  pxShadow(ctx, s, 8, 34, 16, 3, "rgba(38, 198, 255, 0.25)");
-  const pal = { o: "#070912", d: "#1c2a3e", m: "#3a5c7e", c: "#6cf2ff", w: "#e2fcff", r: "#ff4866" };
-  const tail = frameIdx === 1 ? "..om.om.om.." : "..o.om.mo.o.";
-  const rows = [
-    "....oooo....",
-    "...odmmmo...",
-    "..odmwwwmo..",
-    "..omrwwrmo..",
-    "..odmcccmo..",
-    "...oddddo...",
-    "..oomccmoo..",
-    ".oddmccmdmo.",
-    ".oddmddmdmo.",
-    "..odmddmdo..",
-    "..odmddmdo..",
-    "..omdmmmdo..",
-    tail,
-    "...o....o...",
-  ];
-  blitPx(ctx, s, 4, 4 + bob, rows, pal, 2, true);
+  const { c, ctx } = makeInk(24, 30);
+  const bob = frameIdx === 1 ? -1.4 : frameIdx === 2 ? 0.8 : 0;
+  inkShadow(ctx, 12, 27.6, 6.5, 1.8, "rgba(44, 212, 255, 0.3)");
+  poly(ctx, [
+    [12, 2.4 + bob], [18.4, 7.2 + bob], [19.8, 19.6 + bob], [16.8, 26.2 + bob],
+    [14.2, 21.8 + bob], [12, 26.8 + bob], [9.8, 21.8 + bob], [7.2, 26.2 + bob],
+    [4.2, 19.6 + bob], [5.6, 7.2 + bob],
+  ], "#162438", "#58f0ff", 1.2);
+  poly(ctx, [[12.4, 3.6 + bob], [17.6, 7.8 + bob], [18.2, 20.0 + bob], [12.6, 21.2 + bob]], "#090d16");
+  poly(ctx, [[8.4, 9.2 + bob], [11.2, 10.4 + bob], [8.8, 11.4 + bob]], "#ff4260");
+  poly(ctx, [[15.6, 9.2 + bob], [12.8, 10.4 + bob], [15.2, 11.4 + bob]], "#ff4260");
   return c;
 }
 
 export function buildHDWatcher(frameIdx = 0) {
-  const { c, ctx, s } = makePx(30, 32, 2);
-  const bob = frameIdx === 1 ? -2 : 0;
-  pxShadow(ctx, s, 8, 28, 14, 2);
-  const pal = { o: "#070910", d: "#1b2230", w: "#e8eef5", c: "#34e2ff", r: "#ff3b52", k: "#090d14" };
-  const pupil = frameIdx === 1 ? "..owwckwwo.." : "..owkccwwo..";
-  const rows = [
-    "...oooooo...",
-    "..odwwwwdo..",
-    ".owwccccwwo.",
-    pupil,
-    ".owwccccwwo.",
-    "..odwwwwdo..",
-    "...oooooo...",
-    "....o..o....",
-    "...o....o...",
-    "...o...o....",
-  ];
-  blitPx(ctx, s, 3, 5 + bob, rows, pal, 2, true);
+  const { c, ctx } = makeInk(24, 26);
+  const bob = frameIdx === 1 ? -1.4 : 0;
+  inkShadow(ctx, 12, 23.2, 6.0, 1.6);
+  // Dangling severed cables
+  ctx.strokeStyle = "#0a0c14"; ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(9, 17 + bob); ctx.lineTo(7.5, 22 + bob);
+  ctx.moveTo(15, 17 + bob); ctx.lineTo(16.5, 21.5 + bob);
+  ctx.stroke();
+  // Faceted diamond eye casing
+  poly(ctx, [[12, 3.2 + bob], [20.6, 10.6 + bob], [12, 18.0 + bob], [3.4, 10.6 + bob]], "#eef4fa", "#080910", 1.35);
+  const px = frameIdx === 1 ? 1.2 : -0.8;
+  poly(ctx, [[12 + px, 6.6 + bob], [16.0 + px, 10.6 + bob], [12 + px, 14.6 + bob], [8.0 + px, 10.6 + bob]], "#36e6ff", "#070910", 1.0);
+  poly(ctx, [[12 + px, 8.4 + bob], [13.6 + px, 10.6 + bob], [12 + px, 12.8 + bob], [10.4 + px, 10.6 + bob]], "#070910");
+  ctx.fillStyle = "#ff3b58";
+  ctx.fillRect(11.4 + px, 9.8 + bob, 1.4, 1.4);
   return c;
 }
 
 export function buildHDHound(frameIdx = 0) {
-  const { c, ctx, s } = makePx(34, 28, 2);
-  const shift = frameIdx === 1 ? 1 : 0;
-  pxShadow(ctx, s, 5, 24, 24, 3);
-  const pal = { o: "#06070a", d: "#1d1a1e", m: "#3a3238", r: "#ff4252", w: "#e8dec8" };
-  const legs = shift ? "..od.o..od.o.." : ".od..o.od..o..";
-  const rows = [
-    ".........oo...",
-    "........odmo..",
-    "..ooooooodrwo.",
-    ".odmmmmmmdddo.",
-    "ooddddddddwo..",
-    "o.odddddddo...",
-    "..odmddmdmo...",
-    legs,
-    "..oo....oo....",
-  ];
-  blitPx(ctx, s, 3, 6, rows, pal, 2, true);
+  const { c, ctx } = makeInk(26, 22);
+  const st = frameIdx === 1 ? 1.2 : -0.8;
+  inkShadow(ctx, 13, 19.4, 8.8, 1.9);
+  poly(ctx, [
+    [3.0, 9.2], [15.0, 8.2], [19.4, 4.8], [23.8, 7.6], [20.4, 11.6],
+    [19.6, 18.4 + st], [17.4, 18.4 + st], [16.8, 13.8], [10.0, 13.8],
+    [9.2, 18.4 - st], [6.8, 18.4 - st], [5.8, 12.4],
+  ], "#1c1820", "#ff3b52", 1.15);
+  poly(ctx, [[16.2, 8.6], [22.4, 7.8], [19.6, 11.2], [16.2, 12.8]], "#08070c");
+  poly(ctx, [[18.8, 6.8], [21.0, 7.6], [19.2, 8.4]], "#fff0e0");
   return c;
 }
 
 export function buildHDDuller(frameIdx = 0) {
-  const { c, ctx, s } = makePx(32, 42, 2);
-  const bob = frameIdx === 1 ? -1 : 0;
-  pxShadow(ctx, s, 8, 38, 16, 3);
-  const pal = { o: "#06070b", d: "#323742", m: "#5d6678", h: "#8b96ab", k: "#0c0e14", e: "#d6f6ff" };
-  const legs = frameIdx === 1 ? "...od.o.od..." : "...od...od...";
-  const rows = [
-    "....oooo....",
-    "...omhhmo...",
-    "..omkmmkmo..",
-    "..omemmemo..",
-    "...omddmo...",
-    "....oddo....",
-    "..oomddmoo..",
-    ".od.mddm.do.",
-    ".o..mddm..o.",
-    ".o..mddm..o.",
-    "....oddo....",
-    "...od..do...",
-    legs,
-    "...od..do...",
-    "...oo..oo...",
-  ];
-  blitPx(ctx, s, 4, 5 + bob, rows, pal, 2, true);
+  const { c, ctx } = makeInk(24, 32);
+  const bob = frameIdx === 1 ? -0.8 : 0;
+  inkShadow(ctx, 12, 29.4, 6.8, 1.8);
+  poly(ctx, [
+    [12, 2.2 + bob], [16.4, 5.2 + bob], [15.4, 10.8 + bob], [19.6, 14.4 + bob],
+    [18.2, 24.4 + bob], [15.2, 29.0], [13.2, 29.0], [12.4, 21.8 + bob],
+    [11.6, 21.8 + bob], [10.8, 29.0], [8.8, 29.0], [5.8, 24.4 + bob],
+    [4.4, 14.4 + bob], [8.6, 10.8 + bob], [7.6, 5.2 + bob],
+  ], "#545d72", "#07080e", 1.25);
+  poly(ctx, [[12.4, 2.8 + bob], [16.0, 5.4 + bob], [19.0, 14.6 + bob], [17.4, 24.0 + bob], [12.4, 21.2 + bob]], "#141722");
+  ctx.fillStyle = "#8cf8ff";
+  ctx.fillRect(9.4, 6.6 + bob, 1.8, 1.5);
+  ctx.fillRect(13.0, 6.6 + bob, 1.8, 1.5);
   return c;
 }
 
 export function buildHDFaceling(frameIdx = 0) {
-  const { c, ctx, s } = makePx(32, 42, 2);
-  const bob = frameIdx === 1 ? -1 : 0;
-  pxShadow(ctx, s, 8, 38, 16, 3);
-  const pal = { o: "#07080e", f: "#d9c2a8", s: "#a88d72", c: "#263042", C: "#465875", w: "#edf2f7", r: "#c93648" };
-  const legs = frameIdx === 1 ? "...oc.o.oc..." : "...oc...oc...";
-  const rows = [
-    "....oooo....",
-    "...offffo...",
-    "..offfffs...",
-    "..offfffs...",
-    "...osssso...",
-    "...oowwoo...",
-    "..oocwrcoo..",
-    ".oc.cwrc.co.",
-    ".oc.cCCc.co.",
-    ".of.cccc.fo.",
-    "....cccc....",
-    "...oc..co...",
-    legs,
-    "...oc..co...",
-    "...oo..oo...",
-  ];
-  blitPx(ctx, s, 4, 5 + bob, rows, pal, 2, true);
+  const { c, ctx } = makeInk(24, 32);
+  const bob = frameIdx === 1 ? -0.8 : 0;
+  inkShadow(ctx, 12, 29.4, 6.6, 1.8);
+  // Sharp angular 1994 suit & uncanny blank mannequin head
+  poly(ctx, [
+    [7.2, 11.4 + bob], [16.8, 11.4 + bob], [18.8, 22.8 + bob], [15.4, 29.0],
+    [13.0, 29.0], [12.0, 22.0 + bob], [11.0, 29.0], [8.6, 29.0], [5.2, 22.8 + bob],
+  ], "#283248", "#07080e", 1.25);
+  poly(ctx, [[12.4, 11.8 + bob], [16.4, 11.8 + bob], [18.2, 22.4 + bob], [12.4, 21.8 + bob]], "#0b0e18");
+  poly(ctx, [[10.8, 11.6 + bob], [13.2, 11.6 + bob], [12.6, 17.8 + bob], [11.4, 17.8 + bob]], "#e8384a");
+  // Uncanny blank faceted head (zero features!)
+  poly(ctx, [[12, 2.6 + bob], [15.8, 5.6 + bob], [14.8, 11.2 + bob], [9.2, 11.2 + bob], [8.2, 5.6 + bob]], "#e0c8ae", "#07080e", 1.2);
+  poly(ctx, [[12.4, 3.2 + bob], [15.4, 5.8 + bob], [14.4, 10.8 + bob], [12.4, 10.8 + bob]], "#a88d72");
   return c;
 }
 
 export function buildHDWretch(frameIdx = 0) {
-  const { c, ctx, s } = makePx(32, 34, 2);
-  const bob = frameIdx === 1 ? -1 : 0;
-  pxShadow(ctx, s, 6, 30, 20, 3);
-  const pal = { o: "#070508", d: "#3d181e", m: "#7a2c35", h: "#c4565e", e: "#ffe266" };
-  const rows = [
-    "...oooooo...",
-    "..odmmmmho..",
-    ".odmemmmdmo.",
-    ".odmddddmdo.",
-    "..oomddmoo..",
-    ".od.mhhm.do.",
-    "od..mddm..do",
-    "o...oddo...o",
-    "...od..do...",
-    "..od....do..",
-    "..oo....oo..",
-  ];
-  blitPx(ctx, s, 4, 6 + bob, rows, pal, 2, true);
+  const { c, ctx } = makeInk(24, 26);
+  const bob = frameIdx === 1 ? -1.0 : 0;
+  inkShadow(ctx, 12, 23.4, 7.6, 1.9);
+  poly(ctx, [
+    [12, 3.2 + bob], [18.0, 7.6 + bob], [21.2, 16.4 + bob], [17.4, 23.0],
+    [14.6, 23.0], [12, 17.2 + bob], [9.4, 23.0], [6.6, 23.0], [2.8, 16.4 + bob], [6.0, 7.6 + bob],
+  ], "#7c2832", "#07050a", 1.25);
+  poly(ctx, [[12.4, 4.0 + bob], [17.4, 8.0 + bob], [20.4, 16.2 + bob], [12.4, 16.6 + bob]], "#1f090e");
+  poly(ctx, [[8.2, 8.8 + bob], [11.0, 10.2 + bob], [8.6, 11.0 + bob]], "#ffe866");
+  poly(ctx, [[15.8, 8.8 + bob], [13.0, 10.2 + bob], [15.4, 11.0 + bob]], "#ffe866");
   return c;
 }
 
 // =========================================================================
-// 4. TOWERING APEX BIG BADS — TERRIFYING 32-BIT PIXEL SILHOUETTES!
+// 4. TOWERING APEX BIG BADS — HADES × DARKEST DUNGEON INK NIGHTMARES!
 // =========================================================================
 export function buildHDApexBacteria(frameIdx = 0) {
-  const { c, ctx, s } = makePx(52, 68, 2);
-  const sway = frameIdx === 1 ? 1 : frameIdx === 2 ? -1 : 0;
-  pxShadow(ctx, s, 10, 62, 32, 5, "rgba(4, 3, 8, 0.8)");
-  const pal = { o: "#030306", d: "#141620", w: "#2d3548", r: "#ff2a48", g: "#ffe6ee", c: "#3ce8ff" };
-  const rows = [
-    ".......oooo.......",
-    "......oddddo......",
-    "....oodwddwdoo....",
-    "...oddrgddgrddo...",
-    "...oddddddddddo...",
-    "....ooddddddoo....",
-    "......oddddo......",
-    "...ooooddddoooo...",
-    "..od.ooddddoo.do..",
-    ".od..o.dddd.o..do.",
-    "od..o..dddd..o..do",
-    "o..o...dwwd...o..o",
-    "o..o...dddd...o..o",
-    "...o...dddd...o...",
-    ".......dddd.......",
-    "......oddddo......",
-    ".....odd..ddo.....",
-    ".....od....do.....",
-    "....od......do....",
-    "....od......do....",
-    "...od........do...",
-    "...oo........oo...",
-  ];
-  blitPx(ctx, s, 8 + sway, 10, rows, pal, 2, true);
+  const { c, ctx } = makeInk(42, 54);
+  const sway = frameIdx === 1 ? 1.4 : frameIdx === 2 ? -1.4 : 0;
+  inkShadow(ctx, 21, 50.5, 14.5, 3.4, "rgba(4, 2, 8, 0.85)");
+  // Jagged spindly Bacteria Titan with blazing crimson rim-stroke!
+  poly(ctx, [
+    [21 + sway, 3.5], [27 + sway, 9.5], [24.5 + sway, 16.5],
+    [37.5 + sway, 22.0], [34.0 + sway, 39.0], [28.0 + sway, 24.5],
+    [26.5, 33.0], [31.0, 50.0], [27.0, 50.0], [21.0, 36.0],
+    [15.0, 50.0], [11.0, 50.0], [15.5, 33.0], [14.0 + sway, 24.5],
+    [8.0 + sway, 39.0], [4.5 + sway, 22.0], [17.5 + sway, 16.5], [15 + sway, 9.5],
+  ], "#07060d", "#ff2e4c", 1.5);
+  // Electric cyan internal wire-fracture ribs
+  ctx.strokeStyle = "#42e8ff"; ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.moveTo(21 + sway, 12); ctx.lineTo(21, 34);
+  ctx.moveTo(16 + sway, 20); ctx.lineTo(26 + sway, 20);
+  ctx.stroke();
+  // Blazing razor eye slashes
+  poly(ctx, [[17.0 + sway, 9.5], [20.4 + sway, 11.4], [17.6 + sway, 12.2]], "#fff0f4");
+  poly(ctx, [[25.0 + sway, 9.5], [21.6 + sway, 11.4], [24.4 + sway, 12.2]], "#fff0f4");
   return c;
 }
 
 export function buildHDApexVoidWarden(frameIdx = 0) {
-  const { c, ctx, s } = makePx(56, 70, 2);
-  const bob = frameIdx === 1 ? -2 : 0;
-  pxShadow(ctx, s, 10, 64, 36, 5, "rgba(48, 22, 92, 0.65)");
-  const pal = { o: "#05040c", d: "#1b1432", m: "#3a2868", c: "#4cf2ff", g: "#ffffff", r: "#ff3b6b", y: "#ffd24c" };
-  const rows = [
-    "....y....y....y....",
-    "....oy..oyo..yo....",
-    "....ooyyyyyyyoo....",
-    ".....odddddddo.....",
-    "....odmcccccddo....",
-    "....odccgggccdo....",
-    "....odmcccccddo....",
-    ".....oodddddoo.....",
-    "...ooodmmmmmmdooo..",
-    "..odmmdmrrrmdmmdo..",
-    ".odmmdmdddddmdmdmo.",
-    ".odmdmmdddddmmddmo.",
-    "..odmmdmdddmmdmdo..",
-    "..odmmdmdddmmdmdo..",
-    "...odmmdddddmdmo...",
-    "...odmdmdddmmdmo...",
-    "....odmdd.ddmdo....",
-    "....odm...dmdo.....",
-    "....oo.....ooo.....",
-  ];
-  blitPx(ctx, s, 9, 10 + bob, rows, pal, 2, true);
+  const { c, ctx } = makeInk(44, 56);
+  const bob = frameIdx === 1 ? -1.6 : 0;
+  inkShadow(ctx, 22, 52, 16, 3.5, "rgba(42, 18, 92, 0.72)");
+  // Angular jagged Void Crown
+  poly(ctx, [[12, 11 + bob], [14, 3 + bob], [18, 9 + bob], [22, 2 + bob], [26, 9 + bob], [30, 3 + bob], [32, 11 + bob]], "#ffd24c", "#07060d", 1.2);
+  // Towering cloaked monolith
+  poly(ctx, [
+    [22, 9 + bob], [32, 15 + bob], [38, 34 + bob], [34, 51], [27, 44],
+    [22, 52], [17, 44], [10, 51], [6, 34 + bob], [12, 15 + bob],
+  ], "#1c1434", "#4cf2ff", 1.45);
+  poly(ctx, [[22.4, 10 + bob], [31.5, 15.5 + bob], [36.8, 34 + bob], [33.0, 49.5], [22.4, 43.0]], "#080610");
+  // Blazing cyclops CRT-lens sigil
+  poly(ctx, [[22, 14.5 + bob], [28.5, 19.5 + bob], [22, 24.5 + bob], [15.5, 19.5 + bob]], "#4cf2ff", "#07060d", 1.1);
+  poly(ctx, [[22, 17.0 + bob], [24.6, 19.5 + bob], [22, 22.0 + bob], [19.4, 19.5 + bob]], "#ffffff");
   return c;
 }
 
 export function buildHDApexMimic(frameIdx = 0) {
-  const { c, ctx, s } = makePx(52, 66, 2);
-  const j = frameIdx === 1 ? 1 : 0;
-  pxShadow(ctx, s, 10, 60, 32, 5);
-  const pal = { o: "#050408", d: "#231a28", m: "#4a3854", w: "#f2ece0", r: "#ff3850", c: "#48f0ff" };
-  const rows = [
-    "......oooooo......",
-    "....oodmmmmmoo....",
-    "...odmwkmmkwmdo...",
-    "...odmrmmmrmmdo...",
-    "...odmmddddmmdo...",
-    "...odmwwwwwwmdo...",
-    "...odmwrrrrwmdo...",
-    "...odmwwwwwwmdo...",
-    "....ooddddddoo....",
-    "..oooddddddddooo..",
-    ".od..odmmmmmd..do.",
-    "od...oddddddd...do",
-    "o....oddddddd....o",
-    "......oddddo......",
-    ".....od....do.....",
-    "....od......do....",
-    "....od......do....",
-    "...oo........oo...",
-  ];
-  blitPx(ctx, s, 8 + j, 10, rows, pal, 2, true);
+  const { c, ctx } = makeInk(42, 52);
+  const j = frameIdx === 1 ? 1.2 : -0.6;
+  inkShadow(ctx, 21, 48.5, 14, 3.2);
+  poly(ctx, [
+    [21 + j, 4], [31 + j, 10], [29 + j, 22], [36, 32], [31, 48],
+    [25, 48], [21, 35], [17, 48], [11, 48], [6, 32], [13 + j, 22], [11 + j, 10],
+  ], "#221828", "#ff3b58", 1.45);
+  // Unhinged jagged white tooth grin
+  poly(ctx, [[14 + j, 15], [28 + j, 15], [26 + j, 22], [16 + j, 22]], "#060408");
+  poly(ctx, [[15 + j, 15.5], [17.5 + j, 19], [20 + j, 15.5], [22.5 + j, 19], [25 + j, 15.5], [27 + j, 19]], "#f5efe0");
+  poly(ctx, [[15.5 + j, 10], [19.2 + j, 12], [16.0 + j, 12.6]], "#48f0ff");
+  poly(ctx, [[26.5 + j, 10], [22.8 + j, 12], [26.0 + j, 12.6]], "#48f0ff");
   return c;
 }
 
 export function buildHDApexPartyhost(frameIdx = 0) {
-  const { c, ctx, s } = makePx(52, 68, 2);
-  const bob = frameIdx === 1 ? -1 : 0;
-  pxShadow(ctx, s, 10, 62, 32, 5);
-  const pal = { o: "#08060e", y: "#f5c842", d: "#b58118", r: "#ff4068", c: "#4ceeff", b: "#322452", w: "#fff8e8" };
-  const rows = [
-    ".....oooooooo.....",
-    "...ooyyyyyyyyoo...",
-    "..oyyyyyyyyyyyyo..",
-    "..oyyoyyyyyyoyyo..",
-    "..oyyyyyyyyyyyyo..",
-    "..oyyoyyyyyyoyyo..",
-    "..oyyyoooooooyyo..",
-    "...ooddddddddoo...",
-    "......oorroo......",
-    "...ooobbbbbbooo...",
-    "..ob..bbrrbb..bo..",
-    ".ob...bbccbb...bo.",
-    ".ob...bbbbbb...bo.",
-    "......bbbbbb......",
-    ".....ob....bo.....",
-    ".....ob....bo.....",
-    "....ob......bo....",
-    "....oo......oo....",
-  ];
-  blitPx(ctx, s, 8, 10 + bob, rows, pal, 2, true);
+  const { c, ctx } = makeInk(42, 54);
+  const bob = frameIdx === 1 ? -1.4 : 0;
+  inkShadow(ctx, 21, 50.5, 13.5, 3.0);
+  // Sharp angular suit + eerie hexagonal smiley mask
+  poly(ctx, [[12, 22 + bob], [30, 22 + bob], [35, 36 + bob], [30, 50], [24, 50], [21, 37], [18, 50], [12, 50], [7, 36 + bob]], "#2b2048", "#07060d", 1.4);
+  poly(ctx, [[21.4, 22.4 + bob], [29.6, 22.4 + bob], [34.2, 36 + bob], [21.4, 36.4]], "#0c0818");
+  poly(ctx, [[18, 22.5 + bob], [24, 22.5 + bob], [21, 27.5 + bob]], "#ff4268");
+  poly(ctx, [[21, 4 + bob], [30, 9.5 + bob], [28, 21 + bob], [14, 21 + bob], [12, 9.5 + bob]], "#f2c43c", "#07060d", 1.4);
+  poly(ctx, [[21.4, 4.6 + bob], [29.4, 9.8 + bob], [27.4, 20.6 + bob], [21.4, 20.6 + bob]], "#b58214");
+  ctx.fillStyle = "#08060e";
+  ctx.fillRect(16.2, 10.6 + bob, 2.4, 2.4);
+  ctx.fillRect(23.4, 10.6 + bob, 2.4, 2.4);
+  ctx.strokeStyle = "#08060e"; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(15.6, 15.8 + bob); ctx.lineTo(21, 18.4 + bob); ctx.lineTo(26.4, 15.8 + bob); ctx.stroke();
   return c;
 }
 
 // =========================================================================
-// 5. HARDWARE PROPS & PICKUPS (CRISP 32-BIT PIXEL ART!)
+// 5. HARDWARE PROPS & PICKUPS — SHARP ANGULAR INK + GRAY STATIC CRT!
 // =========================================================================
 export function buildHDExitTV(frameIdx = 0, litLevel = 0) {
-  const { c, ctx, s } = makePx(48, 48, 2);
-  pxShadow(ctx, s, 6, 42, 36, 4);
-  const pal = {
-    o: "#07090f",
-    d: "#1d2430",
-    m: "#354256",
-    h: "#5b6e8a",
-    k: "#0c1018",
-    c: litLevel >= 3 ? "#8cfaff" : litLevel >= 1 ? "#3cd8f5" : "#1f6880",
-    g: litLevel >= 3 ? "#ffffff" : "#b8fbff",
-    r: litLevel >= 1 ? "#ff4055" : "#662028",
-    y: "#ffd85c",
-  };
-  const scan = frameIdx === 1 ? "..okcgggggggggcko.ko.." : "..okccgggggccccko.ko..";
-  const rows = [
-    "......h........h......",
-    ".......h......h.......",
-    "........h....h........",
-    "..oooooooooooooooooo..",
-    ".ohhhhhhhhhhhhhhhhhho.",
-    ".omddddddddddddddddmo.",
-    ".odkkkkkkkkkkkkkkkddo.",
-    ".odkcccccccccccckdmdo.",
-    scan,
-    ".odkcccccccccccckdrdo.",
-    ".odkcccgggggcccckdmdo.",
-    ".odkcccccccccccckdkdo.",
-    ".odkcccccccccccckdkdo.",
-    ".odkkkkkkkkkkkkkkkddo.",
-    ".omddddddddddddddddmo.",
-    "..oooooooooooooooooo..",
-    "...odkkkkkkkkkkkkdo...",
-    "...odkccckkkkkkrkdo...",
-    "...oooooooooooooooo...",
-  ];
-  blitPx(ctx, s, 2, 6, rows, pal, 2, true);
+  const { c, ctx } = makeInk(44, 44);
+  inkShadow(ctx, 22, 39.5, 18, 3.6);
+  // Sharp angular rabbit-ear antennas
+  ctx.strokeStyle = "#9db4ce"; ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(19, 10); ctx.lineTo(10, 2);
+  ctx.moveTo(25, 10); ctx.lineTo(35, 2);
+  ctx.stroke();
+  // Heavy angular 1994 CRT casing
+  poly(ctx, [[4, 10], [40, 10], [40, 35], [4, 35]], "#222936", "#06070c", 1.5);
+  poly(ctx, [[31, 11], [39, 11], [39, 34], [31, 34]], "#0c1018");
+  // Authentic gray-white static snow glass screen!
+  ctx.fillStyle = "#161a20";
+  ctx.fillRect(7, 13, 23, 18);
+  for (let sy = 14; sy < 30; sy += 2) {
+    for (let sx = 8; sx < 29; sx += 2) {
+      const h = ((sx * 37 + sy * 73 + frameIdx * 131) >>> 0) % 10;
+      ctx.fillStyle = h > 6 ? (litLevel >= 2 ? "#edf4f8" : "#c6cdd4") : h > 3 ? "#7a8590" : "#343b42";
+      ctx.fillRect(sx, sy, 2, 1.8);
+    }
+  }
+  // VCR base slot + tiny red REC indicator
+  poly(ctx, [[7, 35], [37, 35], [37, 40], [7, 40]], "#141822", "#06070c", 1.2);
+  ctx.fillStyle = litLevel >= 1 ? "#ff3b52" : "#662028";
+  ctx.fillRect(33.5, 14.5, 3, 2.5);
   return c;
 }
 
 export function buildHDTape(frameIdx = 0) {
-  const { c, ctx, s } = makePx(26, 22, 2);
-  const bob = frameIdx === 1 ? -1 : 0;
-  pxShadow(ctx, s, 4, 18, 18, 2);
-  const pal = { o: "#07080e", d: "#1d2230", m: "#3a465e", w: "#f2efe4", r: "#ff4d36", c: "#48f0ff", y: "#ffe054" };
-  const rows = [
-    ".oooooooooo.",
-    "ommmmmmmmmmo",
-    "odrrrrrrrrdo",
-    "odwwwwwwwwdo",
-    "odwccwwccwdo",
-    "oddddddddddo",
-    ".oooooooooo.",
-  ];
-  blitPx(ctx, s, 1, 3 + bob, rows, pal, 2, true);
+  const { c, ctx } = makeInk(22, 18);
+  const bob = frameIdx === 1 ? -0.9 : 0;
+  inkShadow(ctx, 11, 15.6, 7.6, 1.7);
+  poly(ctx, [[2.5, 3.5 + bob], [19.5, 3.5 + bob], [19.5, 13.5 + bob], [2.5, 13.5 + bob]], "#181e2c", "#06070c", 1.25);
+  ctx.fillStyle = "#f04632";
+  ctx.fillRect(3.2, 4.2 + bob, 15.6, 2.6);
+  ctx.fillStyle = "#f2eee2";
+  ctx.fillRect(4.5, 7.6 + bob, 13.0, 4.4);
+  ctx.fillStyle = "#3ce8ff";
+  ctx.fillRect(6.2, 8.6 + bob, 3.0, 2.4);
+  ctx.fillRect(12.8, 8.6 + bob, 3.0, 2.4);
   return c;
 }
 
 export function buildHDAlmondWater(frameIdx = 0) {
-  const { c, ctx, s } = makePx(20, 26, 2);
-  const bob = frameIdx === 1 ? -1 : 0;
-  pxShadow(ctx, s, 4, 22, 12, 2);
-  const pal = { o: "#07090f", c: "#4cf0ff", d: "#1d7a94", w: "#e8fcff", y: "#f2c24c", m: "#8c9eb5" };
-  const rows = [
-    "...ooo...",
-    "..omwmo..",
-    "...omo...",
-    "..ocwco..",
-    ".ocwwwco.",
-    ".oyyyyyo.",
-    ".oywwwyo.",
-    ".occccdo.",
-    ".odddddo.",
-    "..ooooo..",
-  ];
-  blitPx(ctx, s, 1, 3 + bob, rows, pal, 2, true);
+  const { c, ctx } = makeInk(18, 22);
+  const bob = frameIdx === 1 ? -0.9 : 0;
+  inkShadow(ctx, 9, 19.6, 5.4, 1.5);
+  poly(ctx, [[7, 2.5 + bob], [11, 2.5 + bob], [11, 5.5 + bob], [13.8, 8.2 + bob], [13.8, 18.2 + bob], [4.2, 18.2 + bob], [4.2, 8.2 + bob], [7, 5.5 + bob]], "#3adbf0", "#06070c", 1.25);
+  poly(ctx, [[9.5, 6.0 + bob], [13.2, 8.6 + bob], [13.2, 17.6 + bob], [9.5, 17.6 + bob]], "#146680");
+  ctx.fillStyle = "#f2c242";
+  ctx.fillRect(4.8, 10.2 + bob, 8.4, 4.2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(5.6, 8.4 + bob, 1.6, 8.2);
   return c;
 }
 
 export function buildHDBattery(frameIdx = 0) {
-  const { c, ctx, s } = makePx(20, 24, 2);
-  const bob = frameIdx === 1 ? -1 : 0;
-  pxShadow(ctx, s, 4, 20, 12, 2);
-  const pal = { o: "#07080e", y: "#ffd84c", d: "#b87a14", k: "#1d2430", g: "#62ff9a", w: "#fffbe0" };
-  const rows = [
-    "...ooo...",
-    "..owwwo..",
-    ".oyyyyyo.",
-    ".oykkkyo.",
-    ".okggkko.",
-    ".okggkko.",
-    ".odddddo.",
-    "..ooooo..",
-  ];
-  blitPx(ctx, s, 1, 4 + bob, rows, pal, 2, true);
+  const { c, ctx } = makeInk(18, 20);
+  const bob = frameIdx === 1 ? -0.9 : 0;
+  inkShadow(ctx, 9, 17.8, 5.4, 1.5);
+  poly(ctx, [[7.2, 2.6 + bob], [10.8, 2.6 + bob], [10.8, 4.6 + bob], [13.5, 4.6 + bob], [13.5, 16.4 + bob], [4.5, 16.4 + bob], [4.5, 4.6 + bob], [7.2, 4.6 + bob]], "#f2be32", "#06070c", 1.25);
+  poly(ctx, [[9.4, 5.0 + bob], [13.0, 5.0 + bob], [13.0, 16.0 + bob], [9.4, 16.0 + bob]], "#121622");
+  ctx.fillStyle = "#5aff94";
+  ctx.fillRect(6.2, 8.2 + bob, 5.6, 5.2);
   return c;
 }
 
 export function buildHDHeartUp(frameIdx = 0) {
-  const { c, ctx, s } = makePx(22, 22, 2);
-  const bob = frameIdx === 1 ? -1 : 0;
-  pxShadow(ctx, s, 5, 18, 12, 2);
-  const pal = { o: "#09060c", r: "#ff3b58", d: "#a81834", w: "#ffd6de" };
-  const rows = [
-    ".ooo.ooo.",
-    "orwrorrro",
-    "orrrrrrdo",
-    "orrrrrddo",
-    ".orrrddo.",
-    "..orrdo..",
-    "...ooo...",
-  ];
-  blitPx(ctx, s, 2, 4 + bob, rows, pal, 2, true);
+  const { c, ctx } = makeInk(18, 18);
+  const bob = frameIdx === 1 ? -0.9 : 0;
+  inkShadow(ctx, 9, 15.8, 5.4, 1.4);
+  poly(ctx, [[9, 14.8 + bob], [3.0, 8.6 + bob], [5.2, 4.2 + bob], [9, 6.8 + bob], [12.8, 4.2 + bob], [15.0, 8.6 + bob]], "#f03652", "#06070c", 1.2);
+  poly(ctx, [[9.2, 7.0 + bob], [12.6, 4.8 + bob], [14.4, 8.5 + bob], [9.2, 14.0 + bob]], "#98162c");
   return c;
 }
 
 export function buildHDDogTreat(frameIdx = 0) {
-  const { c, ctx, s } = makePx(24, 18, 2);
-  const bob = frameIdx === 1 ? -1 : 0;
-  pxShadow(ctx, s, 4, 14, 16, 2);
-  const pal = { o: "#09070a", b: "#e6b468", d: "#9c6628", w: "#fff0cc" };
-  const rows = [
-    ".oo....oo.",
-    "owboooobwo",
-    ".obbbbbbo.",
-    "odboooobdo",
-    ".oo....oo.",
-  ];
-  blitPx(ctx, s, 2, 4 + bob, rows, pal, 2, true);
+  const { c, ctx } = makeInk(20, 16);
+  const bob = frameIdx === 1 ? -0.8 : 0;
+  inkShadow(ctx, 10, 13.6, 6.5, 1.4);
+  poly(ctx, [[3.2, 5.0 + bob], [6.5, 6.2 + bob], [13.5, 6.2 + bob], [16.8, 5.0 + bob], [17.8, 8.2 + bob], [16.8, 11.2 + bob], [13.5, 9.8 + bob], [6.5, 9.8 + bob], [3.2, 11.2 + bob], [2.2, 8.2 + bob]], "#e8b464", "#06070c", 1.15);
   return c;
 }
 
 export function buildHDTerminal(frameIdx = 0) {
-  const { c, ctx, s } = makePx(34, 38, 2);
-  pxShadow(ctx, s, 4, 33, 26, 3);
-  const pal = { o: "#07090f", d: "#232c3b", m: "#43536b", h: "#788ea8", k: "#0b1418", g: "#48ffa8", c: "#6cf2ff", y: "#ffcf48" };
-  const scr = frameIdx === 1 ? ".odkggccggkdo." : ".odkgggyggkdo.";
-  const rows = [
-    ".oooooooooooo.",
-    "ohhhhhhhhhhhho",
-    "omddddddddddmo",
-    "odkkkkkkkkkkdo",
-    "odkggggggggkdo",
-    scr,
-    "odkggggggggkdo",
-    "odkkkkkkkkkkdo",
-    "omddddddddddmo",
-    ".oooooooooooo.",
-    "odmmmmmmdmmmmo",
-    "odkhhhkhhkhhdo",
-    ".oooooooooooo.",
-  ];
-  blitPx(ctx, s, 3, 6, rows, pal, 2, true);
+  const { c, ctx } = makeInk(30, 34);
+  inkShadow(ctx, 15, 30.6, 11.5, 2.4);
+  poly(ctx, [[4, 4], [26, 4], [26, 23], [4, 23]], "#2a3548", "#06070c", 1.4);
+  poly(ctx, [[19, 5], [25, 5], [25, 22], [19, 22]], "#0d121c");
+  ctx.fillStyle = "#0b161b";
+  ctx.fillRect(6.5, 6.8, 17, 13);
+  ctx.fillStyle = frameIdx === 1 ? "#68ffba" : "#44f0ff";
+  ctx.fillRect(8.2, 9.2, 11.5, 2.0);
+  ctx.fillRect(8.2, 13.2, 8.0, 2.0);
+  // Angled keyboard deck
+  poly(ctx, [[2.5, 23], [27.5, 23], [29, 29], [1, 29]], "#3a4860", "#06070c", 1.3);
+  ctx.fillStyle = "#0d121c";
+  ctx.fillRect(5, 25, 20, 2.4);
   return c;
 }

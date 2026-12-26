@@ -3,7 +3,6 @@
 // wall ambient occlusion, directional light pools, and recognizable zero-clutter lived-in storytelling props!
 
 import { ROOM_COLS, ROOM_ROWS, TILE, TILE_SIZE } from "./dungeon.js";
-import { getRealImage } from "./realMedia.js";
 
 function roomHash(room, salt = 0) {
   let h = ((room.gx * 73856093) ^ (room.gy * 19349663) ^ (salt * 83492791)) >>> 0;
@@ -24,30 +23,40 @@ export function drawArchitecturalShading(ctx, room, cfg, time, ROOM_OX, ROOM_OY,
   const fl = cfg ? cfg.num : 0;
   ctx.save();
 
-  // Grounded 2.5D perimeter Wall Ambient Occlusion (gives every room immediate moody Option #1 contrast!)
-  const topAO = ctx.createLinearGradient(0, ROOM_OY, 0, ROOM_OY + 28);
-  topAO.addColorStop(0, "rgba(3, 4, 12, 0.62)");
-  topAO.addColorStop(1, "rgba(3, 4, 12, 0)");
+  // Cohesive Color-Theory Lighting Pass: deep bruised plum-indigo perimeter shadows (never flat muddy yellow/grey!)
+  const topAO = ctx.createLinearGradient(0, ROOM_OY, 0, ROOM_OY + 34);
+  topAO.addColorStop(0, "rgba(11, 7, 24, 0.72)");
+  topAO.addColorStop(0.55, "rgba(16, 11, 32, 0.28)");
+  topAO.addColorStop(1, "rgba(11, 7, 24, 0)");
   ctx.fillStyle = topAO;
-  ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, 28);
+  ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, 34);
 
-  const botAO = ctx.createLinearGradient(0, ROOM_OY + ROOM_H - 22, 0, ROOM_OY + ROOM_H);
-  botAO.addColorStop(0, "rgba(3, 4, 12, 0)");
-  botAO.addColorStop(1, "rgba(3, 4, 12, 0.52)");
+  const botAO = ctx.createLinearGradient(0, ROOM_OY + ROOM_H - 28, 0, ROOM_OY + ROOM_H);
+  botAO.addColorStop(0, "rgba(11, 7, 24, 0)");
+  botAO.addColorStop(1, "rgba(11, 7, 24, 0.64)");
   ctx.fillStyle = botAO;
-  ctx.fillRect(ROOM_OX, ROOM_OY + ROOM_H - 22, ROOM_W, 22);
+  ctx.fillRect(ROOM_OX, ROOM_OY + ROOM_H - 28, ROOM_W, 28);
 
-  const leftAO = ctx.createLinearGradient(ROOM_OX, 0, ROOM_OX + 22, 0);
-  leftAO.addColorStop(0, "rgba(3, 4, 12, 0.48)");
-  leftAO.addColorStop(1, "rgba(3, 4, 12, 0)");
+  const leftAO = ctx.createLinearGradient(ROOM_OX, 0, ROOM_OX + 28, 0);
+  leftAO.addColorStop(0, "rgba(11, 7, 24, 0.56)");
+  leftAO.addColorStop(1, "rgba(11, 7, 24, 0)");
   ctx.fillStyle = leftAO;
-  ctx.fillRect(ROOM_OX, ROOM_OY, 22, ROOM_H);
+  ctx.fillRect(ROOM_OX, ROOM_OY, 28, ROOM_H);
 
-  const rightAO = ctx.createLinearGradient(ROOM_OX + ROOM_W - 22, 0, ROOM_OX + ROOM_W, 0);
-  rightAO.addColorStop(0, "rgba(3, 4, 12, 0)");
-  rightAO.addColorStop(1, "rgba(3, 4, 12, 0.48)");
+  const rightAO = ctx.createLinearGradient(ROOM_OX + ROOM_W - 28, 0, ROOM_OX + ROOM_W, 0);
+  rightAO.addColorStop(0, "rgba(11, 7, 24, 0)");
+  rightAO.addColorStop(1, "rgba(11, 7, 24, 0.56)");
   ctx.fillStyle = rightAO;
-  ctx.fillRect(ROOM_OX + ROOM_W - 22, ROOM_OY, 22, ROOM_H);
+  ctx.fillRect(ROOM_OX + ROOM_W - 28, ROOM_OY, 28, ROOM_H);
+
+  // Subtle Hades-style angular diagonal shadow slice across upper-right corner for graphic contrast!
+  ctx.fillStyle = "rgba(10, 7, 22, 0.16)";
+  ctx.beginPath();
+  ctx.moveTo(ROOM_OX + ROOM_W * 0.58, ROOM_OY);
+  ctx.lineTo(ROOM_OX + ROOM_W, ROOM_OY);
+  ctx.lineTo(ROOM_OX + ROOM_W, ROOM_OY + ROOM_H * 0.42);
+  ctx.closePath();
+  ctx.fill();
 
   // Subtle Dreamcore Iridescent Ceiling Light Reflections (pink/mint/cyan shimmer from reference video!)
   if (fl === 3 || fl === 6 || fl === 8 || (fl === 0 && (room.gx + room.gy) % 2 === 0)) {
@@ -179,29 +188,18 @@ export function drawFloorNoveltyProps(ctx, room, cfg, time, ROOM_OX, ROOM_OY, RO
   const h = roomHash(room, fl + 17);
   ctx.save();
 
-  // HYPER-REALISTIC MIXED-MEDIA INTRUSION: Occasional peeling Backrooms wallpaper & exposed-wire concrete tear!
-  const realPatch = getRealImage("crumblingPatch");
-  if (realPatch && (h % 2 === 0)) {
-    const px = ROOM_OX + (h % 4 === 0 ? 46 : ROOM_W - 86);
-    const py = ROOM_OY + (h % 3 === 0 ? 34 : ROOM_H - 64);
-    ctx.save();
-    ctx.globalAlpha = 0.86;
-    ctx.imageSmoothingEnabled = true;
-    // Soft grounded shadow under the torn real-world intrusion
-    ctx.fillStyle = "rgba(4, 6, 12, 0.42)";
-    ctx.beginPath();
-    ctx.ellipse(px + 20, py + 21, 19, 13, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.drawImage(realPatch, px, py, 40, 40);
+  // Keep LV00 RM-01 (Safe Entry) sleek & uncluttered so players breathe in the space immediately!
+  if (fl === 0 && room.gx === 0 && room.gy === 0) {
     ctx.restore();
+    return;
   }
 
-  // Option #1 Architectural Floor Cables snaking toward the Exit CRT TV (grounds the TV in the room!)
+  // Option #1 / #3 Architectural Floor Cables snaking toward the Exit CRT TV (grounds the TV cleanly!)
   if (room.exitPortal) {
     const tx = ROOM_OX + room.exitPortal.x;
     const ty = ROOM_OY + room.exitPortal.y + 8;
     ctx.save();
-    ctx.strokeStyle = "#0a0d14";
+    ctx.strokeStyle = "#080710";
     ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(ROOM_OX + 18, ty + 24);
@@ -209,7 +207,7 @@ export function drawFloorNoveltyProps(ctx, room, cfg, time, ROOM_OX, ROOM_OY, RO
     ctx.moveTo(ROOM_OX + ROOM_W - 18, ty + 18);
     ctx.quadraticCurveTo(tx + 54, ty + 26, tx + 14, ty);
     ctx.stroke();
-    ctx.strokeStyle = "#2d3d52";
+    ctx.strokeStyle = "#3a4d68";
     ctx.lineWidth = 0.9;
     ctx.beginPath();
     ctx.moveTo(ROOM_OX + 18, ty + 23);

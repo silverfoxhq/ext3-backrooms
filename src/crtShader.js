@@ -235,10 +235,15 @@ void main() {
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
   col *= mix(scanDark, 1.0, clamp(luma * 0.45, 0.0, 0.45));
 
-  // Fine analog tape grain + subtle 60Hz rolling hum bar
-  float grain = (hash12(gl_FragCoord.xy + fract(u_time * 19.3) * 100.0) - 0.5) * (0.045 + u_glitch * 0.04);
-  float humBar = 1.0 + 0.028 * sin(uv.y * 6.2831 - u_time * 2.1);
-  col = col * humBar + grain;
+  // Fine analog tape grain + subtle PS1 4x4 Bayer ordered shadow dither (Style #2 grit in darks!) + 60Hz hum bar
+  float grain = (hash12(gl_FragCoord.xy + fract(u_time * 19.3) * 100.0) - 0.5) * (0.042 + u_glitch * 0.036);
+  float humBar = 1.0 + 0.024 * sin(uv.y * 6.2831 - u_time * 2.1);
+  vec2 bp = mod(floor(gl_FragCoord.xy * 0.5), 4.0);
+  float bayer = fract(dot(bp, vec2(0.25, 0.0625)) + mod(bp.x + bp.y, 2.0) * 0.5) - 0.5;
+  float darkWeight = smoothstep(0.52, 0.08, luma); // PS1 ordered dither lives in the shadows so bright ink stays crisp!
+  col = col * humBar + grain + bayer * darkWeight * 0.052;
+  // Subtle cinematic color-theory shadow grading (deep bruised indigo-plum shadow floor!)
+  col = mix(col, col * vec3(0.92, 0.90, 1.06) + vec3(0.014, 0.008, 0.026), darkWeight * 0.36);
 
   // Damage/pulse flash tint + VHS Rewind Snow + Degauss Magnetic Rainbow + CRT Power Warmup
   col += vec3(1.0, 0.35, 0.25) * u_flash * 0.38;

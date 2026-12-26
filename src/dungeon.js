@@ -990,11 +990,11 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     }
   }
 
-  // 6. CRT-777 BACKROOMS SLOT CABINET (Risk/Reward 2¢ spins for Mega Jackpots, Duck Storms & Static Imps!)
+  // 6. CRT-777 BACKROOMS SLOT CABINET (Placed in a side discovery room — keeps LV00 RM-01 clean & uncluttered!)
   const slotRoom =
-    gadgetPool.find((r) => r.role === "start" && levelConfig.num === 0) ||
-    gadgetPool.find((r) => r !== vendRoom && r !== phoneRoom && !r.upgradePedestal && !r.rescueDog) ||
-    gadgetPool[0];
+    gadgetPool.find((r) => r.role !== "start" && r !== vendRoom && r !== phoneRoom && !r.upgradePedestal && !r.rescueDog) ||
+    gadgetPool.find((r) => r.role !== "start") ||
+    null;
   if (slotRoom) {
     const sc = 1;
     const sr = 1;

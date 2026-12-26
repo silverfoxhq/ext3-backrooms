@@ -28,12 +28,12 @@ darkCanvas.width = BASE_W * DARK_HD;
 darkCanvas.height = BASE_H * DARK_HD;
 const darkCtx = darkCanvas.getContext("2d");
 
-// Logical-size helpers for crisp 32-bit pixel sprites (nearest-neighbor sharp even on 2x HD canvas!)
+// Logical-size helpers for 3x supersampled Bold Angular Ink & Cel-Shaded sprites!
 function spW(sp) { return sp.logicalW || sp.width; }
 function spH(sp) { return sp.logicalH || sp.height; }
 function drawSp(ctx, sp, x, y) {
   const prevSmooth = ctx.imageSmoothingEnabled;
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
   ctx.drawImage(sp, Math.round(x), Math.round(y), sp.logicalW || sp.width, sp.logicalH || sp.height);
   ctx.imageSmoothingEnabled = prevSmooth;
 }
@@ -2632,115 +2632,95 @@ function drawDoors(ctx, room, pal, theme, time) {
 }
 
 function drawPillar(ctx, x, y, theme, pal) {
-  const realPipe = getRealImage("rustedPipe");
-  const h = ((Math.round(x) * 7 + Math.round(y) * 13) >>> 0) % 5;
+  const h = ((Math.round(x) * 7 + Math.round(y) * 13) >>> 0) % 4;
 
-  // Occasional hyper-realistic crumbling corroded pipe-pillar intrusion (~20% of industrial/lobby pillars!)
-  if (realPipe && h === 0 && (theme === THEME_FAMILIES.PIPES || theme === THEME_FAMILIES.LIGHTS_OUT || theme === THEME_FAMILIES.LOBBY)) {
-    ctx.save();
-    ctx.fillStyle = "rgba(4, 5, 10, 0.62)";
-    ctx.fillRect(Math.round(x + 2), Math.round(y + 18), 20, 6);
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(realPipe, Math.round(x + 1), Math.round(y - 16), 22, 39);
-    ctx.restore();
-    return;
-  }
+  // Hard angled comic-ink cast shadow (Hades × Darkest Dungeon dramatic depth!)
+  ctx.fillStyle = "rgba(6, 5, 14, 0.72)";
+  ctx.beginPath();
+  ctx.moveTo(x + 2, y + 19);
+  ctx.lineTo(x + 24, y + 19);
+  ctx.lineTo(x + 28, y + 25);
+  ctx.lineTo(x + 5, y + 25);
+  ctx.closePath();
+  ctx.fill();
 
   if (theme === THEME_FAMILIES.LOBBY || theme === THEME_FAMILIES.OFFICE) {
-    // Crisp 32-bit Option #1 Backrooms architectural column with molding, baseboard & cast shadow!
-    ctx.fillStyle = "rgba(8, 10, 18, 0.56)";
-    ctx.fillRect(x + 2, y + 18, 22, 7);
-    ctx.fillStyle = "#0b0d14";
+    // Bold Angular Ink & Cel-Shaded Backrooms architectural drywall column (cohesive color theory!)
+    ctx.fillStyle = "#080710";
     ctx.fillRect(x + 1, y - 11, 22, 32);
     ctx.fillStyle = pal.wallFace;
-    ctx.fillRect(x + 2, y - 8, 20, 27);
+    ctx.fillRect(x + 2.5, y - 9.5, 19, 29);
+    // Stark pure-ink right shadow bevel (cel-shaded Hades contrast!)
+    ctx.fillStyle = "rgba(12, 9, 22, 0.68)";
+    ctx.fillRect(x + 14.5, y - 9.5, 7, 29);
+    // Crisp lit top cap & warm/cyan rim highlight slash
     ctx.fillStyle = pal.wallTop;
-    ctx.fillRect(x + 2, y - 10, 20, 5);
-    ctx.fillStyle = "rgba(255, 252, 226, 0.35)";
-    ctx.fillRect(x + 2, y - 10, 20, 1);
+    ctx.fillRect(x + 2.5, y - 9.5, 19, 4.5);
+    ctx.fillStyle = "rgba(255, 246, 206, 0.65)";
+    ctx.fillRect(x + 2.5, y - 9.5, 12, 1.4);
     ctx.fillStyle = pal.wallTrim;
-    ctx.fillRect(x + 2, y + 16, 20, 3);
-    ctx.fillStyle = "rgba(18, 14, 10, 0.36)";
-    ctx.fillRect(x + 16, y - 8, 6, 24);
-    // Crisp architectural pinstripe + subtle water stain
-    ctx.fillStyle = "rgba(72, 52, 22, 0.28)";
-    ctx.fillRect(x + 6, y - 3, 1, 18);
-    ctx.fillRect(x + 11, y - 3, 1, 18);
+    ctx.fillRect(x + 2.5, y + 16.5, 19, 3);
+    // Subtle dark ink cross-hatch architectural molding line
+    ctx.fillStyle = "rgba(10, 8, 18, 0.45)";
+    ctx.fillRect(x + 7.5, y - 4, 1.2, 19);
     return;
   }
 
-  // Crisp 32-bit Option #1 Industrial Transformer Cabinet / Architectural Column (NO boring round blobs!)
-  ctx.fillStyle = "rgba(4, 6, 12, 0.64)";
-  ctx.fillRect(x + 1, y + 18, 24, 6);
-  ctx.fillStyle = "#090b12";
+  // Bold Angular Ink & Cel-Shaded Industrial Transformer / Conduit Tower (stark black ink half + cyan/amber rim!)
+  ctx.fillStyle = "#070810";
   ctx.fillRect(x + 1, y - 11, 22, 32);
-  ctx.fillStyle = "#1d2532";
-  ctx.fillRect(x + 2, y - 10, 20, 30);
-  ctx.fillStyle = pal.wallTop || "#36465c";
-  ctx.fillRect(x + 2, y - 10, 20, 4);
-  ctx.fillStyle = "#4f6582";
-  ctx.fillRect(x + 3, y - 10, 18, 1);
-  // Dark recessed louvered panel + status LED + ceramic copper coils on top!
-  ctx.fillStyle = "#11161f";
-  ctx.fillRect(x + 4, y - 4, 16, 21);
-  for (let vy = y + 6; vy <= y + 15; vy += 3) {
-    ctx.fillStyle = "#07090e";
-    ctx.fillRect(x + 6, vy, 12, 1);
-    ctx.fillStyle = "#2b3749";
-    ctx.fillRect(x + 6, vy + 1, 12, 1);
+  ctx.fillStyle = "#222b3e";
+  ctx.fillRect(x + 2.5, y - 9.5, 19, 29);
+  // Heavy black comic-ink shadow half
+  ctx.fillStyle = "#0b0d17";
+  ctx.fillRect(x + 13.5, y - 9.5, 8, 29);
+  // Razor neon cyan or warm amber cel-shaded rim edge!
+  ctx.fillStyle = h % 2 === 0 ? "#48eeff" : "#ffaa32";
+  ctx.fillRect(x + 2.5, y - 9.5, 2.0, 29);
+  // Crisp angular vent slats & hazard chevron
+  ctx.fillStyle = "#070810";
+  for (let vy = y + 5; vy <= y + 15; vy += 4) {
+    ctx.fillRect(x + 6, vy, 13, 1.8);
   }
-  // Glowing cyan/amber diagnostic meter + copper coils
-  ctx.fillStyle = h % 2 === 0 ? "#42f0ff" : "#ffb838";
-  ctx.fillRect(x + 6, y - 2, 6, 2);
-  ctx.fillStyle = h % 2 === 0 ? "#58ff7e" : "#ff4254";
-  ctx.fillRect(x + 15, y - 2, 3, 2);
-  ctx.fillStyle = "#8a4b2c";
-  ctx.fillRect(x + 5, y - 15, 4, 5);
-  ctx.fillRect(x + 15, y - 15, 4, 5);
-  ctx.fillStyle = "#d9925c";
-  ctx.fillRect(x + 6, y - 14, 1, 4);
-  ctx.fillRect(x + 16, y - 14, 1, 4);
+  ctx.fillStyle = h % 2 === 0 ? "#48eeff" : "#ffbe3b";
+  ctx.fillRect(x + 6, y - 5, 6, 2.5);
+  ctx.fillStyle = "#ff3b52";
+  ctx.fillRect(x + 15, y - 5, 3, 2.5);
 }
 
 function drawPipe(ctx, x, y, theme) {
-  const realPipe = getRealImage("rustedPipe");
-  const h = ((Math.round(x) * 11 + Math.round(y) * 19) >>> 0) % 3;
-
-  // HYPER-REALISTIC MIXED-MEDIA PIPE INTRUSION: Real photographic crumbling rusted cast-iron valve pipe!
-  if (realPipe && h !== 1) {
-    ctx.save();
-    ctx.fillStyle = "rgba(4, 6, 12, 0.65)";
-    ctx.fillRect(Math.round(x + 2), Math.round(y + 18), 20, 6);
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(realPipe, Math.round(x + 1), Math.round(y - 16), 22, 39);
-    ctx.restore();
-    return;
-  }
-
-  // Crisp 32-bit Option #1 pixel industrial transformer/conduit pipe (sharp bevels, rivets, glowing status LED!)
   const isRust = theme === THEME_FAMILIES.PIPES;
-  ctx.fillStyle = "rgba(5, 7, 13, 0.64)";
-  ctx.fillRect(x + 2, y + 18, 21, 6);
-  ctx.fillStyle = "#090b12";
-  ctx.fillRect(x + 2, y - 8, 20, 29);
-  ctx.fillStyle = isRust ? "#5c3220" : "#223040";
-  ctx.fillRect(x + 3, y - 7, 18, 27);
-  ctx.fillStyle = isRust ? "#a35e3c" : "#3b526b";
-  ctx.fillRect(x + 4, y - 7, 5, 27);
-  ctx.fillStyle = isRust ? "#e09a64" : "#78a4c8";
-  ctx.fillRect(x + 5, y - 7, 2, 27);
-  // Heavy bolted steel flange ring
-  ctx.fillStyle = "#090b12";
+  // Sharp angular cast shadow
+  ctx.fillStyle = "rgba(6, 5, 14, 0.72)";
+  ctx.beginPath();
+  ctx.moveTo(x + 2, y + 19);
+  ctx.lineTo(x + 23, y + 19);
+  ctx.lineTo(x + 27, y + 25);
+  ctx.lineTo(x + 5, y + 25);
+  ctx.closePath();
+  ctx.fill();
+
+  // Bold Angular Ink & Cel-Shaded Industrial Conduit Pillar (sharp bevels, pure ink shadow half, hot rim light!)
+  ctx.fillStyle = "#070810";
+  ctx.fillRect(x + 2, y - 9, 20, 30);
+  ctx.fillStyle = isRust ? "#7d3e26" : "#25344a";
+  ctx.fillRect(x + 3.5, y - 7.5, 17, 27);
+  // Stark comic-ink shadow side
+  ctx.fillStyle = "#0b0c15";
+  ctx.fillRect(x + 13.5, y - 7.5, 7, 27);
+  // Crisp rim highlight slash
+  ctx.fillStyle = isRust ? "#ff9e52" : "#52eeff";
+  ctx.fillRect(x + 3.5, y - 7.5, 2.2, 27);
+  // Angular bolted flange collar
+  ctx.fillStyle = "#070810";
   ctx.fillRect(x + 1, y + 7, 22, 6);
-  ctx.fillStyle = isRust ? "#8a4d2f" : "#3a4f66";
-  ctx.fillRect(x + 2, y + 8, 20, 3);
-  ctx.fillStyle = isRust ? "#d48d57" : "#7fa4c4";
-  ctx.fillRect(x + 3, y + 8, 18, 1);
-  // Tiny status gauge
-  ctx.fillStyle = "#0a1016";
-  ctx.fillRect(x + 8, y - 2, 8, 5);
-  ctx.fillStyle = isRust ? "#ffb838" : "#4cf2ff";
-  ctx.fillRect(x + 9, y - 1, 5, 2);
+  ctx.fillStyle = isRust ? "#a85a36" : "#3a506d";
+  ctx.fillRect(x + 2.5, y + 8.2, 19, 3.4);
+  // Glowing amber/cyan diagnostic gauge
+  ctx.fillStyle = "#080b12";
+  ctx.fillRect(x + 7.5, y - 3, 9, 5.5);
+  ctx.fillStyle = isRust ? "#ffbe3b" : "#52f0ff";
+  ctx.fillRect(x + 9, y - 1.5, 5.5, 2.4);
 }
 
 function drawGlitchBlock(ctx, x, y, time) {
@@ -2801,24 +2781,25 @@ function drawExitPortal(ctx, x, y, ep, sprites, state, time) {
     ctx.restore();
   }
 
-  // Draw the HYPER-REALISTIC 1994 CRT TV PHOTOGRAPH right inside the crisp 32-bit pixel room!
+  // Draw the HYPER-REALISTIC 1994 CRT TV PHOTOGRAPH with authentic LIVE GRAY-WHITE STATIC SNOW!
   const realTv = getRealImage("crtTv");
   if (realTv) {
     ctx.save();
-    // Grounded elliptical shadow + radial cyan-cobalt CRT phosphor aura (no square box edges!)
-    ctx.fillStyle = "rgba(4, 6, 12, 0.72)";
+    // Grounded elliptical shadow + eerie cool-silver TV static phosphor spill onto the floor!
+    ctx.fillStyle = "rgba(4, 5, 11, 0.78)";
     ctx.beginPath();
     ctx.ellipse(Math.round(x), Math.round(y + 13), 24, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const aura = ctx.createRadialGradient(x, y - 8, 6, x, y - 6, 40);
-    aura.addColorStop(0, ritual ? "rgba(130, 250, 255, 0.55)" : "rgba(62, 224, 255, 0.38)");
-    aura.addColorStop(0.55, "rgba(40, 140, 220, 0.14)");
+    // Cool silver-white CRT snow aura (warms/brightens with prismatic sparks when tapes are plugged in!)
+    const aura = ctx.createRadialGradient(x, y - 8, 5, x, y - 4, 42);
+    aura.addColorStop(0, ritual ? "rgba(235, 248, 255, 0.62)" : `rgba(208, 222, 232, ${0.24 + inserted * 0.08})`);
+    aura.addColorStop(0.55, ritual ? "rgba(104, 218, 255, 0.22)" : "rgba(130, 148, 166, 0.10)");
     aura.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = aura;
-    ctx.fillRect(Math.round(x - 42), Math.round(y - 48), 84, 84);
+    ctx.fillRect(Math.round(x - 44), Math.round(y - 50), 88, 88);
 
-    // Composite hyper-realistic photograph smoothly!
+    // Composite hyper-realistic 1994 Trinitron casing smoothly!
     const drawW = 48;
     const drawH = Math.round(drawW * (realTv.height / realTv.width));
     const dx = Math.round(x - drawW / 2);
@@ -2826,27 +2807,38 @@ function drawExitPortal(ctx, x, y, ep, sprites, state, time) {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(realTv, dx, dy, drawW, drawH);
 
-    // Live animated phosphor screen overlay (brightens with each plugged VHS tape + ritual rainbow glitch!)
+    // Replace flat blue screen with AUTHENTIC LIVE GRAY-WHITE TV STATIC SNOW (Signalis / 1994 CRT real TV look!)
     const scrX = dx + 6;
     const scrY = dy + Math.round(drawH * 0.37);
     const scrW = drawW - 12;
     const scrH = Math.round(drawH * 0.44);
-    if (inserted === 0 && !ritual) {
-      // Dimmer brooding blue-grey standby tube until first tape plugs in
-      ctx.fillStyle = "rgba(6, 14, 24, 0.42)";
-      ctx.fillRect(scrX, scrY, scrW, scrH);
-    } else {
-      ctx.globalCompositeOperation = "lighter";
-      ctx.fillStyle = ritual
-        ? `rgba(116, 248, 255, ${0.34 + 0.16 * Math.sin(time * 22)})`
-        : `rgba(72, 224, 255, ${0.12 * inserted})`;
-      ctx.fillRect(scrX, scrY, scrW, scrH);
-      ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#181b20";
+    ctx.fillRect(scrX, scrY, scrW, scrH);
+
+    // Crisp animated gray/white/charcoal television snow grain!
+    const tick = Math.floor(time * 24);
+    const brightBoost = inserted * 18 + (ritual ? 42 : 0);
+    for (let gy = 0; gy < scrH; gy += 2) {
+      for (let gx = 0; gx < scrW; gx += 2) {
+        const n = (((gx * 73 + gy * 139 + tick * 293) ^ (gx * gy * 17)) >>> 0) & 255;
+        const v = Math.min(255, Math.max(22, Math.round(n * 0.88 + brightBoost)));
+        ctx.fillStyle = `rgb(${v},${v + (v < 248 ? 3 : 0)},${v + (v < 245 ? 6 : 0)})`;
+        ctx.fillRect(scrX + gx, scrY + gy, 2, 1.8);
+      }
     }
-    // Live rolling VHS sync bar across the real glass tube!
-    const barY = scrY + Math.floor(((time * (ritual ? 44 : 18)) % Math.max(4, scrH - 3)));
-    ctx.fillStyle = ritual ? "rgba(255, 118, 232, 0.55)" : "rgba(218, 252, 255, 0.42)";
-    ctx.fillRect(scrX + 1, barY, scrW - 2, 2);
+    // Live rolling analog horizontal white sync bar + diagonal glass glare slash!
+    const barY = scrY + Math.floor(((time * (ritual ? 48 : 20)) % Math.max(4, scrH - 3)));
+    ctx.fillStyle = ritual ? "rgba(130, 248, 255, 0.72)" : "rgba(255, 255, 255, 0.42)";
+    ctx.fillRect(scrX, barY, scrW, 2);
+    // Subtle curved glass reflection gleam on top-left corner of tube
+    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+    ctx.beginPath();
+    ctx.moveTo(scrX + 2, scrY + 1);
+    ctx.lineTo(scrX + 12, scrY + 1);
+    ctx.lineTo(scrX + 4, scrY + scrH - 2);
+    ctx.lineTo(scrX + 1, scrY + scrH - 2);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   } else {
     const tvKey = `exitTV${Math.min(3, inserted)}`;
@@ -2894,19 +2886,19 @@ export function renderCRTOSD(ctx, state, time) {
 
   ctx.save();
   // Top-left amber CRT Input Channel + Level Title (cleanly spaced clear of right score pill!)
-  ctx.fillStyle = "rgba(8, 6, 16, 0.72)";
-  ctx.fillRect(18, 10, 204, 24);
+  ctx.fillStyle = "rgba(8, 6, 16, 0.76)";
+  ctx.fillRect(18, 10, 212, 24);
 
-  ctx.font = "bold 11px monospace";
+  ctx.font = "bold 9px monospace";
   ctx.textAlign = "left";
-  ctx.fillStyle = "rgba(255, 96, 16, 0.65)";
-  ctx.fillText("EXT3", 23, 22);
-  ctx.fillStyle = "#ffca42";
-  ctx.fillText("EXT3", 22, 21);
+  ctx.fillStyle = "rgba(255, 76, 48, 0.65)";
+  ctx.fillText("BACKROOMED", 23, 21);
+  ctx.fillStyle = "#ffd052";
+  ctx.fillText("BACKROOMED", 22, 20);
 
-  ctx.font = "bold 8px monospace";
+  ctx.font = "bold 7.5px monospace";
   ctx.fillStyle = "#ffe8ab";
-  ctx.fillText(`${cfg.code} ${cfg.name.slice(0, 17)}`, 56, 20);
+  ctx.fillText(`// ${cfg.code} ${cfg.name.slice(0, 14)}`, 86, 20);
 
   // Second line: room ID + hazard warning (flashes red if Apex Stalker is here!)
   ctx.font = "bold 6.8px monospace";

@@ -306,7 +306,8 @@ export class LiminalAudio {
     this.started = false;
     this.master = null;
     this.musicBus = null;
-    this.musicBaseGain = 0.44;
+    this.musicBaseGain = 0.28; // Lush, vibey ambient mix — never drowns out SFX!
+    this.currentFloor = 0;
     this.reverb = null;
     this.reverbGain = null;
     this.siloEchoBus = null;
@@ -601,6 +602,218 @@ export class LiminalAudio {
     this._restartSequencer();
   }
 
+  setFloor(floorNum = 0) {
+    const next = Math.max(0, Math.floor(floorNum || 0));
+    const prevSuite = Math.floor((this.currentFloor || 0) / 2) % 6;
+    const nextSuite = Math.floor(next / 2) % 6;
+    this.currentFloor = next;
+    if (this.started && prevSuite !== nextSuite) {
+      this._restartSequencer();
+    }
+  }
+
+  _getKhBioshockSuite() {
+    // 6 Vibey Kingdom Hearts (Yoko Shimomura piano/Rhodes/celesta) × BioShock (Rapture strings/1940s art-deco jazz waltz)
+    // suites that shift organically every 2 floors so the atmosphere constantly evolves without ever getting obnoxious!
+    const idx = Math.floor((this.currentFloor || 0) / 2) % 6;
+    const SUITES = [
+      {
+        // Floors 00–01: "Traverse Lobby (1994)" — Wistful Dearly Beloved Maj7->Min9 Rhodes arpeggios + warm cello!
+        name: "traverse_lobby",
+        stepMs: 410,
+        meter: 8,
+        chords: [
+          [174.61, 220.0, 261.63, 329.63],   // Fmaj7
+          [164.81, 196.0, 246.94, 293.66],   // Em7
+          [146.83, 174.61, 220.0, 261.63],   // Dm7
+          [130.81, 196.0, 246.94, 293.66],   // Cmaj9
+        ],
+        melody: [523.25, 659.25, 783.99, 659.25, 587.33, -1, 523.25, 493.88, 440.0, -1, 523.25, 587.33, 659.25, -1, 493.88, -1],
+        celesta: [1046.5, -1, -1, -1, 987.77, -1, -1, -1, 880.0, -1, -1, -1, 783.99, -1, -1, -1],
+        rhodesVol: 0.082,
+        stringVol: 0.056,
+      },
+      {
+        // Floors 02–03: "Rapture Conduit" — Haunted BioShock underwater bowed cello + echoing glass celesta drops!
+        name: "rapture_conduit",
+        stepMs: 455,
+        meter: 8,
+        chords: [
+          [146.83, 174.61, 220.0, 261.63],   // Dm7
+          [116.54, 146.83, 174.61, 220.0],   // Bbmaj7
+          [130.81, 155.56, 196.0, 233.08],   // Cm7
+          [110.0, 138.59, 164.81, 196.0],    // A7 (haunted BioShock resolution!)
+        ],
+        melody: [440.0, -1, 523.25, 466.16, 440.0, -1, 349.23, -1, 392.0, -1, 466.16, 440.0, 329.63, -1, -1, -1],
+        celesta: [-1, -1, 880.0, -1, -1, -1, 698.46, -1, -1, -1, 932.33, -1, -1, -1, 659.25, -1],
+        rhodesVol: 0.072,
+        stringVol: 0.068,
+      },
+      {
+        // Floors 04–05: "Velvet Rain Ballroom (3/4 Waltz)" — BioShock 1940s haunted art-deco waltz + wistful piano!
+        name: "velvet_waltz",
+        stepMs: 395,
+        meter: 6,
+        chords: [
+          [130.81, 155.56, 196.0, 246.94],   // Cm(maj7) — signature noir BioShock chord!
+          [103.83, 130.81, 155.56, 196.0],   // Abmaj7
+          [116.54, 146.83, 174.61, 207.65],  // Bb7
+          [98.0, 123.47, 146.83, 185.0],     // G7b9 color
+        ],
+        melody: [523.25, 493.88, 392.0, 466.16, -1, 392.0, 622.25, 587.33, 466.16, 523.25, -1, -1],
+        celesta: [783.99, -1, -1, 932.33, -1, -1, 1046.5, -1, -1, 987.77, -1, -1],
+        rhodesVol: 0.078,
+        stringVol: 0.064,
+      },
+      {
+        // Floors 06–07: "Sunken Sublimity" — Ethereal floating Kingdom Hearts aquatic piano + lush shimmer!
+        name: "sunken_sublimity",
+        stepMs: 445,
+        meter: 8,
+        chords: [
+          [196.0, 246.94, 293.66, 369.99],   // Gmaj7
+          [164.81, 196.0, 246.94, 329.63],   // Em9
+          [130.81, 164.81, 196.0, 246.94],   // Cmaj7
+          [146.83, 185.0, 220.0, 293.66],    // Dadd9
+        ],
+        melody: [587.33, 739.99, 783.99, -1, 659.25, 587.33, 493.88, -1, 523.25, 659.25, 739.99, -1, 587.33, -1, -1, -1],
+        celesta: [1174.66, -1, -1, 987.77, -1, -1, 783.99, -1, 1046.5, -1, -1, 880.0, -1, -1, -1, -1],
+        rhodesVol: 0.078,
+        stringVol: 0.062,
+      },
+      {
+        // Floors 08–09: "Twilight Cul-de-Sac" — Cozy melancholy Traverse Town sunset Rhodes + soft chime echo!
+        name: "twilight_culdesac",
+        stepMs: 415,
+        meter: 8,
+        chords: [
+          [164.81, 207.65, 246.94, 311.13],  // Emaj7
+          [138.59, 164.81, 207.65, 246.94],  // C#m7
+          [110.0, 138.59, 164.81, 207.65],   // Amaj7
+          [123.47, 146.83, 185.0, 220.0],    // Bm7
+        ],
+        melody: [493.88, 622.25, 659.25, 493.88, 440.0, -1, 415.30, 329.63, 440.0, 493.88, 554.37, -1, 493.88, -1, -1, -1],
+        celesta: [-1, 987.77, -1, -1, 830.61, -1, -1, -1, -1, 880.0, -1, -1, 739.99, -1, -1, -1],
+        rhodesVol: 0.078,
+        stringVol: 0.056,
+      },
+      {
+        // Floors 10+ (cycles every 2 floors): "Golden Reverie" — Sweeping bittersweet Shimomura × Rapture finale!
+        name: "golden_reverie",
+        stepMs: 430,
+        meter: 8,
+        chords: [
+          [146.83, 185.0, 220.0, 277.18],    // Dmaj7
+          [123.47, 146.83, 185.0, 220.0],    // Bm7
+          [196.0, 246.94, 293.66, 369.99],   // Gmaj7
+          [164.81, 196.0, 246.94, 277.18],   // Em6 (classic Shimomura bittersweet turn!)
+        ],
+        melody: [587.33, 659.25, 739.99, 880.0, 739.99, -1, 659.25, 587.33, 493.88, 587.33, 659.25, -1, 554.37, -1, -1, -1],
+        celesta: [1174.66, -1, -1, -1, 987.77, -1, -1, -1, 880.0, -1, -1, -1, 1108.73, -1, -1, -1],
+        rhodesVol: 0.080,
+        stringVol: 0.062,
+      },
+    ];
+    return SUITES[idx];
+  }
+
+  _playKhRhodes(freq, now, dur = 1.25, vol = 0.078) {
+    // Warm Yoko Shimomura / Traverse Town electric piano (pure Rhodes fundamental + crystalline bell tine!)
+    if (!this.ctx || !this.musicBus) return;
+    const f = freq * this.pitchShift;
+    const o1 = this.ctx.createOscillator();
+    const o2 = this.ctx.createOscillator();
+    const lp = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    const tineG = this.ctx.createGain();
+
+    o1.type = "sine";
+    o2.type = "triangle";
+    o1.frequency.setValueAtTime(f, now);
+    o2.frequency.setValueAtTime(f * 2.0, now);
+    o2.detune.setValueAtTime((Math.random() - 0.5) * 8, now); // gentle analog Rhodes warmth
+
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(Math.min(2800, f * 4.5), now);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(380, f * 1.3), now + dur);
+
+    g.gain.setValueAtTime(0.0008, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.0006, now + dur);
+
+    tineG.gain.setValueAtTime(0.28, now);
+    tineG.gain.exponentialRampToValueAtTime(0.02, now + Math.min(0.24, dur * 0.4));
+
+    o1.connect(lp);
+    o2.connect(tineG);
+    tineG.connect(lp);
+    lp.connect(g);
+    g.connect(this.musicBus);
+    const revS = this.ctx.createGain();
+    revS.gain.value = 0.52;
+    g.connect(revS);
+    revS.connect(this.reverb);
+
+    o1.start(now); o2.start(now);
+    o1.stop(now + dur + 0.05); o2.stop(now + dur + 0.05);
+  }
+
+  _playBioshockStrings(chord, now, dur = 3.2, vol = 0.058) {
+    // Haunted Garry Schyman / Rapture bowed cello & muted ballroom strings swell!
+    if (!this.ctx || !this.musicBus || !chord || !chord.length) return;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(920, now);
+    lp.frequency.linearRampToValueAtTime(1380, now + dur * 0.45);
+    lp.frequency.exponentialRampToValueAtTime(620, now + dur);
+
+    const bus = this.ctx.createGain();
+    bus.gain.setValueAtTime(0.0006, now);
+    bus.gain.linearRampToValueAtTime(vol, now + dur * 0.32);
+    bus.gain.setValueAtTime(vol * 0.85, now + dur * 0.72);
+    bus.gain.exponentialRampToValueAtTime(0.0006, now + dur);
+
+    lp.connect(bus);
+    bus.connect(this.musicBus);
+    const revS = this.ctx.createGain();
+    revS.gain.value = 0.62;
+    bus.connect(revS);
+    revS.connect(this.reverb);
+
+    chord.forEach((hz, idx) => {
+      const o = this.ctx.createOscillator();
+      o.type = idx === 0 ? "triangle" : "sawtooth";
+      const mult = idx === 0 ? 0.5 : 1.0; // deep mournful Rapture cello bass
+      o.frequency.setValueAtTime(hz * mult * this.pitchShift, now);
+      o.detune.setValueAtTime((idx % 2 === 0 ? 1 : -1) * (8 + idx * 2.5), now);
+      const vg = this.ctx.createGain();
+      vg.gain.value = idx === 0 ? 0.55 : 0.24;
+      o.connect(vg); vg.connect(lp);
+      o.start(now); o.stop(now + dur + 0.08);
+    });
+  }
+
+  _playCelestaDrop(freq, now, vol = 0.038) {
+    // Delicate Dearly Beloved / Rapture music-box glass shimmer note!
+    if (!this.ctx || !this.musicBus) return;
+    const f = freq * this.pitchShift;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(f, now);
+    g.gain.setValueAtTime(0.0006, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + 1.45);
+    o.connect(g);
+    g.connect(this.musicBus);
+    const revS = this.ctx.createGain();
+    revS.gain.value = 0.68;
+    g.connect(revS);
+    revS.connect(this.reverb);
+    o.start(now);
+    o.stop(now + 1.5);
+  }
+
   setDynamicState(apexDanger = false, motionSilence = false, bigBadKind = null) {
     const prevDanger = this.apexDanger;
     const prevKind = this.activeBigBad;
@@ -886,10 +1099,11 @@ export class LiminalAudio {
       this._playEvaChiptuneStep();
       return;
     }
+    const suite = this._getKhBioshockSuite();
     const chaseStepMs = this.apexDanger
-      ? (this.activeBigBad === "partyhost" ? 172 : this.activeBigBad === "voidwarden" ? 196 : 165)
-      : prof.stepMs;
-    this._playPadChord();
+      ? (this.activeBigBad === "voidwarden" ? 245 : 220)
+      : suite.stepMs;
+    this._playBioshockStrings(suite.chords[0], this.ctx.currentTime, (suite.stepMs / 1000) * (suite.meter + 1.5), suite.stringVol);
     this.musicTimer = setInterval(() => this._playMusicStep(), chaseStepMs);
   }
 
@@ -1204,35 +1418,21 @@ export class LiminalAudio {
 
   _playMusicStep() {
     if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
-    const prof = MUSIC_PROFILES[this.currentTheme] || MUSIC_PROFILES[THEME_FAMILIES.LOBBY];
     const now = this.ctx.currentTime;
+    const suite = this._getKhBioshockSuite();
 
-    // IMPERIAL PUNK OVERDRIVE CHASE! When a Big Bad or Boss Lockdown hits: double-time punk drums + screaming Williams brass tritone stabs!
+    // CINEMATIC BIOSHOCK × KINGDOM HEARTS BOSS TENSION (tense low-string ostinato + urgent staccato piano — never harsh!)
     if (this.apexDanger) {
-      const kind = this.activeBigBad || "bacteria";
       const s = this.stepIdx;
-      // Driving punk-timpani double-time rhythm!
-      if (s % 4 === 0) this._playPunkBackroomsDrum("timpani", now, 1.15, true);
-      else if (s % 4 === 2) this._playPunkBackroomsDrum("snare", now, 1.1, true);
-      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.9, true);
-      if (s % 8 === 6) this._playPunkBackroomsDrum("pipe_clang", now, 0.85, true);
-
-      const bossRoots = kind === "voidwarden" ? [55.0, 51.91, 61.74, 51.91] : [73.42, 77.78, 103.83, 69.30];
-      this._playPunkPowerChord(bossRoots[Math.floor(s / 4) % bossRoots.length], now, 0.14, 0.088, s % 2 === 1, true);
-
-      if (kind === "partyhost") {
-        // Warped Circus-Punk Brass!
-        const circus = [523.25, 493.88, 466.16, 392.0, 523.25, 369.99, 440.0, 349.23];
-        if (s % 2 === 0) this._playWilliamsBrass(circus[(s / 2) % circus.length], now, 0.24, 0.082, 0.85, true);
-      } else if (kind === "mimic") {
-        const mimicNotes = [233.08, 220.0, -1, 311.13, 293.66, -1, 185.0, 174.61];
-        const f = mimicNotes[s % mimicNotes.length];
-        if (f > 0) this._playWilliamsBrass(f * 1.5, now, 0.22, 0.08, 0.9, true);
-      } else {
-        // The Bacteria / Boss Lockdown: Screaming John Williams Imperial-March chromatic brass stabs!
-        const impBrass = [293.66, -1, 293.66, -1, 293.66, -1, 233.08, 349.23, 293.66, -1, 233.08, 349.23, 293.66, -1, 440.0, 415.30];
-        const bf = impBrass[s % impBrass.length];
-        if (bf > 0) this._playWilliamsBrass(bf, now, 0.26, 0.095, 0.95, true);
+      const ostinato = [146.83, 174.61, 155.56, 174.61, 146.83, 207.65, 196.0, 174.61];
+      const note = ostinato[s % ostinato.length];
+      this._playKhRhodes(note * 2.0, now, 0.24, 0.072);
+      if (s % 4 === 0) {
+        this._playBioshockStrings([note * 0.5, note, note * 1.189], now, 0.95, 0.068);
+        this._playPunkBackroomsDrum("timpani", now, 0.62, true);
+      }
+      if (s % 8 === 6) {
+        this._playCelestaDrop(note * 4.0, now, 0.042);
       }
       this.stepIdx++;
       return;
@@ -1244,75 +1444,40 @@ export class LiminalAudio {
       return;
     }
 
-    const groove = prof.punkGroove || "march";
-    const barLen = groove === "waltz" ? 12 : 8;
-    const stepInBar = this.stepIdx % barLen;
-
-    // Trigger warm orchestral pad chord at start of every bar
+    const meter = suite.meter || 8;
+    const stepInBar = this.stepIdx % meter;
     if (this.stepIdx > 0 && stepInBar === 0) {
       this.chordIdx++;
-      this._playPadChord();
+      const ch = suite.chords[this.chordIdx % suite.chords.length];
+      this._playBioshockStrings(ch, now, (suite.stepMs / 1000) * (meter + 1.8), suite.stringVol);
     }
 
-    const chord = prof.chords[this.chordIdx % prof.chords.length];
-    const rootHz = chord[0] * this.pitchShift;
+    const chord = suite.chords[this.chordIdx % suite.chords.length];
 
-    // 1) GRIMY PUNK POWER-CHORD OSTINATO + GARAGE-BACKROOMS DRUMS!
-    if (groove === "waltz") {
-      // 3/4 Haunted Terror Hotel Punk-Waltz (BOOM - CHACK - CHACK!)
-      if (stepInBar % 6 === 0) {
-        this._playPunkBackroomsDrum("timpani", now, 0.95, true);
-        this._playPunkPowerChord(rootHz, now, 0.22, 0.072, false, true);
-      } else if (stepInBar % 6 === 2 || stepInBar % 6 === 4) {
-        this._playPunkBackroomsDrum("snare", now, 0.62, true);
-        this._playPunkPowerChord(rootHz * 1.5, now, 0.14, 0.048, true, true);
-      } else {
-        this._playPunkBackroomsDrum("solenoid_hat", now, 0.55, true);
-      }
-    } else if (groove === "stealth") {
-      // Half-Time Lights-Out Stealth Tension + Haunted Bowed-Glass Tail!
-      if (stepInBar === 0) {
-        this._playPunkBackroomsDrum("timpani", now, 0.85, true);
-        this._playPunkPowerChord(rootHz, now, 0.26, 0.056, true, true);
-      } else if (stepInBar === 4) {
-        this._playPunkBackroomsDrum("snare", now, 0.45, true);
-        this._playPunkBackroomsDrum("ghost_glass", now, 0.9, true);
-      } else if (stepInBar % 2 === 0) {
-        this._playPunkBackroomsDrum("solenoid_hat", now, 0.48, true);
-      }
-    } else if (groove === "industrial") {
-      // Drop-D Boiler Punk + Metallic Pipe Clangs!
-      this._playPunkPowerChord(rootHz, now, 0.17, stepInBar % 2 === 0 ? 0.082 : 0.052, stepInBar % 2 === 1, true);
-      if (stepInBar === 0 || stepInBar === 3) this._playPunkBackroomsDrum("kick", now, 1.0, true);
-      if (stepInBar === 2 || stepInBar === 6) this._playPunkBackroomsDrum("snare", now, 0.92, true);
-      if (stepInBar === 5) this._playPunkBackroomsDrum("pipe_clang", now, 0.85, true);
-      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.72, true);
-    } else if (groove === "surf") {
-      // Upbeat Surf-Punk Brass (Poolrooms / Bright Oaks / Meadow!)
-      if (stepInBar % 2 === 0) {
-        this._playPunkPowerChord(stepInBar === 4 ? rootHz * 1.25 : rootHz, now, 0.18, 0.062, stepInBar % 4 === 2, true);
-      }
-      if (stepInBar === 0 || stepInBar === 5) this._playPunkBackroomsDrum("kick", now, 0.82, true);
-      if (stepInBar === 2 || stepInBar === 6) this._playPunkBackroomsDrum("snare", now, 0.72, true);
-      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.65, true);
-    } else {
-      // Signature EXT3 "John Williams Punk March" (Lobby / Office / Arcade!)
-      this._playPunkPowerChord(rootHz, now, 0.18, stepInBar % 2 === 0 ? 0.072 : 0.044, stepInBar % 2 === 1, true);
-      if (stepInBar === 0 || stepInBar === 4) this._playPunkBackroomsDrum(stepInBar === 0 ? "timpani" : "kick", now, 0.92, true);
-      if (stepInBar === 2 || stepInBar === 6) this._playPunkBackroomsDrum("snare", now, 0.82, true);
-      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.68, true);
-      if (this.stepIdx % 16 === 14) this._playPunkBackroomsDrum("ghost_glass", now, 0.75, true);
+    // 1) Gentle Kingdom Hearts arpeggiated Rhodes accompaniment (soft harmonic breathing!)
+    if (stepInBar === 0) {
+      this._playKhRhodes(chord[0] * 1.0, now, 1.5, suite.rhodesVol * 0.82);
+    } else if (stepInBar === 2) {
+      this._playKhRhodes(chord[1] * 1.0, now, 1.15, suite.rhodesVol * 0.62);
+    } else if (stepInBar === 4 && chord[2]) {
+      this._playKhRhodes(chord[2] * 1.0, now, 1.1, suite.rhodesVol * 0.58);
+    } else if (meter === 8 && stepInBar === 6 && chord[3]) {
+      this._playKhRhodes(chord[3] * 1.0, now, 1.0, suite.rhodesVol * 0.54);
     }
 
-    // 2) HEROIC-EERIE JOHN WILLIAMS BRASS LEITMOTIF!
-    const patVal = prof.pattern[this.stepIdx % prof.pattern.length];
+    // 2) Wistful Shimomura / BioShock Rhodes melody voice!
+    const mel = suite.melody[this.stepIdx % suite.melody.length];
+    if (mel > 0) {
+      this._playKhRhodes(mel, now, (suite.stepMs / 1000) * 2.4, suite.rhodesVol);
+    }
+
+    // 3) Floating music-box celesta drop + rare subtle haunted room shimmer!
+    const cel = suite.celesta[this.stepIdx % suite.celesta.length];
+    if (cel > 0) {
+      this._playCelestaDrop(cel, now + 0.04, 0.036);
+    }
+
     this.stepIdx++;
-    if (patVal < 0) return;
-
-    const baseFreq = prof.scale[patVal % prof.scale.length] * this.pitchShift;
-    const dur = Math.min(0.85, (prof.stepMs / 1000) * 2.15);
-    const vel = 0.82 + Math.random() * 0.24;
-    this._playWilliamsBrass(baseFreq, now, dur, prof.leadGain * vel, prof.grit ?? 0.65, true);
   }
 
   // --- Rich Layered Foley SFX ---

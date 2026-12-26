@@ -1012,7 +1012,35 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     };
   }
 
-  // 7. GOLDEN STATIC IMP (Mischievous Treasure Goblin carrying a bag of Coins & Arcade Tickets!)
+  // 7. OVER-THE-SHOULDER 3D CRAWL-VENT DOORWAYS (1–2 marked air-duct passages per floor, including 1 right off LV00 Room 1!)
+  const oppDir = { N: "S", S: "N", E: "W", W: "E" };
+  const dirVec = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+  let ventsPlaced = 0;
+  const maxVents = levelConfig.num === 0 ? 2 : 2;
+  const ventCandidates = [...rooms.values()].filter(
+    (r) => !r.specialRoom && r.mode !== "sidescroll"
+  );
+  // Prioritize startRoom on LV00 so players discover the 3D over-the-shoulder vent crawl immediately!
+  ventCandidates.sort((a, b) => (a.role === "start" ? -1 : b.role === "start" ? 1 : 0));
+  for (const rA of ventCandidates) {
+    if (ventsPlaced >= maxVents) break;
+    if (rA.crawlVents && Object.keys(rA.crawlVents).length > 0) continue;
+    for (const dKey of ["E", "N", "W", "S"]) {
+      if (!rA.doors[dKey]) continue;
+      const [dx, dy] = dirVec[dKey];
+      const rB = rooms.get(`${rA.gx + dx},${rA.gy + dy}`);
+      if (!rB || rB.specialRoom || rB.mode === "sidescroll") continue;
+      if (rB.crawlVents && Object.keys(rB.crawlVents).length > 0) continue;
+      rA.crawlVents = rA.crawlVents || {};
+      rB.crawlVents = rB.crawlVents || {};
+      rA.crawlVents[dKey] = true;
+      rB.crawlVents[oppDir[dKey]] = true;
+      ventsPlaced++;
+      break;
+    }
+  }
+
+  // 7b. GOLDEN STATIC IMP (Mischievous Treasure Goblin carrying a bag of Coins & Arcade Tickets!)
   if (levelConfig.num === 0 || rng() < 0.78) {
     const impRoom = gadgetPool.find((r) => r.role !== "start" && !r.rescueDog && !r.upgradePedestal) || gadgetPool[1];
     if (impRoom) {

@@ -1,4 +1,5 @@
 import { LiminalAudio } from "./audio.js";
+import { createCrawlVent, renderCrawlVent, triggerCrawlVentDash, triggerCrawlVentPulse, updateCrawlVent } from "./crawlVent.js";
 import { CRTPostProcessor } from "./crtShader.js";
 import { generateDungeon, ROOM_COLS, ROOM_ROWS, TILE, TILE_SIZE } from "./dungeon.js";
 import { getLevelConfig } from "./levels.js";
@@ -789,6 +790,7 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
   }
 
   syncLevelDialUI(clamped);
+  state.crawlVent = null;
   state.espressoTimer = 0;
   state.tapeWayfinderDir = null;
   state.floorMetrics = { elapsed: 0, damage: 0, crates: 0, maxCombo: 0, secrets: 0, sinceTape: 0 };
@@ -2283,6 +2285,10 @@ function damageStaticImp(room, imp, dmg = 1, nx = 1, ny = 0) {
 
 function triggerPulse() {
   if (state.mode !== "playing" || state.paused || state.transition || state.vhsDraft || state.shopOpen || state.runSummaryOpen) return;
+  if (state.crawlVent && state.crawlVent.active) {
+    triggerCrawlVentPulse(state.crawlVent, audio, { triggerHaptic });
+    return;
+  }
   const pl = state.player;
   if (pl.pulseCd > 0) return;
   const turboRank = (state.meta.ranks && state.meta.ranks.turbo_cap) || 0;
@@ -2365,6 +2371,11 @@ function triggerSiloJump() {
 
 function triggerDash() {
   if (state.mode !== "playing" || state.paused || state.transition) return;
+  if (state.crawlVent && state.crawlVent.active) {
+    const mx = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + (Math.abs(touchInput.stickX) > 0.16 ? touchInput.stickX : 0);
+    triggerCrawlVentDash(state.crawlVent, mx, audio, { triggerHaptic });
+    return;
+  }
   if (state.currentRoom && state.currentRoom.mode === "sidescroll") {
     triggerSiloJump();
     return;
@@ -3771,6 +3782,28 @@ function checkDoorTransitions() {
   const nextRoom = state.dungeon.rooms.get(`${room.gx + dir.dx},${room.gy + dir.dy}`);
   if (!nextRoom) return;
 
+  // OVER-THE-SHOULDER FIRST-PERSON 3D CRAWL-VENT PERSPECTIVE SWITCH!
+  const doorKey = dir.dy < 0 ? "N" : dir.dy > 0 ? "S" : dir.dx < 0 ? "W" : "E";
+  const oppKey = { N: "S", S: "N", E: "W", W: "E" }[doorKey];
+  if (room.crawlVents && room.crawlVents[doorKey] && !(room._ventsCleared && room._ventsCleared[doorKey])) {
+    room._ventsCleared = room._ventsCleared || {};
+    nextRoom._ventsCleared = nextRoom._ventsCleared || {};
+    room._ventsCleared[doorKey] = true;
+    nextRoom._ventsCleared[oppKey] = true;
+    state.crawlVent = createCrawlVent(room, nextRoom, dir, state.dungeon ? state.dungeon.floorNum : 0);
+    state.tearBoost = Math.max(state.tearBoost, 0.55);
+    audio.setSiloAmbience(true);
+    audio.playPerspectiveWarp();
+    return;
+  }
+
+  completeRoomTransition(room, nextRoom, dir);
+}
+
+function completeRoomTransition(room, nextRoom, dir) {
+  const pl = state.player;
+  const midX = ROOM_W / 2;
+  const midY = ROOM_H / 2;
   const prevMode = room.mode;
   state.prevRoom = room;
   state.currentRoom = nextRoom;
@@ -4405,6 +4438,52 @@ function update(dt) {
   }
   if (vcrIsRewinding) return;
   state.elapsed += dt;
+
+  // OVER-THE-SHOULDER 3D CRAWL-VENT UPDATE!
+  if (state.crawlVent && state.crawlVent.active) {
+    const ix =
+      (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) -
+      (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) +
+      (Math.abs(touchInput.stickX) > 0.14 ? touchInput.stickX : 0);
+    const iy =
+      (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) -
+      (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) +
+      (Math.abs(touchInput.stickY) > 0.14 ? touchInput.stickY : 0);
+    const lightHeld = keys.has("KeyF") || rightMouseHeld || touchInput.cranking;
+    updateCrawlVent(
+      dt,
+      state.crawlVent,
+      { ix: Math.max(-1, Math.min(1, ix)), iy: Math.max(-1, Math.min(1, iy)), lightHeld },
+      state,
+      audio,
+      {
+        triggerHaptic,
+        onVentScrape: () => {
+          if (state.player) {
+            state.player.sanity = Math.max(12, state.player.sanity - 10);
+            if (state.player.hp > 1 && state.crawlVent.hits >= 2) {
+              damagePlayer(1, "scraped a protruding vent pipe!");
+            }
+          }
+        },
+      }
+    );
+    if (state.crawlVent && state.crawlVent.done) {
+      const cv = state.crawlVent;
+      state.crawlVent = null;
+      const bonus = cv.coins + (cv.hits === 0 ? 15 : 0);
+      if (bonus > 0) state.coins = (state.coins || 0) + bonus;
+      completeRoomTransition(cv.fromRoom, cv.toRoom, cv.dir);
+      audio.setSiloAmbience(cv.toRoom && cv.toRoom.mode === "sidescroll");
+      if (cv.hits === 0) {
+        audio.playRoomClearFanfare();
+        spawnPopup(state.player.x, state.player.y - 16, `FLAWLESS VENT! +${bonus}¢`, "#58f5ff");
+      } else if (bonus > 0) {
+        spawnPopup(state.player.x, state.player.y - 14, `VENT CLEARED! +${bonus}¢`, "#ffe266");
+      }
+    }
+    return;
+  }
   if (state.feverTimer > 0) {
     state.feverTimer = Math.max(0, state.feverTimer - dt);
     if (state.player && Math.random() < 0.38) {
@@ -6131,7 +6210,9 @@ function render(time) {
   bufCtx.imageSmoothingQuality = "high";
   bufCtx.clearRect(0, 0, BASE_W, BASE_H);
 
-  if (state.transition && state.prevRoom) {
+  if (state.crawlVent && state.crawlVent.active) {
+    renderCrawlVent(bufCtx, BASE_W, BASE_H, state.crawlVent, state, time);
+  } else if (state.transition && state.prevRoom) {
     const p = state.transition.progress;
     const ease = 1 - Math.pow(1 - p, 3);
     const ox = -state.transition.dx * BASE_W * ease;
@@ -6233,11 +6314,18 @@ function render(time) {
     lastPortraitTransform = { camX, srcY, srcW, srcH, viewTop, viewH, portW, portH };
 
     portCtx.imageSmoothingEnabled = true;
-    portCtx.drawImage(
-      bufCanvas,
-      camX * HD_SCALE, srcY * HD_SCALE, srcW * HD_SCALE, srcH * HD_SCALE,
-      0, viewTop, portW, viewH
-    );
+    if (state.crawlVent && state.crawlVent.active) {
+      portCtx.save();
+      portCtx.translate(0, viewTop);
+      renderCrawlVent(portCtx, portW, viewH, state.crawlVent, state, time);
+      portCtx.restore();
+    } else {
+      portCtx.drawImage(
+        bufCanvas,
+        camX * HD_SCALE, srcY * HD_SCALE, srcW * HD_SCALE, srcH * HD_SCALE,
+        0, viewTop, portW, viewH
+      );
+    }
 
     // Dedicated sleek Trinitron dark controller deck BELOW the game viewport
     const deckGrad = portCtx.createLinearGradient(0, deckTopY, 0, portH);
@@ -6255,9 +6343,11 @@ function render(time) {
 
     // Crisp portrait-native CRT OSD (HUD hugs right under top pills; subtitles render in crisp Retina DOM!)
     renderPortraitCRTOSD(portCtx, state, time, portW, portH, { hudTopY, viewTop, deckTopY });
-    drawVcrOsdOverlay(portCtx, state, time, 0, viewTop, portW, viewH);
-    drawFloorChyronOSD(portCtx, state, time, 0, viewTop, portW, viewH);
-    drawRatingsOverdriveOSD(portCtx, state, time, 0, viewTop, portW, viewH);
+    if (!(state.crawlVent && state.crawlVent.active)) {
+      drawVcrOsdOverlay(portCtx, state, time, 0, viewTop, portW, viewH);
+      drawFloorChyronOSD(portCtx, state, time, 0, viewTop, portW, viewH);
+      drawRatingsOverdriveOSD(portCtx, state, time, 0, viewTop, portW, viewH);
+    }
 
     // Lighter blur & chroma split on small vertical mobile screens so HUD & pixel art stay razor-sharp!
     const savedBlur = crt.params.edgeBlur;
@@ -6270,10 +6360,12 @@ function render(time) {
     crt.params.edgeBlur = savedBlur;
     crt.params.chroma = savedChroma;
   } else {
-    renderCRTOSD(bufCtx, state, time);
-    drawVcrOsdOverlay(bufCtx, state, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
-    drawFloorChyronOSD(bufCtx, state, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
-    drawRatingsOverdriveOSD(bufCtx, state, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+    if (!(state.crawlVent && state.crawlVent.active)) {
+      renderCRTOSD(bufCtx, state, time);
+      drawVcrOsdOverlay(bufCtx, state, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+      drawFloorChyronOSD(bufCtx, state, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+      drawRatingsOverdriveOSD(bufCtx, state, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+    }
     const vcr = state.vcr || {};
     if (outCanvas.width !== bufCanvas.width || outCanvas.height !== bufCanvas.height) {
       outCtx.imageSmoothingEnabled = outCanvas.width >= BASE_W * HD_SCALE;
@@ -8002,7 +8094,7 @@ window.addEventListener("touchstart", () => {
   }
 }, { passive: true });
 
-window.__EXT3__ = { state, crt, startNewRun, getLevelConfig, triggerPulse, triggerCrank, triggerInteract, triggerDogTreat, triggerTapeRewind: doTapeRewind, triggerDegaussWave: doDegaussWave, openVhsDraft, openSkillTree, closeSkillTree, investSkill: (b) => investSkillBranch(state, b, audio, getVcrHelpers()), getSkillMods: () => getSkillMods(state), snapPhoto: () => requestCamcorderSnap(state, audio, getVcrHelpers()), triggerSweeps: () => triggerSweepsChallenge(state, audio, getAddictionHelpers()), addViewers: (n) => addViewers(state, n, "TEST", state.player?.x || 156, state.player?.y || 108, audio, getAddictionHelpers()), applyTouchMode };
+window.__EXT3__ = { state, crt, startNewRun, getLevelConfig, triggerPulse, triggerCrank, triggerInteract, triggerDogTreat, triggerTapeRewind: doTapeRewind, triggerDegaussWave: doDegaussWave, openVhsDraft, openSkillTree, closeSkillTree, investSkill: (b) => investSkillBranch(state, b, audio, getVcrHelpers()), getSkillMods: () => getSkillMods(state), snapPhoto: () => requestCamcorderSnap(state, audio, getVcrHelpers()), triggerSweeps: () => triggerSweepsChallenge(state, audio, getAddictionHelpers()), addViewers: (n) => addViewers(state, n, "TEST", state.player?.x || 156, state.player?.y || 108, audio, getAddictionHelpers()), applyTouchMode, startCrawlVent: () => { const r = state.currentRoom; const target = [...state.dungeon.rooms.values()].find(x => x !== r) || r; state.crawlVent = createCrawlVent(r, target, { dx: 1, dy: 0, entrySide: "W" }, state.dungeon.floorNum); audio.setSiloAmbience(true); return state.crawlVent; } };
 
 // Start on iconic Level 00: THE LOBBY!
 startNewRun(0);

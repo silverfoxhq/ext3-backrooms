@@ -2586,12 +2586,52 @@ function drawDoors(ctx, room, pal, theme, time) {
   const pulse = 0.82 + 0.18 * Math.sin(time * 3.1);
 
   const drawArch = (x, y, w, h, glowX, glowY, glowR, orientation) => {
+    const isVent = Boolean(room.crawlVents && room.crawlVents[orientation]);
     const g = ctx.createRadialGradient(glowX, glowY, 3, glowX, glowY, glowR);
-    g.addColorStop(0, `rgba(255, 214, 118, ${0.52 * pulse})`);
-    g.addColorStop(0.55, `rgba(255, 186, 98, ${0.2 * pulse})`);
-    g.addColorStop(1, "rgba(255, 206, 112, 0)");
+    if (isVent) {
+      g.addColorStop(0, `rgba(76, 240, 255, ${0.58 * pulse})`);
+      g.addColorStop(0.55, `rgba(245, 188, 52, ${0.22 * pulse})`);
+      g.addColorStop(1, "rgba(76, 240, 255, 0)");
+    } else {
+      g.addColorStop(0, `rgba(255, 214, 118, ${0.52 * pulse})`);
+      g.addColorStop(0.55, `rgba(255, 186, 98, ${0.2 * pulse})`);
+      g.addColorStop(1, "rgba(255, 206, 112, 0)");
+    }
     ctx.fillStyle = g;
     ctx.fillRect(glowX - glowR, glowY - glowR, glowR * 2, glowR * 2);
+
+    if (isVent) {
+      // Unmistakable Ribbed Industrial Metal Crawl-Vent Duct Opening!
+      ctx.fillStyle = "#070810";
+      ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+      ctx.fillStyle = "#2d3b50";
+      ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+      ctx.fillStyle = "#0c111a";
+      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+      // Ribbed steel louver slats
+      ctx.fillStyle = "#48607e";
+      if (orientation === "N" || orientation === "S") {
+        for (let ly = y + 4; ly < y + h - 3; ly += 4) ctx.fillRect(x + 3, ly, w - 6, 1.8);
+      } else {
+        for (let lx = x + 4; lx < x + w - 3; lx += 4) ctx.fillRect(lx, y + 3, 1.8, h - 6);
+      }
+      // Glowing cyan/amber VENT stencil badge
+      ctx.fillStyle = "#4cf2ff";
+      ctx.globalAlpha = 0.85 * pulse;
+      if (orientation === "N") ctx.fillRect(x + 5, y + h - 3, w - 10, 2.5);
+      else if (orientation === "S") ctx.fillRect(x + 5, y + 1, w - 10, 2.5);
+      else if (orientation === "W") ctx.fillRect(x + w - 3, y + 5, 2.5, h - 10);
+      else ctx.fillRect(x + 1, y + 5, 2.5, h - 10);
+      ctx.globalAlpha = 1;
+      ctx.font = "bold 5.5px monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#9efaff";
+      if (orientation === "N") ctx.fillText("VENT", x + w / 2, y + h + 6);
+      else if (orientation === "S") ctx.fillText("VENT", x + w / 2, y - 2);
+      else if (orientation === "W") ctx.fillText("VENT", x + w + 11, y + h / 2 + 2);
+      else ctx.fillText("VENT", x - 11, y + h / 2 + 2);
+      return;
+    }
 
     ctx.fillStyle = pal.wallTrim;
     ctx.fillRect(x - 3, y - 3, w + 6, h + 6);

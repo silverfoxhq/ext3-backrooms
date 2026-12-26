@@ -12,6 +12,7 @@ import { drawVcrRoomFX } from "./vcrDeck.js";
 import { drawRoomAtmosphereOverlay, drawRoomFootprints } from "./atmosphere.js";
 import { drawAddictionRoomProps } from "./addictionEngine.js";
 import { getSkillMods } from "./skillTree.js";
+import { getRealImage, getWaterPattern } from "./realMedia.js";
 
 export const BASE_W = 384;
 export const BASE_H = 288;
@@ -27,11 +28,14 @@ darkCanvas.width = BASE_W * DARK_HD;
 darkCanvas.height = BASE_H * DARK_HD;
 const darkCtx = darkCanvas.getContext("2d");
 
-// Logical-size helpers for 3x supersampled HD sprites!
+// Logical-size helpers for crisp 32-bit pixel sprites (nearest-neighbor sharp even on 2x HD canvas!)
 function spW(sp) { return sp.logicalW || sp.width; }
 function spH(sp) { return sp.logicalH || sp.height; }
 function drawSp(ctx, sp, x, y) {
-  ctx.drawImage(sp, x, y, sp.logicalW || sp.width, sp.logicalH || sp.height);
+  const prevSmooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sp, Math.round(x), Math.round(y), sp.logicalW || sp.width, sp.logicalH || sp.height);
+  ctx.imageSmoothingEnabled = prevSmooth;
 }
 
 export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, offsetY = 0) {
@@ -1947,7 +1951,7 @@ function renderSideScrollSiloLayer(ctx, room, time, sprites, state, offsetX = 0,
     }
   }
 
-  // 10. REFLECTIVE FLOODED SILO BASIN (LIVE LAMP & LADDER MIRROR REFLECTIONS!)
+  // 10. HYPER-REALISTIC FLOODED SILO BASIN (REAL OPTICAL CAUSTICS + IRIDESCENT REFLECTIONS!)
   if (room.waterZone) {
     const wz = room.waterZone;
     const wx = ROOM_OX + wz.x;
@@ -1959,11 +1963,27 @@ function renderSideScrollSiloLayer(ctx, room, time, sprites, state, offsetX = 0,
     ctx.fillStyle = wGrad;
     ctx.fillRect(wx, wy, wz.w, wz.h);
 
-    // Shimmering vertical reflections of the warm overhead shaft lights & cyan lamps!
+    // Mixed-media hyper-realistic optical water caustics scrolling seamlessly inside the pixel Silo basin!
+    const wPat = getWaterPattern(ctx);
+    if (wPat) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(wx, wy, wz.w, wz.h);
+      ctx.clip();
+      ctx.imageSmoothingEnabled = true;
+      ctx.globalAlpha = 0.72;
+      ctx.translate(wx + ((time * 9) % 128), wy + Math.sin(time * 1.3) * 4);
+      ctx.scale(0.55, 0.42);
+      ctx.fillStyle = wPat;
+      ctx.fillRect(-256, -64, wz.w * 2.5 + 256, wz.h * 3 + 128);
+      ctx.restore();
+    }
+
+    // Shimmering vertical reflections of warm overhead lights + dreamcore iridescent rainbow sheen!
     for (let i = 0; i < 8; i++) {
       const ry = wy + 3 + i * 2.5;
       const sway = Math.sin(time * 4.2 + i * 0.9) * 5;
-      ctx.fillStyle = `rgba(255, 224, 138, ${0.28 - i * 0.028})`;
+      ctx.fillStyle = `rgba(255, 198, 226, ${0.26 - i * 0.026})`;
       ctx.fillRect(wx + wz.w * 0.25 - 12 + sway, ry, 24 - i, 1.4);
       ctx.fillStyle = `rgba(128, 248, 255, ${0.30 - i * 0.03})`;
       ctx.fillRect(wx + wz.w * 0.72 - 14 - sway, ry, 26 - i, 1.4);
@@ -2356,32 +2376,39 @@ function drawFloorAndHazards(ctx, room, pal, theme, time, floorStyle = "carpet",
       } else if (t === TILE.WATER || t === TILE.CORAL) {
         ctx.fillStyle = pal.waterBase;
         ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+
+        // HYPER-REALISTIC MIXED-MEDIA WATER INTRUSION: Real photographic optical caustics + iridescent sheen!
+        const wPat = getWaterPattern(ctx);
+        if (wPat) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(x, y, TILE_SIZE, TILE_SIZE);
+          ctx.clip();
+          ctx.imageSmoothingEnabled = true;
+          ctx.globalAlpha = theme === THEME_FAMILIES.MOONLIT ? 0.68 : 0.86;
+          const scrollX = (time * 7.5) % 128;
+          const scrollY = (time * 4.8) % 128;
+          ctx.translate(ROOM_OX + scrollX, ROOM_OY + scrollY);
+          ctx.scale(0.5, 0.5);
+          ctx.fillStyle = wPat;
+          ctx.fillRect((x - ROOM_OX - scrollX) * 2 - 4, (y - ROOM_OY - scrollY) * 2 - 4, TILE_SIZE * 2 + 8, TILE_SIZE * 2 + 8);
+          ctx.restore();
+        }
+
         if (r === 0 || room.grid[r - 1][c] === TILE.FLOOR) {
-          ctx.fillStyle = pal.waterDeep;
-          ctx.fillRect(x, y, TILE_SIZE, 4);
-          ctx.fillStyle = "rgba(255,255,255,0.4)";
+          ctx.fillStyle = "rgba(6, 18, 28, 0.55)";
+          ctx.fillRect(x, y, TILE_SIZE, 3);
+          ctx.fillStyle = "rgba(218, 255, 255, 0.62)";
           ctx.fillRect(x, y, TILE_SIZE, 1);
         }
         const wx0 = c * TILE_SIZE;
         const wy0 = r * TILE_SIZE;
         const s1 = Math.sin(time * 2.1 + wx0 * 0.09 + wy0 * 0.06);
         const s2 = Math.cos(time * 1.7 - wx0 * 0.07 + wy0 * 0.11);
-        const s3 = Math.sin(time * 2.5 + (wx0 + wy0) * 0.08);
-        if (s1 + s2 > 0.35) {
-          ctx.fillStyle = theme === THEME_FAMILIES.MOONLIT
-            ? "rgba(42, 168, 214, 0.24)"
-            : "rgba(148, 245, 250, 0.22)";
-          ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-        }
-        ctx.strokeStyle = pal.caustic;
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.moveTo(x + (s1 * 0.5 + 0.5) * 14, y + (s2 * 0.5 + 0.5) * 12);
-        ctx.quadraticCurveTo(x + 12 + s2 * 6, y + 12 - s3 * 6, x + 10 + s3 * 9, y + 14 + s1 * 7);
-        ctx.stroke();
-        if (s1 * s2 > 0.48) {
-          ctx.fillStyle = "rgba(235, 255, 255, 0.86)";
-          ctx.fillRect(Math.round(x + 8 + s1 * 8), Math.round(y + 8 + s2 * 8), 2, 2);
+        // Subtle dreamcore pink-mint iridescent ceiling reflection glints on wet water!
+        if (s1 * s2 > 0.44) {
+          ctx.fillStyle = ((c + r) % 2 === 0) ? "rgba(255, 188, 232, 0.72)" : "rgba(164, 255, 236, 0.78)";
+          ctx.fillRect(Math.round(x + 8 + s1 * 7), Math.round(y + 8 + s2 * 7), 3, 1.5);
         }
         // Level 07 Thalassophobia: Electrified ocean water crackling sparks!
         if (isElectricWater) {
@@ -2605,64 +2632,115 @@ function drawDoors(ctx, room, pal, theme, time) {
 }
 
 function drawPillar(ctx, x, y, theme, pal) {
-  if (theme === THEME_FAMILIES.LOBBY || theme === THEME_FAMILIES.OFFICE) {
-    // Classic Backrooms square mono-yellow wallpapered drywall partition pillar!
-    ctx.fillStyle = "rgba(22, 16, 8, 0.34)";
-    ctx.fillRect(x + 4, y + 18, 20, 7);
-    ctx.fillStyle = pal.wallFace;
-    ctx.fillRect(x + 2, y - 8, 20, 28);
-    ctx.fillStyle = pal.wallTop;
-    ctx.fillRect(x + 2, y - 10, 20, 6);
-    ctx.fillStyle = pal.wallTrim;
-    ctx.fillRect(x + 2, y + 17, 20, 3);
-    ctx.fillStyle = "rgba(64, 48, 14, 0.22)";
-    ctx.fillRect(x + 17, y - 8, 5, 25);
+  const realPipe = getRealImage("rustedPipe");
+  const h = ((Math.round(x) * 7 + Math.round(y) * 13) >>> 0) % 5;
+
+  // Occasional hyper-realistic crumbling corroded pipe-pillar intrusion (~20% of industrial/lobby pillars!)
+  if (realPipe && h === 0 && (theme === THEME_FAMILIES.PIPES || theme === THEME_FAMILIES.LIGHTS_OUT || theme === THEME_FAMILIES.LOBBY)) {
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 5, 10, 0.62)";
+    ctx.fillRect(Math.round(x + 2), Math.round(y + 18), 20, 6);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(realPipe, Math.round(x + 1), Math.round(y - 16), 22, 39);
+    ctx.restore();
     return;
   }
 
-  const body = pal.wallFace;
-  const hi = pal.wallTop;
-  const sh = pal.wallDark;
-  ctx.fillStyle = "rgba(22, 14, 32, 0.3)";
-  ctx.beginPath();
-  ctx.ellipse(x + 14, y + 20, 12, 5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = sh;
-  ctx.fillRect(x + 3, y + 16, 18, 6);
-  ctx.fillStyle = body;
-  ctx.fillRect(x + 5, y - 10, 14, 28);
-  ctx.fillStyle = hi;
-  ctx.fillRect(x + 7, y - 9, 3, 26);
-  ctx.fillStyle = sh;
-  ctx.fillRect(x + 16, y - 9, 3, 26);
-  ctx.fillStyle = hi;
-  ctx.beginPath();
-  ctx.ellipse(x + 12, y - 10, 8, 3.5, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (theme === THEME_FAMILIES.LOBBY || theme === THEME_FAMILIES.OFFICE) {
+    // Crisp 32-bit Option #1 Backrooms architectural column with molding, baseboard & cast shadow!
+    ctx.fillStyle = "rgba(8, 10, 18, 0.56)";
+    ctx.fillRect(x + 2, y + 18, 22, 7);
+    ctx.fillStyle = "#0b0d14";
+    ctx.fillRect(x + 1, y - 11, 22, 32);
+    ctx.fillStyle = pal.wallFace;
+    ctx.fillRect(x + 2, y - 8, 20, 27);
+    ctx.fillStyle = pal.wallTop;
+    ctx.fillRect(x + 2, y - 10, 20, 5);
+    ctx.fillStyle = "rgba(255, 252, 226, 0.35)";
+    ctx.fillRect(x + 2, y - 10, 20, 1);
+    ctx.fillStyle = pal.wallTrim;
+    ctx.fillRect(x + 2, y + 16, 20, 3);
+    ctx.fillStyle = "rgba(18, 14, 10, 0.36)";
+    ctx.fillRect(x + 16, y - 8, 6, 24);
+    // Crisp architectural pinstripe + subtle water stain
+    ctx.fillStyle = "rgba(72, 52, 22, 0.28)";
+    ctx.fillRect(x + 6, y - 3, 1, 18);
+    ctx.fillRect(x + 11, y - 3, 1, 18);
+    return;
+  }
+
+  // Crisp 32-bit Option #1 Industrial Transformer Cabinet / Architectural Column (NO boring round blobs!)
+  ctx.fillStyle = "rgba(4, 6, 12, 0.64)";
+  ctx.fillRect(x + 1, y + 18, 24, 6);
+  ctx.fillStyle = "#090b12";
+  ctx.fillRect(x + 1, y - 11, 22, 32);
+  ctx.fillStyle = "#1d2532";
+  ctx.fillRect(x + 2, y - 10, 20, 30);
+  ctx.fillStyle = pal.wallTop || "#36465c";
+  ctx.fillRect(x + 2, y - 10, 20, 4);
+  ctx.fillStyle = "#4f6582";
+  ctx.fillRect(x + 3, y - 10, 18, 1);
+  // Dark recessed louvered panel + status LED + ceramic copper coils on top!
+  ctx.fillStyle = "#11161f";
+  ctx.fillRect(x + 4, y - 4, 16, 21);
+  for (let vy = y + 6; vy <= y + 15; vy += 3) {
+    ctx.fillStyle = "#07090e";
+    ctx.fillRect(x + 6, vy, 12, 1);
+    ctx.fillStyle = "#2b3749";
+    ctx.fillRect(x + 6, vy + 1, 12, 1);
+  }
+  // Glowing cyan/amber diagnostic meter + copper coils
+  ctx.fillStyle = h % 2 === 0 ? "#42f0ff" : "#ffb838";
+  ctx.fillRect(x + 6, y - 2, 6, 2);
+  ctx.fillStyle = h % 2 === 0 ? "#58ff7e" : "#ff4254";
+  ctx.fillRect(x + 15, y - 2, 3, 2);
+  ctx.fillStyle = "#8a4b2c";
+  ctx.fillRect(x + 5, y - 15, 4, 5);
+  ctx.fillRect(x + 15, y - 15, 4, 5);
+  ctx.fillStyle = "#d9925c";
+  ctx.fillRect(x + 6, y - 14, 1, 4);
+  ctx.fillRect(x + 16, y - 14, 1, 4);
 }
 
 function drawPipe(ctx, x, y, theme) {
+  const realPipe = getRealImage("rustedPipe");
+  const h = ((Math.round(x) * 11 + Math.round(y) * 19) >>> 0) % 3;
+
+  // HYPER-REALISTIC MIXED-MEDIA PIPE INTRUSION: Real photographic crumbling rusted cast-iron valve pipe!
+  if (realPipe && h !== 1) {
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 6, 12, 0.65)";
+    ctx.fillRect(Math.round(x + 2), Math.round(y + 18), 20, 6);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(realPipe, Math.round(x + 1), Math.round(y - 16), 22, 39);
+    ctx.restore();
+    return;
+  }
+
+  // Crisp 32-bit Option #1 pixel industrial transformer/conduit pipe (sharp bevels, rivets, glowing status LED!)
   const isRust = theme === THEME_FAMILIES.PIPES;
-  ctx.fillStyle = "rgba(18, 22, 28, 0.32)";
-  ctx.fillRect(x + 4, y + 18, 18, 6);
-  ctx.fillStyle = isRust ? "#9c5634" : "#3ea372";
-  ctx.fillRect(x + 3, y - 2, 18, 22);
-  ctx.fillStyle = isRust ? "#d48555" : "#6cd49c";
-  ctx.fillRect(x + 5, y - 2, 5, 20);
-  ctx.fillStyle = isRust ? "#5e2f1c" : "#256e4d";
-  ctx.fillRect(x + 17, y - 2, 4, 20);
-  ctx.fillStyle = isRust ? "#b56941" : "#52bd86";
-  ctx.fillRect(x + 1, y + 10, 22, 4);
-  ctx.fillStyle = isRust ? "#4a2212" : "#1f593f";
-  ctx.fillRect(x + 1, y + 14, 22, 2);
-  ctx.fillStyle = isRust ? "#7d4024" : "#2a7a54";
-  ctx.beginPath();
-  ctx.ellipse(x + 12, y - 2, 9, 4, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#0e1b18";
-  ctx.beginPath();
-  ctx.ellipse(x + 12, y - 2, 5, 2.2, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillStyle = "rgba(5, 7, 13, 0.64)";
+  ctx.fillRect(x + 2, y + 18, 21, 6);
+  ctx.fillStyle = "#090b12";
+  ctx.fillRect(x + 2, y - 8, 20, 29);
+  ctx.fillStyle = isRust ? "#5c3220" : "#223040";
+  ctx.fillRect(x + 3, y - 7, 18, 27);
+  ctx.fillStyle = isRust ? "#a35e3c" : "#3b526b";
+  ctx.fillRect(x + 4, y - 7, 5, 27);
+  ctx.fillStyle = isRust ? "#e09a64" : "#78a4c8";
+  ctx.fillRect(x + 5, y - 7, 2, 27);
+  // Heavy bolted steel flange ring
+  ctx.fillStyle = "#090b12";
+  ctx.fillRect(x + 1, y + 7, 22, 6);
+  ctx.fillStyle = isRust ? "#8a4d2f" : "#3a4f66";
+  ctx.fillRect(x + 2, y + 8, 20, 3);
+  ctx.fillStyle = isRust ? "#d48d57" : "#7fa4c4";
+  ctx.fillRect(x + 3, y + 8, 18, 1);
+  // Tiny status gauge
+  ctx.fillStyle = "#0a1016";
+  ctx.fillRect(x + 8, y - 2, 8, 5);
+  ctx.fillStyle = isRust ? "#ffb838" : "#4cf2ff";
+  ctx.fillRect(x + 9, y - 1, 5, 2);
 }
 
 function drawGlitchBlock(ctx, x, y, time) {
@@ -2723,10 +2801,58 @@ function drawExitPortal(ctx, x, y, ep, sprites, state, time) {
     ctx.restore();
   }
 
-  // Draw the retro Trinitron Exit CRT TV + stacked VCR Deck sprite!
-  const tvKey = `exitTV${Math.min(3, inserted)}`;
-  const sp = sprites.get(tvKey, time, ritual ? 11 : 6.5);
-  drawSp(ctx, sp, Math.round(x - spW(sp) / 2), Math.round(y - spH(sp) + 16));
+  // Draw the HYPER-REALISTIC 1994 CRT TV PHOTOGRAPH right inside the crisp 32-bit pixel room!
+  const realTv = getRealImage("crtTv");
+  if (realTv) {
+    ctx.save();
+    // Grounded elliptical shadow + radial cyan-cobalt CRT phosphor aura (no square box edges!)
+    ctx.fillStyle = "rgba(4, 6, 12, 0.72)";
+    ctx.beginPath();
+    ctx.ellipse(Math.round(x), Math.round(y + 13), 24, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const aura = ctx.createRadialGradient(x, y - 8, 6, x, y - 6, 40);
+    aura.addColorStop(0, ritual ? "rgba(130, 250, 255, 0.55)" : "rgba(62, 224, 255, 0.38)");
+    aura.addColorStop(0.55, "rgba(40, 140, 220, 0.14)");
+    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = aura;
+    ctx.fillRect(Math.round(x - 42), Math.round(y - 48), 84, 84);
+
+    // Composite hyper-realistic photograph smoothly!
+    const drawW = 48;
+    const drawH = Math.round(drawW * (realTv.height / realTv.width));
+    const dx = Math.round(x - drawW / 2);
+    const dy = Math.round(y - drawH + 15);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(realTv, dx, dy, drawW, drawH);
+
+    // Live animated phosphor screen overlay (brightens with each plugged VHS tape + ritual rainbow glitch!)
+    const scrX = dx + 6;
+    const scrY = dy + Math.round(drawH * 0.37);
+    const scrW = drawW - 12;
+    const scrH = Math.round(drawH * 0.44);
+    if (inserted === 0 && !ritual) {
+      // Dimmer brooding blue-grey standby tube until first tape plugs in
+      ctx.fillStyle = "rgba(6, 14, 24, 0.42)";
+      ctx.fillRect(scrX, scrY, scrW, scrH);
+    } else {
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = ritual
+        ? `rgba(116, 248, 255, ${0.34 + 0.16 * Math.sin(time * 22)})`
+        : `rgba(72, 224, 255, ${0.12 * inserted})`;
+      ctx.fillRect(scrX, scrY, scrW, scrH);
+      ctx.globalCompositeOperation = "source-over";
+    }
+    // Live rolling VHS sync bar across the real glass tube!
+    const barY = scrY + Math.floor(((time * (ritual ? 44 : 18)) % Math.max(4, scrH - 3)));
+    ctx.fillStyle = ritual ? "rgba(255, 118, 232, 0.55)" : "rgba(218, 252, 255, 0.42)";
+    ctx.fillRect(scrX + 1, barY, scrW - 2, 2);
+    ctx.restore();
+  } else {
+    const tvKey = `exitTV${Math.min(3, inserted)}`;
+    const sp = sprites.get(tvKey, time, ritual ? 11 : 6.5);
+    drawSp(ctx, sp, Math.round(x - spW(sp) / 2), Math.round(y - spH(sp) + 16));
+  }
 
   // Clear floating VHS prompt directly above the Exit CRT TV!
   ctx.font = "bold 7px monospace";
@@ -3596,19 +3722,47 @@ function drawWallProps(ctx, room, pal, theme, time) {
       ctx.fillRect(x + 1, y + 2, 3.5, 5);
     } else if (p.kind === "rain_window" || p.kind === "sun_window") {
       const isSun = p.kind === "sun_window";
-      ctx.fillStyle = "#2b3642";
-      ctx.fillRect(x - 13, y - 2, 26, 13);
-      ctx.fillStyle = isSun ? "#ffe896" : "#224a78";
-      ctx.fillRect(x - 11, y, 22, 9);
-      ctx.fillStyle = isSun ? "rgba(255, 255, 230, 0.7)" : "rgba(148, 224, 255, 0.55)";
-      if (!isSun) {
-        for (let r = 0; r < 5; r++) {
-          const ry = (y + ((time * 24 + r * 3.7 + x) % 8));
-          ctx.fillRect(x - 9 + r * 4.5, ry, 1, 2.5);
+      const realRain = !isSun ? getRealImage("rainWindow") : null;
+      // Crisp 32-bit pixel window casing
+      ctx.fillStyle = "#0a0d14";
+      ctx.fillRect(x - 16, y - 4, 32, 17);
+      ctx.fillStyle = "#2b3646";
+      ctx.fillRect(x - 15, y - 3, 30, 15);
+      if (realRain) {
+        // HYPER-REALISTIC MIDNIGHT RAIN-STREAKED WINDOW PHOTOGRAPH!
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x - 13, y - 1, 26, 11);
+        ctx.clip();
+        ctx.imageSmoothingEnabled = true;
+        const driftY = Math.sin(time * 0.7 + x) * 2;
+        ctx.drawImage(realRain, x - 14, y - 4 + driftY, 28, 18);
+        // Live animated glistening raindrops streaking over the photo glass!
+        ctx.fillStyle = "rgba(196, 244, 255, 0.72)";
+        for (let r = 0; r < 6; r++) {
+          const ry = y - 1 + ((time * 26 + r * 3.1 + x) % 10);
+          ctx.fillRect(x - 11 + r * 4.4, ry, 1, 2.5);
         }
+        ctx.restore();
+        // Subtle neon-rain spill glow onto wall below window
+        const rGlow = ctx.createRadialGradient(x, y + 6, 2, x, y + 12, 22);
+        rGlow.addColorStop(0, "rgba(104, 208, 255, 0.24)");
+        rGlow.addColorStop(1, "rgba(104, 208, 255, 0)");
+        ctx.fillStyle = rGlow;
+        ctx.fillRect(x - 22, y - 4, 44, 34);
       } else {
-        ctx.fillRect(x - 11, y + 4, 22, 1);
-        ctx.fillRect(x, y, 1, 9);
+        ctx.fillStyle = isSun ? "#ffe896" : "#224a78";
+        ctx.fillRect(x - 13, y - 1, 26, 11);
+        ctx.fillStyle = isSun ? "rgba(255, 255, 230, 0.7)" : "rgba(148, 224, 255, 0.55)";
+        if (!isSun) {
+          for (let r = 0; r < 5; r++) {
+            const ry = (y + ((time * 24 + r * 3.7 + x) % 8));
+            ctx.fillRect(x - 10 + r * 4.5, ry, 1, 2.5);
+          }
+        } else {
+          ctx.fillRect(x - 13, y + 4, 26, 1);
+          ctx.fillRect(x, y - 1, 1, 11);
+        }
       }
     } else if (p.kind === "abc_banner" || p.kind === "crayon_sun") {
       const cols = ["#ff5278", "#ffe248", "#48e8ff", "#7eff8e"];

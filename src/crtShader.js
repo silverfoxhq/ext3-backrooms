@@ -134,12 +134,13 @@ void main() {
   float timeStep = floor(u_time * 18.0);
   float rowJitter = (hash11(rowIdx * 0.37 + timeStep * 13.7) - 0.5) * 2.0;
 
-  // Periodic VHS tracking band (inspired by the prismatic rainbow tear ref!)
-  float bandCenter = fract(u_time * 0.13 + 0.18);
-  float bandWave = sin(uv.x * 18.0 + u_time * 6.0) * 0.011;
-  float bandMask = smoothstep(0.042 + u_tearBoost * 0.07, 0.0, abs(uv.y - (bandCenter + bandWave)));
-  // Occasional brief analog hiccup during calm play, or strong during tearBoost events
-  float burstOn = step(0.86 - u_tearBoost * 0.75, hash11(floor(u_time * 1.9)));
+  // Periodic VHS tracking band (inspired by the EXT3 Rei Ayanami prismatic rainbow slash!)
+  float bandCenter = fract(u_time * 0.12 + 0.22);
+  float bandTilt = (uv.x - 0.5) * 0.048; // slight diagonal VHS tracking tear slash!
+  float bandWave = sin(uv.x * 16.0 + u_time * 6.0) * 0.009 + bandTilt;
+  float bandMask = smoothstep(0.036 + u_tearBoost * 0.075, 0.0, abs(uv.y - (bandCenter + bandWave)));
+  // Occasional brief analog hiccup during calm play, or dramatic prismatic slash during tearBoost events
+  float burstOn = step(0.84 - u_tearBoost * 0.78, hash11(floor(u_time * 1.9)));
   float activeBand = bandMask * max(burstOn * u_glitch * 0.85, u_tearBoost);
 
   // Authentic 1994 VHS High-Speed Rewind white snow tracking lines scrolling upward!
@@ -177,15 +178,20 @@ void main() {
   col.g = sampleJagged(dUv, blurAmt * 0.92).g;
   col.b = sampleJagged(clamp(dUv + bOff, 0.001, 0.999), blurAmt).b;
 
-  // Prismatic rainbow interference across active VHS tracking tear (Ref Image 3!)
+  // Prismatic rainbow interference across active VHS tracking tear (EXT3 Rei Reference!)
   if (activeBand > 0.01) {
-    float prismPhase = uv.x * 9.0 + uv.y * 42.0 - u_time * 6.0;
+    float prismPhase = uv.x * 8.5 + uv.y * 46.0 - u_time * 6.5;
     vec3 prism = 0.5 + 0.5 * cos(prismPhase + vec3(0.0, 2.094, 4.188));
-    // Hot orange-magenta-cyan-lime streak
+    // Hot vermilion-orange -> electric magenta -> neon cyan -> acid lime VHS rainbow streak!
     float sparkle = hash12(vec2(floor(uv.x * u_srcRes.x * 0.8), rowIdx + timeStep));
-    vec3 tearColor = mix(prism, vec3(1.0, 0.42, 0.08), 0.35) * (0.65 + sparkle * 0.95);
-    col = mix(col, col * 0.45 + tearColor * 1.15, clamp(activeBand * 0.72, 0.0, 0.82));
+    vec3 tearColor = mix(prism, vec3(1.0, 0.36, 0.06), 0.32) * (0.72 + sparkle * 1.05);
+    col = mix(col, col * 0.40 + tearColor * 1.28, clamp(activeBand * 0.78, 0.0, 0.86));
   }
+
+  // Subtle Riso / Chromatic Cobalt-Cyan vs Vermilion-Orange edge warmth (Snorlax reference energy!)
+  float edgeGlow = smoothstep(0.32, 0.85, edgeDist);
+  col += vec3(0.032, 0.010, -0.008) * edgeGlow * max(0.0, centered.x) * 0.9;
+  col += vec3(-0.006, 0.018, 0.036) * edgeGlow * max(0.0, -centered.x) * 0.9;
 
   // Phosphor Bloom / Halation (wide warm/cyan glow around bright pixels — consistent radius in HD-CRT!)
   if (u_bloom > 0.01) {

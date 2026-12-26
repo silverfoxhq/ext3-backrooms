@@ -55,6 +55,7 @@ import {
   addViewers,
   drawRatingsOverdriveOSD,
   noteAddictionDamage,
+  pushHypeTicker,
   resetAddictionForFloor,
   triggerSweepsChallenge,
   updateAddictionEngine,
@@ -958,7 +959,7 @@ function executeGaryDeal(room, g) {
     }
     state.tokens -= 6;
     g.traded = true;
-    state.maxHp = Math.min(6, (state.maxHp || 3) + 1);
+    state.maxHp = Math.min(8, (state.maxHp || 3) + 1);
     pl.maxHp = state.maxHp;
     pl.hp = pl.maxHp;
     audio.playPickup(true);
@@ -1049,7 +1050,7 @@ function applyDialogueChoice(choice) {
   }
   if (eff === "milo_promise") {
     state.storyFlags.defiance += 1;
-    state.maxHp = Math.min(6, (state.maxHp || 3) + 1);
+    state.maxHp = Math.min(8, (state.maxHp || 3) + 1);
     if (pl) { pl.maxHp = state.maxHp; pl.hp = pl.maxHp; }
     audio.playPickup(true);
     spawnConfettiBurst(24);
@@ -1122,6 +1123,27 @@ function finishDescentOverlay() {
   }
 }
 
+function getNextFloorTeaser(nextLvl) {
+  const teasers = {
+    1: "NEXT ▶ LV01 HABITABLE ZONE • ⚠ Skitter Spiders • 🎙 Live Broadcaster Call-In",
+    2: "NEXT ▶ LV02 PIPE DREAMS • ⚙ Steam Valves • 🏃 Spring Boots Upgrade!",
+    3: "NEXT ▶ LV03 ELECTRICAL STATION • 🐾 BISCUIT DISTRESS SIGNAL DETECTED!",
+    4: "NEXT ▶ LV04 ABANDONED OFFICE • 🎙 Milo's Hideout • 🔦 UV Lens Upgrade!",
+    5: "NEXT ▶ LV05 TERROR HOTEL • ⚠ CLIMAX BOSS LOCKDOWN • ★ +20 TICKET BOUNTY!",
+    6: "NEXT ▶ LV06 LIGHTS OUT • 🔦 Pure Blackout Tension • ⚡ Crank Flashlight Test",
+    7: "NEXT ▶ LV07 THALASSOPHOBIA • 🌴 HIDDEN NAVARRE BEACH SANCTUARY!",
+    8: "NEXT ▶ LV08 CAVE SYSTEMS • 🍄 Bioluminescent Cavern • ⚠ Void Stalker",
+    9: "NEXT ▶ LV09 DARKENED SUBURBS • 🌙 Midnight Cul-de-Sac • 🎙 Gary's Signal",
+    10: "NEXT ▶ LV10 BUMPER CROP • 🌾 Golden Sunset Maze • ★ HALFWAY SIGNAL BREACH!",
+    20: "NEXT ▶ LV20 THE MASTER DECK • ★ FINAL BROADCASTER SHOWDOWN TO SAVE MILO!",
+  };
+  if (teasers[nextLvl]) return teasers[nextLvl];
+  const cfg = getLevelConfig(nextLvl);
+  return cfg
+    ? `NEXT ▶ ${cfg.code} ${cfg.name.toUpperCase()} • ${cfg.rule ? cfg.rule.label : "NEW ANOMALY DETECTED"}`
+    : "NEXT CHANNEL READY ▶";
+}
+
 function syncDescentUI() {
   if (!descentOverlayEl) return;
   const card = state.storyCard;
@@ -1146,10 +1168,10 @@ function syncDescentUI() {
       if (descentBonusEl) {
         const g = card.gradeInfo;
         descentBonusEl.textContent = g
-          ? `★ FLOOR BONUS: +${g.bonusTickets} ARCADE TICKETS  •  +${g.bonusScore} SCORE`
+          ? `★ FLOOR BONUS: +${g.bonusTickets} ARCADE TICKETS  •  +${g.bonusScore} SCORE  •  +1 SKILL PT`
           : "";
       }
-      if (descentNextEl) descentNextEl.textContent = desc.nextHook || "NEXT CHANNEL READY";
+      if (descentNextEl) descentNextEl.textContent = getNextFloorTeaser(card.nextLevel ?? 1);
       drawDescentScene(descentCanvasEl, desc.anim || "vhs_warp", performance.now() / 1000);
     }
   }
@@ -1708,7 +1730,7 @@ function buyMetaUpgrade(id) {
   triggerHaptic("rescue");
   // Apply heart bonus immediately if mid-run!
   if (id === "hazmat_armor" && state.player) {
-    state.maxHp = Math.min(6, (state.maxHp || 3) + 1);
+    state.maxHp = Math.min(8, (state.maxHp || 3) + 1);
     state.player.maxHp = state.maxHp;
     state.player.hp = Math.min(state.maxHp, state.player.hp + 1);
   } else if (id === "pocket_quarters") {
@@ -1750,8 +1772,19 @@ function syncRunSummaryUI() {
   const retryBtn = document.getElementById("btn-summary-retry");
   const shopBtn = document.getElementById("btn-summary-shop");
   const isWin = state.mode === "victory";
+  const curFloor = state.dungeon ? state.dungeon.floorNum : 0;
+  const tapesLeft = Math.max(0, (state.totalTapes || 3) - (state.tapesCollected || 0));
+  const soCloseHook = isWin
+    ? "MASTER TAPE UNLOCKED! ALL 99 FLOORS OPEN!"
+    : tapesLeft === 0
+    ? `SO CLOSE!! You had ALL 3 VHS Tapes for LV${String(curFloor + 1).padStart(2, "0")}!`
+    : tapesLeft === 1
+    ? `SO CLOSE!! Only 1 VHS away from ${getNextFloorTeaser(curFloor + 1).replace("NEXT ▶ ", "")}`
+    : curFloor < 3 && !(state.dog && state.dog.rescued)
+    ? `Biscuit's distress signal is waiting on LV03 — spend ★${state.meta.tickets || 0} Tickets & jump back in!`
+    : `TICKET BANK: ★ ${state.meta.tickets || 0} (+${state.runStats.ticketsEarned || 0} ★ EARNED THIS RUN)`;
   if (titleEl) titleEl.textContent = isWin ? "EXT3 // TAPE ESCAPED!" : "EXT3 // SIGNAL LOST";
-  if (subEl) subEl.textContent = `ARCADE TICKET BANK: ★ ${state.meta.tickets || 0} (EARNED +${state.runStats.ticketsEarned || 0} ★ THIS RUN)`;
+  if (subEl) subEl.textContent = soCloseHook;
   if (statsEl) {
     statsEl.innerHTML = `
       <div class="sum-stat"><span>FLOOR / BEST</span><strong>LV${String(state.dungeon ? state.dungeon.floorNum : 0).padStart(2, "0")} / LV${String(state.meta.bestFloor || 0).padStart(2, "0")}</strong></div>
@@ -1930,13 +1963,8 @@ function damagePlayer(amount = 1, msg = null) {
     state.meta.totalRuns = (state.meta.totalRuns || 0) + 1;
     saveMeta(state.meta);
     state.runSummaryOpen = true;
+    dismissSubtitle();
     syncRunSummaryUI();
-    const cp = state.checkpoint;
-    showSubtitle(
-      cp ? `Signal lost. Tap to rewind to Checkpoint (Floor ${String(cp.level).padStart(2, "0")}).` : "Signal lost. Tap to rewind to Floor 00.",
-      8,
-      false
-    );
   }
 }
 
@@ -2116,23 +2144,37 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
     const d = Math.hypot(dx, dy);
     if (d < maxR + 14) {
       const skm = getSkillMods(state);
-      const blindShatter = e.blindTimer > 0 ? (skm.blindShatterDmg || 0) : 0;
+      // ★ BASEKIT PHOSPHOR CRIT SHATTER: Pulsing a flashlight-blinded monster triggers a 2-step CRIT SHATTER!
+      const isBlindedCrit = e.blindTimer > 0;
+      const blindShatter = isBlindedCrit ? 1 + (skm.blindShatterDmg || 0) : 0;
       const dmg = (overclock ? 2 : 1) + (state.upgrades.master_tape ? 1 : 0) + (skm.pulseBonusDmg || 0) + blindShatter;
       e.hp -= dmg;
       e.awake = true;
-      e.hitFlash = 0.18;
-      e.stunTimer = hasSoda || pinball ? 0.78 : 0.44;
-      e.pinball = pinball;
+      e.hitFlash = isBlindedCrit ? 0.28 : 0.18;
+      e.stunTimer = hasSoda || pinball || isBlindedCrit ? 0.85 : 0.44;
+      e.pinball = pinball || isBlindedCrit;
       const nx = dx / (d || 1);
       const ny = dy / (d || 1);
-      const knock = (pinball ? 320 : hasSoda ? 255 : 155) * (skm.pulseKnockMul || 1.0);
+      const knock = (pinball ? 320 : isBlindedCrit ? 285 : hasSoda ? 255 : 155) * (skm.pulseKnockMul || 1.0);
       e.vx = nx * knock;
       e.vy = ny * knock;
-      state.shake = Math.max(state.shake, e.hp <= 0 ? 4.4 : 2.4);
-      state.hitstop = Math.max(state.hitstop, e.hp <= 0 ? 0.042 : 0.022);
+      state.shake = Math.max(state.shake, isBlindedCrit ? 5.0 : e.hp <= 0 ? 4.4 : 2.4);
+      state.hitstop = Math.max(state.hitstop, isBlindedCrit ? 0.048 : e.hp <= 0 ? 0.042 : 0.022);
       audio.playHit(true);
-      spawnParticles(e.x, e.y - 6, ["#ff3b14", "#0d6eff", "#ffe028", "#6cf2ff"], e.hp <= 0 ? 24 : 11, 86);
-      if (blindShatter > 0) spawnPopup(e.x, e.y - 20, "SUNBEAM SHATTER! +1", "#ffe866");
+      spawnParticles(
+        e.x,
+        e.y - 6,
+        isBlindedCrit ? ["#ffe848", "#6cf8ff", "#ffffff", "#ff5ce8"] : ["#ff3b14", "#0d6eff", "#ffe028", "#6cf2ff"],
+        isBlindedCrit ? 28 : e.hp <= 0 ? 24 : 11,
+        isBlindedCrit ? 104 : 86
+      );
+      if (isBlindedCrit) {
+        e.blindTimer = 0; // consume blind into explosive Phosphor Crit!
+        if (pl) pl.battery = Math.min(100, pl.battery + 18);
+        awardTokens(2, e.x, e.y - 4);
+        addViewers(state, 350, "PHOSPHOR CRIT", e.x, e.y, audio, getAddictionHelpers());
+        spawnPopup(e.x, e.y - 20, "⚡ PHOSPHOR CRIT! +2¢", "#ffe848");
+      }
       if (e.hp <= 0) {
         if (skm.dashResetOnKo && pl) pl.dashCd = 0;
         addCombo(1, e.x, e.y);
@@ -2194,7 +2236,6 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
       ax.vy = (dy / (d || 1)) * (hasSoda ? 140 : 90);
       audio.playApexDread(ax.kind);
       spawnPopup(ax.x, ax.y - 18, "STAGGERED!", "#ff66aa");
-      showSubtitle(`your pulse barely staggers ${ax.name || "it"} — run!`, 3.2, false);
       spawnParticles(ax.x, ax.y - 14, [ax.ringColor || "#ff2618", "#1cd8ff", "#090510"], 14, 90);
     }
   }
@@ -2226,7 +2267,7 @@ function damageStaticImp(room, imp, dmg = 1, nx = 1, ny = 0) {
     spawnConfettiBurst(28);
     room.pickups.push({ type: "almond", x: Math.max(22, Math.min(ROOM_W - 22, imp.x - 10)), y: imp.y + 4, collected: false });
     room.pickups.push({ type: "treat", x: Math.max(22, Math.min(ROOM_W - 22, imp.x + 10)), y: imp.y + 4, collected: false });
-    showSubtitle("* JACKPOT!! You busted the Golden Static Imp! +6 Brass Tokens, +16 Arcade Tickets & bonus supplies!", 5.6, false);
+    pushHypeTicker(state, "★ GOLDEN IMP BUSTED!! +6¢ • +16★ • BONUS LOOT!! ★", "#ffe848", 3.4);
   } else {
     audio.playImpGiggle();
     spawnParticles(imp.x, imp.y - 4, ["#ffd84d", "#ffffff"], 12, 74);
@@ -2901,7 +2942,7 @@ function triggerInteract() {
     } else if (roll.id === "mystery_treat") {
       state.dog.treats += 2;
     } else if (roll.id === "heart_shake") {
-      state.maxHp = Math.min(6, (state.maxHp || 3) + 1);
+      state.maxHp = Math.min(8, (state.maxHp || 3) + 1);
       pl.maxHp = state.maxHp;
       pl.hp = pl.maxHp;
     } else if (roll.id === "overcharge_cell") {
@@ -4232,8 +4273,8 @@ function update(dt) {
     if (state.combo && state.combo.count > state.floorMetrics.maxCombo) {
       state.floorMetrics.maxCombo = state.combo.count;
     }
-    // Gentle Golden VHS Signal Compass across ALL floors (LV00–99) — quicker (8s) when only 1 tape remains!
-    const compassDelay = (state.totalTapes - state.tapesCollected) <= 1 ? 8 : 14;
+    // Snappy Golden VHS Signal Compass across ALL floors (LV00–99) — quicker (5s) when only 1 tape remains so players never wander!
+    const compassDelay = (state.totalTapes - state.tapesCollected) <= 1 ? 5 : 10;
     if (state.tapesCollected < state.totalTapes && state.floorMetrics.sinceTape >= compassDelay) {
       state.tapeWayfinderDir = computeNearestTapeDir();
     } else {
@@ -5377,13 +5418,16 @@ function update(dt) {
   checkDoorTransitions();
 
   // Pickups: VHS Tapes, Almond Water, Batteries, Heart-Up Medkits, Brass Tokens, Mysterious Treats!
-  // Smooth Progressive Magnet: scales gradually per rank/stack (never vacuums the entire room on entry!)
+  // Satisfying Basekit Magnetic Loot Vacuum (scales smoothly with SPEED skill, Magnet Coil & Phosphor Magnet!)
   const magRank = (state.meta.ranks && state.meta.ranks.magnet_coil) || 0;
+  const speedRank = (state.skills && state.skills.ranks && state.skills.ranks.speed) || 0;
   const magModLv = typeof state.vhsMods.phosphor_magnet === "number"
     ? state.vhsMods.phosphor_magnet
     : state.vhsMods.phosphor_magnet ? 1 : 0;
-  const magRange = 30 + magRank * 16 + magModLv * 26;
-  const magPullSp = 4.6 + magRank * 0.55 + magModLv * 0.95;
+  const magRange = 54 + speedRank * 10 + magRank * 16 + magModLv * 28;
+  const magPullSp = 6.2 + speedRank * 0.45 + magRank * 0.65 + magModLv * 1.1;
+  state.lootStreakTimer = Math.max(0, (state.lootStreakTimer || 0) - dt);
+  if (state.lootStreakTimer <= 0) state.lootStreak = 0;
   for (const p of room.pickups) {
     if (p.collected) continue;
     const distP = Math.hypot(pl.x - p.x, pl.y - p.y);
@@ -5392,8 +5436,11 @@ function update(dt) {
       p.x += (pl.x - p.x) * pull;
       p.y += (pl.y - p.y) * pull;
     }
-    if (distP < 19) {
+    if (distP < 20) {
       p.collected = true;
+      state.lootStreak = Math.min(12, (state.lootStreak || 0) + 1);
+      state.lootStreakTimer = 1.6;
+      if (state.lootStreak >= 2 && audio.playChainChime) audio.playChainChime(state.lootStreak);
       if (state.vhsMods.phosphor_magnet) {
         state.pulses.push({ x: pl.x, y: pl.y, age: 0, life: 0.22, maxR: 36, echo: true });
       }
@@ -5402,7 +5449,7 @@ function update(dt) {
         awardTokens(1, p.x, p.y);
         spawnParticles(p.x, p.y, ["#ffd84d", "#fff6a8", "#ffffff"], 10, 56);
       } else if (p.type === "heartup") {
-        state.maxHp = Math.min(6, (state.maxHp || 3) + 1);
+        state.maxHp = Math.min(8, (state.maxHp || 3) + 1);
         pl.maxHp = state.maxHp;
         pl.hp = pl.maxHp;
         pl.sanity = Math.min(100, pl.sanity + 30);
@@ -5410,8 +5457,11 @@ function update(dt) {
         audio.playPickup(true);
         triggerHaptic("rescue");
         state.shake = Math.max(state.shake, 3.2);
+        state.hitstop = Math.max(state.hitstop, 0.045);
+        spawnConfettiBurst(20);
         spawnParticles(p.x, p.y, ["#ff3b52", "#ffe866", "#ffffff", "#ff82a8"], 26, 82);
-        showSubtitle(`* FIRST-AID HEART UP! Max Health permanently increased to ${pl.maxHp} Hearts (Full Heal!).`, 6.2, true);
+        spawnPopup(p.x, p.y - 16, `♥ +1 MAX HEART (${pl.maxHp})!`, "#ff6884");
+        pushHypeTicker(state, `★ FIRST-AID HEART UP! MAX HP NOW ${pl.maxHp} HEARTS & FULL HEAL! ★`, "#ff6884", 3.0);
         completeTutorialStep("explore");
       } else if (p.type === "almond") {
         pl.sanity = Math.min(100, pl.sanity + 45);
@@ -5460,9 +5510,10 @@ function update(dt) {
         addCombo(2, p.x, p.y);
         audio.playPickup(true);
         triggerHaptic("pickup");
+        state.hitstop = Math.max(state.hitstop, 0.045);
         state.shake = Math.max(state.shake, 3.0);
         state.tearBoost = Math.max(state.tearBoost, 0.58);
-        spawnParticles(p.x, p.y, ["#ffe233", "#3ceeff", "#ff3b14", "#ffffff"], 22, 80);
+        spawnParticles(p.x, p.y, ["#ffe233", "#3ceeff", "#ff3b14", "#ffffff"], 24, 86);
         const curFl = state.dungeon ? state.dungeon.floorNum : 0;
         const lore = getTapeLore(curFl, Math.max(0, state.tapesCollected - 1));
         state.meta.seenPickups = state.meta.seenPickups || {};
@@ -5480,17 +5531,13 @@ function update(dt) {
           ]);
         } else if (state.tapesCollected >= state.totalTapes) {
           spawnPopup(p.x, p.y - 14, "ALL 3 VHS! → EXIT TV", "#ffe848");
-          showSubtitle(
-            `{gold}ALL 3 TAPES FOUND!{/} Plug them into the Exit CRT TV!`,
-            4.2,
-            false,
-            "tape"
-          );
+          pushHypeTicker(state, "★ ALL 3 VHS LOCKED!! FOLLOW THE GOLDEN ARROW TO THE EXIT CRT TV! ★", "#ffe848", 3.8);
+          logStoryEntry(`REEL 3/3 "${lore.title}": ${lore.snippet}`, "tape");
         } else {
           spawnPopup(p.x, p.y - 14, `VHS ${state.tapesCollected}/${state.totalTapes}`, "#62f4ff");
-          if (curFl >= 1) {
-            showSubtitle(`{gold}REEL ${state.tapesCollected}/${state.totalTapes}: "${lore.title}"{/}\n${lore.snippet}`, 4.2, false, "tape");
-          }
+          // Non-blocking VCR Intercept Ribbon drips mystery lore without ever interrupting flow!
+          pushHypeTicker(state, `▶ REEL ${state.tapesCollected}/3: "${lore.title}" — ${lore.snippet.slice(0, 48)}`, "#7cf6ff", 3.6);
+          logStoryEntry(`REEL ${state.tapesCollected}/3 "${lore.title}": ${lore.snippet}`, "tape");
         }
         saveAutoResume();
       }
@@ -5504,7 +5551,7 @@ function update(dt) {
       upg.collected = true;
       state.upgrades[upg.id] = true;
       if (upg.id === "prism_crown") {
-        state.maxHp = Math.min(6, (state.maxHp || 3) + 1);
+        state.maxHp = Math.min(8, (state.maxHp || 3) + 1);
         pl.maxHp = state.maxHp;
         pl.hp = pl.maxHp;
       } else if (upg.id === "master_tape") {
@@ -7269,7 +7316,7 @@ window.addEventListener("keydown", (e) => {
     if (e.code === "Space" || e.code === "Enter") launchFromTitle("continue");
     return;
   }
-  if ((state.mode === "gameover" || state.mode === "victory") && (e.code === "Space" || e.code === "Enter")) {
+  if ((state.mode === "gameover" || state.mode === "victory") && (e.code === "Space" || e.code === "Enter" || e.code === "KeyR")) {
     if ((state.gameOverGrace || 0) > 0) return;
     const wasWin = state.mode === "victory";
     state.mode = "playing";

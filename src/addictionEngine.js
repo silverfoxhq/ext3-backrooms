@@ -50,6 +50,7 @@ export function createAddictionState() {
     chainTimer: 0,
     hypeTicker: null,       // { text, color, timer, maxTime }
     roomsCleared: 0,
+    noHitRooms: 0,
     skillDropsThisFloor: 0,
     sweepsActive: null,     // { roomKey, timer, failed, x, y }
     dominoCdMap: new WeakMap(),
@@ -110,6 +111,7 @@ export function resetAddictionForFloor(state, isFreshRun = false) {
     const liveCount = (r.enemies || []).filter((e) => e.hp > 0).length;
     r._hadCombat = liveCount > 0;
     r._clearAwarded = false;
+    r._tookDamage = false;
     r.bootlegDrop = null;
     r.sweepsTerminal = null;
   }
@@ -232,6 +234,8 @@ export function ignitePrimeTime(state, audio, helpers) {
 export function noteAddictionDamage(state) {
   if (!state.addict) return;
   const ad = state.addict;
+  if (state.currentRoom) state.currentRoom._tookDamage = true;
+  ad.noHitRooms = 0;
   // Cancel active Sweeps Week No-Hit Challenge cleanly if hit & reset Sweeps TV so it never sticks on "SURVIVE 0s!"
   if (ad.sweepsActive && !ad.sweepsActive.failed) {
     ad.sweepsActive.failed = true;
@@ -405,16 +409,31 @@ export function updateAddictionEngine(dt, state, audio, helpers) {
     if (!alive) {
       room._clearAwarded = true;
       ad.roomsCleared = (ad.roomsCleared || 0) + 1;
-      const rewBonus = 0.32;
-      if (state.vcr) state.vcr.charge = Math.min(1.0, (state.vcr.charge || 0) + rewBonus);
-      if (helpers && helpers.awardTokens) helpers.awardTokens(ad.primeTimer > 0 ? 6 : 3, pl.x - 8, pl.y);
-      if (helpers && helpers.awardTickets) helpers.awardTickets(ad.primeTimer > 0 ? 8 : 4, pl.x + 8, pl.y);
-      if (audio && audio.playRoomClearFanfare) audio.playRoomClearFanfare();
-      if (helpers && helpers.spawnConfettiBurst) helpers.spawnConfettiBurst(18);
-      if (helpers && helpers.spawnPopup) {
-        helpers.spawnPopup(pl.x, pl.y - 20, "ROOM CLEARED!! +4★ +32% REW", "#74ff9e");
+      const untouched = !room._tookDamage;
+      if (untouched) {
+        ad.noHitRooms = (ad.noHitRooms || 0) + 1;
+        pl.battery = Math.min(100, (pl.battery || 0) + 20);
       }
-      addViewers(state, 950, "ROOM CLEAR", pl.x, pl.y, audio, helpers);
+      const rewBonus = untouched ? 0.38 : 0.30;
+      if (state.vcr) state.vcr.charge = Math.min(1.0, (state.vcr.charge || 0) + rewBonus);
+      const tokBonus = (ad.primeTimer > 0 ? 6 : 3) + (untouched ? 2 : 0);
+      const tktBonus = (ad.primeTimer > 0 ? 8 : 4) + (untouched ? 3 : 0);
+      if (helpers && helpers.awardTokens) helpers.awardTokens(tokBonus, pl.x - 8, pl.y);
+      if (helpers && helpers.awardTickets) helpers.awardTickets(tktBonus, pl.x + 8, pl.y);
+      if (audio && audio.playRoomClearFanfare) audio.playRoomClearFanfare();
+      if (helpers && helpers.spawnConfettiBurst) helpers.spawnConfettiBurst(untouched ? 24 : 16);
+      if (helpers && helpers.spawnPopup) {
+        const clearTxt = untouched && ad.noHitRooms >= 2
+          ? `★ UNTOUCHED x${ad.noHitRooms}! +${tktBonus}★ +20% LITE`
+          : untouched
+          ? `★ FLAWLESS CLEAR! +${tktBonus}★ +20% LITE`
+          : `ROOM CLEARED! +${tktBonus}★ +30% REW`;
+        helpers.spawnPopup(pl.x, pl.y - 20, clearTxt, untouched ? "#ffe848" : "#74ff9e");
+      }
+      if (untouched && ad.noHitRooms >= 2) {
+        pushHypeTicker(state, `★ ${ad.noHitRooms} FLAWLESS ROOMS IN A ROW! CH-00 RATINGS SURGING! ★`, "#ffe848", 2.8);
+      }
+      addViewers(state, untouched ? 1350 : 950, "ROOM CLEAR", pl.x, pl.y, audio, helpers);
 
       // Balanced Skill Point Economy (target maxing 12/12 around LV07-LV08, never interrupting bosses or Floor 00!)
       const fl = (state.dungeon && state.dungeon.floorNum) || 0;
@@ -467,9 +486,11 @@ export function updateAddictionEngine(dt, state, audio, helpers) {
   if (ad.sweepsActive) {
     const sw = ad.sweepsActive;
     if (sw.roomKey !== roomKey) {
-      // Left room early -> cancel cleanly
-      ad.sweepsActive = null;
+      // Left room early -> cancel cleanly on the ORIGINAL Sweeps room so it never sticks on "SURVIVE 0s!"
+      const prevRoom = state.dungeon && state.dungeon.rooms && state.dungeon.rooms.get(sw.roomKey);
+      if (prevRoom && prevRoom.sweepsTerminal) prevRoom.sweepsTerminal.active = false;
       if (room.sweepsTerminal) room.sweepsTerminal.active = false;
+      ad.sweepsActive = null;
     } else {
       sw.timer -= dt;
       if (sw.timer <= 0) {
@@ -606,13 +627,16 @@ export function drawRatingsOverdriveOSD(ctx, state, time, viewX, viewY, viewW, v
   const tier = getRatingsTier(ad.viewers);
   ctx.save();
 
-  // 1) Compact Live TV Ratings Badge (auto-shifts below LV05 Boss Bar or Tutorial Banner — zero overlap!)
+  // 1) Compact Live TV Ratings Badge (zero overlap with Boss Bar, Achievements, or Mobile portrait header!)
   const bw = 96;
   const bh = 22;
   const bx = viewX + viewW - bw - 6;
   const bossBarUp = Boolean(state.currentRoom && state.currentRoom.exitPortal && state.currentRoom.exitPortal.bossWave && !state.currentRoom.exitPortal.bossCleared);
-  const tutBarUp = Boolean(state.tutorial && state.tutorial.active);
-  const by = viewY + (bossBarUp ? 42 : tutBarUp ? 34 : 6);
+  const isNarrow = viewW < 280;
+  // On mobile portrait during a Boss Lockdown, dock Ratings cleanly to bottom-right so the Boss Bar is 100% unobstructed!
+  const by = bossBarUp
+    ? (isNarrow ? viewY + viewH - 44 : viewY + 46)
+    : viewY + 6;
 
   const isPrime = ad.primeTimer > 0;
   ctx.fillStyle = isPrime ? "rgba(38, 12, 22, 0.90)" : "rgba(10, 10, 15, 0.78)";

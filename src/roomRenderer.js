@@ -703,12 +703,39 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
           pl.dir === "right" ? "playerRight" : "playerDown";
         const sp = sprites.get(spriteKey, time, pl.moving ? 8.5 : 5.5);
 
-        // Subtle personal lantern aura
+        // Subtle personal lantern aura + live golden Objective Compass Pip orbiting player's feet!
         const aura = ctx.createRadialGradient(px, py - 6, 3, px, py - 6, 36);
         aura.addColorStop(0, "rgba(255, 224, 150, 0.24)");
         aura.addColorStop(1, "rgba(255, 224, 150, 0)");
         ctx.fillStyle = aura;
         ctx.fillRect(px - 36, py - 42, 72, 72);
+
+        const navDir = state.exitWayfinderDir || state.tapeWayfinderDir;
+        if (navDir && room.mode !== "sidescroll") {
+          const ang =
+            navDir === "N" ? -Math.PI / 2 :
+            navDir === "S" ? Math.PI / 2 :
+            navDir === "W" ? Math.PI : 0;
+          const isExitNav = Boolean(state.exitWayfinderDir);
+          const pulse = 1 + Math.sin(time * 8) * 1.4;
+          const ax = px + Math.cos(ang) * (16 + pulse);
+          const ay = py + 3 + Math.sin(ang) * (12 + pulse * 0.7);
+          ctx.save();
+          ctx.translate(ax, ay);
+          ctx.rotate(ang);
+          ctx.fillStyle = isExitNav ? "#ffe848" : "#68f6ff";
+          ctx.strokeStyle = "#100c18";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(4.2, 0);
+          ctx.lineTo(-2.5, -3.2);
+          ctx.lineTo(-1.0, 0);
+          ctx.lineTo(-2.5, 3.2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
 
         // Visual water splash ring & wading indicator when standing in water!
         if (state.player.inWater) {
@@ -2962,14 +2989,14 @@ export function renderCRTOSD(ctx, state, time) {
     ctx.restore();
   }
 
-  // Golden CRT Achievement Unlocked Toast Banner!
+  // Golden CRT Achievement Unlocked Toast Banner (tucked cleanly at bottom-center — ZERO overlap with top Ratings/Boss bars!)
   if (state.achievementToast) {
     const at = state.achievementToast;
     const fade = Math.min(1, at.timer * 2.2, (at.maxTimer - at.timer) * 4 + 0.1);
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, fade));
     const bx = BASE_W / 2;
-    const by = 52;
+    const by = ROOM_OY + ROOM_H - 36;
     ctx.fillStyle = "rgba(14, 10, 26, 0.94)";
     ctx.fillRect(bx - 108, by, 216, 22);
     ctx.strokeStyle = "#ffe848";
@@ -3092,42 +3119,34 @@ function drawTutorialBanner(ctx, tut, time) {
   const subText = isDoneFlash ? "NEXT TIP..." : step.hint;
 
   ctx.save();
-  const boxW = 248;
-  const boxH = 30;
+  const boxW = 236;
+  const boxH = 22;
   const bx = Math.round((BASE_W - boxW) / 2);
-  const by = 45;
+  // Tucked cleanly at bottom of room so top-wall machines, terminal, & EXIT signs stay 100% unobstructed!
+  const by = ROOM_OY + ROOM_H - 25;
 
-  // Translucent dark CRT pill with pulsing border (mint-green on step complete, cyan/amber while active)
-  ctx.fillStyle = "rgba(8, 7, 18, 0.80)";
+  ctx.fillStyle = "rgba(8, 7, 18, 0.84)";
   ctx.fillRect(bx, by, boxW, boxH);
   const pulse = 0.65 + 0.35 * Math.sin(time * 5.2);
   ctx.strokeStyle = isDoneFlash
     ? "rgba(88, 255, 146, 0.95)"
     : `rgba(104, 242, 255, ${0.55 + 0.35 * pulse})`;
-  ctx.lineWidth = 1.2;
+  ctx.lineWidth = 1.1;
   ctx.strokeRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1);
 
-  // Step counter chip on top-left inside pill
-  ctx.font = "bold 7px monospace";
+  ctx.font = "bold 6.2px monospace";
   ctx.textAlign = "left";
   ctx.fillStyle = isDoneFlash ? "#74ff9e" : "#ffca48";
-  ctx.fillText(`TIP ${tut.stepIdx + 1}/${tut.steps.length}`, bx + 6, by + 10);
+  ctx.fillText(`${tut.stepIdx + 1}/${tut.steps.length}`, bx + 5, by + 9.5);
 
-  // Subtle [ESC] HELP hint on top-right
-  ctx.textAlign = "right";
-  ctx.fillStyle = "rgba(210, 224, 255, 0.6)";
-  ctx.fillText("[ESC] CONTROLS", bx + boxW - 6, by + 10);
-
-  // Main action prompt
   ctx.textAlign = "center";
-  ctx.font = "bold 9px monospace";
+  ctx.font = "bold 7.6px monospace";
   ctx.fillStyle = isDoneFlash ? "#82ffaa" : "#ffffff";
-  ctx.fillText(titleText, BASE_W / 2, by + 18);
+  ctx.fillText(titleText, BASE_W / 2, by + 10);
 
-  // Brief plain-English explanation line
-  ctx.font = "bold 7px monospace";
+  ctx.font = "bold 6.2px monospace";
   ctx.fillStyle = isDoneFlash ? "#b8ffd0" : "#8ef0ff";
-  ctx.fillText(subText, BASE_W / 2, by + 27);
+  ctx.fillText(subText, BASE_W / 2, by + 18.5);
   ctx.restore();
 }
 

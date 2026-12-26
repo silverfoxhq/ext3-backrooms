@@ -305,8 +305,14 @@ export class LiminalAudio {
     this.muted = false;
     this.started = false;
     this.master = null;
+    this.musicBus = null;
+    this.musicBaseGain = 0.44;
     this.reverb = null;
     this.reverbGain = null;
+    this.siloEchoBus = null;
+    this.waterEchoBus = null;
+    this.musicFuzzBus = null;
+    this.musicBrassBus = null;
     this.pinkBuf = null;
     this.brownBuf = null;
 
@@ -386,15 +392,26 @@ export class LiminalAudio {
       }
     };
 
-    // Build shared Stereo Convolver Reverb, Grimy Garage Fuzz-Amp Bus, Orchestral Horn-Bell Brass Bus & Noise Buffers!
+    // Dedicated music bus (sits ~7dB under SFX so footsteps, cranking, Ducky squeaks & hits always cut through!)
+    this.musicBus = this.ctx.createGain();
+    this.musicBus.gain.value = this.musicBaseGain;
+    this.musicBus.connect(this.master);
+
+    // Build shared Stereo Convolver Reverb, Acoustic Echo Buses (Silo shaft + Water puddle), Fuzz-Amp & Brass Buses!
     this.reverb = this._createReverb(2.5, 2.4);
     this.reverbGain = this.ctx.createGain();
     this.reverbGain.gain.value = 0.44;
     this.reverb.connect(this.reverbGain);
     this.reverbGain.connect(this.master);
 
-    this.fuzzBus = this._createFuzzAmpBus();
-    this.brassBus = this._createBrassHornBus();
+    this.siloEchoBus = this._createEchoBus(0.145, 0.225, 0.34, 1350, 1.0, 0.42);
+    this.waterEchoBus = this._createEchoBus(0.105, 0.168, 0.30, 1850, 1.1, 0.40);
+
+    // SFX buses -> full master; Music buses -> musicBus (so soundtrack never drowns out SFX!)
+    this.fuzzBus = this._createFuzzAmpBus(this.master, 0.22);
+    this.brassBus = this._createBrassHornBus(this.master, 0.52);
+    this.musicFuzzBus = this._createFuzzAmpBus(this.musicBus, 0.12);
+    this.musicBrassBus = this._createBrassHornBus(this.musicBus, 0.24);
 
     this.pinkBuf = this._createNoiseBuffer("pink", 3.0);
     this.brownBuf = this._createNoiseBuffer("brown", 3.0);
@@ -416,8 +433,56 @@ export class LiminalAudio {
     return curve;
   }
 
-  _createFuzzAmpBus() {
-    // Grimy punk guitar/bass cabinet: asymmetric tape-fuzz WaveShaper -> warm cab lowpass -> mid punch -> master + reverb!
+  _duckMusic(dipRatio = 0.62, holdSec = 0.24) {
+    if (!this.ctx || !this.musicBus || this.muted) return;
+    const now = this.ctx.currentTime;
+    const target = this.musicBaseGain * dipRatio;
+    try {
+      this.musicBus.gain.cancelScheduledValues(now);
+      this.musicBus.gain.setTargetAtTime(target, now, 0.02);
+      this.musicBus.gain.setTargetAtTime(this.musicBaseGain, now + holdSec, 0.16);
+    } catch {}
+  }
+
+  _createEchoBus(delayA = 0.14, delayB = 0.21, feedback = 0.32, filterHz = 1500, filterQ = 1.0, wetGain = 0.4) {
+    // Dual-tap architectural slapback echo (hollow metallic Silo shaft & shimmering wet puddle echoes!)
+    const input = this.ctx.createGain();
+    input.gain.value = 1.0;
+
+    const d1 = this.ctx.createDelay(1.0);
+    d1.delayTime.value = delayA;
+    const d2 = this.ctx.createDelay(1.0);
+    d2.delayTime.value = delayB;
+
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = filterHz;
+    bp.Q.value = filterQ;
+
+    const fb = this.ctx.createGain();
+    fb.gain.value = feedback;
+
+    const wet = this.ctx.createGain();
+    wet.gain.value = wetGain;
+    const revSend = this.ctx.createGain();
+    revSend.gain.value = 0.38;
+
+    input.connect(d1);
+    d1.connect(bp);
+    bp.connect(wet);
+    bp.connect(d2);
+    d2.connect(wet);
+    d2.connect(fb);
+    fb.connect(d1);
+
+    wet.connect(this.master);
+    wet.connect(revSend);
+    revSend.connect(this.reverb);
+    return input;
+  }
+
+  _createFuzzAmpBus(destNode = this.master, revAmt = 0.22) {
+    // Grimy punk guitar/bass cabinet: asymmetric tape-fuzz WaveShaper -> warm cab lowpass -> mid punch -> dest + reverb!
     const input = this.ctx.createGain();
     input.gain.value = 1.0;
     const shaper = this.ctx.createWaveShaper();
@@ -435,19 +500,19 @@ export class LiminalAudio {
     const out = this.ctx.createGain();
     out.gain.value = 0.72;
     const revSend = this.ctx.createGain();
-    revSend.gain.value = 0.24;
+    revSend.gain.value = revAmt;
     input.connect(shaper);
     shaper.connect(cabLP);
     cabLP.connect(midBump);
     midBump.connect(out);
-    out.connect(this.master);
+    out.connect(destNode);
     out.connect(revSend);
     revSend.connect(this.reverb);
     return input;
   }
 
-  _createBrassHornBus() {
-    // Grimy John Williams cinematic brass section: subtle tape warmth + French horn formant peak + lush hall reverb!
+  _createBrassHornBus(destNode = this.master, revAmt = 0.5) {
+    // Grimy John Williams cinematic brass section: subtle tape warmth + French horn formant peak + hall reverb!
     const input = this.ctx.createGain();
     input.gain.value = 1.0;
     const warm = this.ctx.createWaveShaper();
@@ -461,13 +526,16 @@ export class LiminalAudio {
     lp.type = "lowpass";
     lp.frequency.value = 2900;
     const out = this.ctx.createGain();
-    out.gain.value = 0.85;
+    out.gain.value = 0.82;
+    const revSend = this.ctx.createGain();
+    revSend.gain.value = revAmt;
     input.connect(warm);
     warm.connect(formant);
     formant.connect(lp);
     lp.connect(out);
-    out.connect(this.master);
-    out.connect(this.reverb);
+    out.connect(destNode);
+    out.connect(revSend);
+    revSend.connect(this.reverb);
     return input;
   }
 
@@ -967,8 +1035,11 @@ export class LiminalAudio {
     bus.gain.exponentialRampToValueAtTime(0.0008, now + dur);
 
     filter.connect(bus);
-    bus.connect(this.master);
-    bus.connect(this.reverb);
+    bus.connect(this.musicBus || this.master);
+    const padRev = this.ctx.createGain();
+    padRev.gain.value = 0.42;
+    bus.connect(padRev);
+    padRev.connect(this.reverb);
 
     // Rich 3-voice warm chord + deep sub-bass root!
     chord.forEach((hz, idx) => {
@@ -984,8 +1055,9 @@ export class LiminalAudio {
   }
 
   // --- GRIMY JOHN WILLIAMS PUNK × HAUNTED VHS INSTRUMENT VOICES ---
-  _playWilliamsBrass(freq, now, dur = 0.45, vol = 0.085, grit = 0.65) {
-    if (!this.ctx || !this.brassBus) return;
+  _playWilliamsBrass(freq, now, dur = 0.45, vol = 0.085, grit = 0.65, isMusic = false) {
+    const dest = isMusic ? (this.musicBrassBus || this.brassBus) : this.brassBus;
+    if (!this.ctx || !dest) return;
     const flutter = (Math.random() - 0.5) * 14; // organic 1994 VHS tape wobble
     const o1 = this.ctx.createOscillator();
     const o2 = this.ctx.createOscillator();
@@ -1016,14 +1088,15 @@ export class LiminalAudio {
     o2.connect(subG);
     subG.connect(flt);
     flt.connect(g);
-    g.connect(this.brassBus);
+    g.connect(dest);
 
     o1.start(now); o2.start(now);
     o1.stop(now + dur + 0.04); o2.stop(now + dur + 0.04);
   }
 
-  _playPunkPowerChord(rootHz, now, dur = 0.19, vol = 0.085, palmMute = false) {
-    if (!this.ctx || !this.fuzzBus) return;
+  _playPunkPowerChord(rootHz, now, dur = 0.19, vol = 0.085, palmMute = false, isMusic = false) {
+    const dest = isMusic ? (this.musicFuzzBus || this.fuzzBus) : this.fuzzBus;
+    if (!this.ctx || !dest) return;
     // Grimy root + power 5th + sub bass through asymmetric garage-tape Fuzz Amp!
     const freqs = [rootHz, rootHz * 1.498, rootHz * 2.0];
     const flt = this.ctx.createBiquadFilter();
@@ -1035,7 +1108,7 @@ export class LiminalAudio {
     g.gain.linearRampToValueAtTime(vol, now + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
     flt.connect(g);
-    g.connect(this.fuzzBus);
+    g.connect(dest);
     freqs.forEach((hz, idx) => {
       const o = this.ctx.createOscillator();
       o.type = idx === 0 ? "sawtooth" : "square";
@@ -1048,8 +1121,11 @@ export class LiminalAudio {
     });
   }
 
-  _playPunkBackroomsDrum(kind, now, accent = 1.0) {
+  _playPunkBackroomsDrum(kind, now, accent = 1.0, isMusic = false) {
     if (!this.ctx) return;
+    const outBus = isMusic ? (this.musicBus || this.master) : this.master;
+    const fBus = isMusic ? (this.musicFuzzBus || this.musicBus || this.master) : (this.fuzzBus || this.master);
+    const revGainScale = isMusic ? 0.42 : 0.9;
     if (kind === "kick" || kind === "timpani") {
       // Orchestral Timpani × Garage Punk Kick hybrid!
       const o = this.ctx.createOscillator();
@@ -1059,8 +1135,11 @@ export class LiminalAudio {
       o.frequency.exponentialRampToValueAtTime(kind === "timpani" ? 56 : 42, now + (kind === "timpani" ? 0.16 : 0.09));
       g.gain.setValueAtTime(0.18 * accent, now);
       g.gain.exponentialRampToValueAtTime(0.0008, now + (kind === "timpani" ? 0.24 : 0.12));
-      o.connect(g); g.connect(this.master);
-      if (kind === "timpani") g.connect(this.reverb);
+      o.connect(g); g.connect(outBus);
+      if (kind === "timpani") {
+        const rs = this.ctx.createGain(); rs.gain.value = revGainScale;
+        g.connect(rs); rs.connect(this.reverb);
+      }
       o.start(now); o.stop(now + 0.26);
     } else if (kind === "snare" && this.pinkBuf) {
       // Grimy lo-fi garage punk snare crack (overdriven pink burst + 190Hz woody shell!)
@@ -1072,7 +1151,7 @@ export class LiminalAudio {
       g.gain.setValueAtTime(0.13 * accent, now);
       g.gain.exponentialRampToValueAtTime(0.0008, now + 0.13);
       src.connect(bp); bp.connect(g);
-      g.connect(this.fuzzBus || this.master);
+      g.connect(fBus);
       src.start(now, Math.random() * 1.5, 0.14);
 
       const body = this.ctx.createOscillator();
@@ -1082,7 +1161,7 @@ export class LiminalAudio {
       body.frequency.exponentialRampToValueAtTime(115, now + 0.06);
       bg.gain.setValueAtTime(0.08 * accent, now);
       bg.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-      body.connect(bg); bg.connect(this.master);
+      body.connect(bg); bg.connect(outBus);
       body.start(now); body.stop(now + 0.08);
     } else if (kind === "solenoid_hat" && this.pinkBuf) {
       // Unique EXT3 signature: crisp VCR Solenoid Click × Trashy Punk Hi-Hat!
@@ -1093,7 +1172,7 @@ export class LiminalAudio {
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.042 * accent, now);
       g.gain.exponentialRampToValueAtTime(0.0008, now + 0.045);
-      src.connect(hp); hp.connect(g); g.connect(this.master);
+      src.connect(hp); hp.connect(g); g.connect(outBus);
       src.start(now, Math.random() * 1.8, 0.05);
     } else if (kind === "pipe_clang") {
       // Unheard-before Backrooms metallic boiler-pipe percussion accent!
@@ -1102,7 +1181,7 @@ export class LiminalAudio {
         const g = this.ctx.createGain();
         o.type = i === 0 ? "triangle" : "sine";
         o.frequency.setValueAtTime(hz, now);
-        g.gain.setValueAtTime((i === 0 ? 0.045 : 0.022) * accent, now);
+        g.gain.setValueAtTime((i === 0 ? 0.045 : 0.022) * accent * (isMusic ? 0.55 : 1.0), now);
         g.gain.exponentialRampToValueAtTime(0.0006, now + 0.22);
         o.connect(g); g.connect(this.reverb);
         o.start(now); o.stop(now + 0.24);
@@ -1116,7 +1195,7 @@ export class LiminalAudio {
       o.frequency.setValueAtTime(base, now);
       o.frequency.linearRampToValueAtTime(base * 1.03, now + 0.55);
       g.gain.setValueAtTime(0.0006, now);
-      g.gain.linearRampToValueAtTime(0.022 * accent, now + 0.18);
+      g.gain.linearRampToValueAtTime(0.020 * accent * (isMusic ? 0.58 : 1.0), now + 0.18);
       g.gain.exponentialRampToValueAtTime(0.0005, now + 0.72);
       o.connect(g); g.connect(this.reverb);
       o.start(now); o.stop(now + 0.75);
@@ -1133,27 +1212,27 @@ export class LiminalAudio {
       const kind = this.activeBigBad || "bacteria";
       const s = this.stepIdx;
       // Driving punk-timpani double-time rhythm!
-      if (s % 4 === 0) this._playPunkBackroomsDrum("timpani", now, 1.15);
-      else if (s % 4 === 2) this._playPunkBackroomsDrum("snare", now, 1.1);
-      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.9);
-      if (s % 8 === 6) this._playPunkBackroomsDrum("pipe_clang", now, 0.85);
+      if (s % 4 === 0) this._playPunkBackroomsDrum("timpani", now, 1.15, true);
+      else if (s % 4 === 2) this._playPunkBackroomsDrum("snare", now, 1.1, true);
+      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.9, true);
+      if (s % 8 === 6) this._playPunkBackroomsDrum("pipe_clang", now, 0.85, true);
 
       const bossRoots = kind === "voidwarden" ? [55.0, 51.91, 61.74, 51.91] : [73.42, 77.78, 103.83, 69.30];
-      this._playPunkPowerChord(bossRoots[Math.floor(s / 4) % bossRoots.length], now, 0.14, 0.088, s % 2 === 1);
+      this._playPunkPowerChord(bossRoots[Math.floor(s / 4) % bossRoots.length], now, 0.14, 0.088, s % 2 === 1, true);
 
       if (kind === "partyhost") {
         // Warped Circus-Punk Brass!
         const circus = [523.25, 493.88, 466.16, 392.0, 523.25, 369.99, 440.0, 349.23];
-        if (s % 2 === 0) this._playWilliamsBrass(circus[(s / 2) % circus.length], now, 0.24, 0.082, 0.85);
+        if (s % 2 === 0) this._playWilliamsBrass(circus[(s / 2) % circus.length], now, 0.24, 0.082, 0.85, true);
       } else if (kind === "mimic") {
         const mimicNotes = [233.08, 220.0, -1, 311.13, 293.66, -1, 185.0, 174.61];
         const f = mimicNotes[s % mimicNotes.length];
-        if (f > 0) this._playWilliamsBrass(f * 1.5, now, 0.22, 0.08, 0.9);
+        if (f > 0) this._playWilliamsBrass(f * 1.5, now, 0.22, 0.08, 0.9, true);
       } else {
         // The Bacteria / Boss Lockdown: Screaming John Williams Imperial-March chromatic brass stabs!
         const impBrass = [293.66, -1, 293.66, -1, 293.66, -1, 233.08, 349.23, 293.66, -1, 233.08, 349.23, 293.66, -1, 440.0, 415.30];
         const bf = impBrass[s % impBrass.length];
-        if (bf > 0) this._playWilliamsBrass(bf, now, 0.26, 0.095, 0.95);
+        if (bf > 0) this._playWilliamsBrass(bf, now, 0.26, 0.095, 0.95, true);
       }
       this.stepIdx++;
       return;
@@ -1182,47 +1261,47 @@ export class LiminalAudio {
     if (groove === "waltz") {
       // 3/4 Haunted Terror Hotel Punk-Waltz (BOOM - CHACK - CHACK!)
       if (stepInBar % 6 === 0) {
-        this._playPunkBackroomsDrum("timpani", now, 0.95);
-        this._playPunkPowerChord(rootHz, now, 0.22, 0.072, false);
+        this._playPunkBackroomsDrum("timpani", now, 0.95, true);
+        this._playPunkPowerChord(rootHz, now, 0.22, 0.072, false, true);
       } else if (stepInBar % 6 === 2 || stepInBar % 6 === 4) {
-        this._playPunkBackroomsDrum("snare", now, 0.62);
-        this._playPunkPowerChord(rootHz * 1.5, now, 0.14, 0.048, true);
+        this._playPunkBackroomsDrum("snare", now, 0.62, true);
+        this._playPunkPowerChord(rootHz * 1.5, now, 0.14, 0.048, true, true);
       } else {
-        this._playPunkBackroomsDrum("solenoid_hat", now, 0.55);
+        this._playPunkBackroomsDrum("solenoid_hat", now, 0.55, true);
       }
     } else if (groove === "stealth") {
       // Half-Time Lights-Out Stealth Tension + Haunted Bowed-Glass Tail!
       if (stepInBar === 0) {
-        this._playPunkBackroomsDrum("timpani", now, 0.85);
-        this._playPunkPowerChord(rootHz, now, 0.26, 0.056, true);
+        this._playPunkBackroomsDrum("timpani", now, 0.85, true);
+        this._playPunkPowerChord(rootHz, now, 0.26, 0.056, true, true);
       } else if (stepInBar === 4) {
-        this._playPunkBackroomsDrum("snare", now, 0.45);
-        this._playPunkBackroomsDrum("ghost_glass", now, 0.9);
+        this._playPunkBackroomsDrum("snare", now, 0.45, true);
+        this._playPunkBackroomsDrum("ghost_glass", now, 0.9, true);
       } else if (stepInBar % 2 === 0) {
-        this._playPunkBackroomsDrum("solenoid_hat", now, 0.48);
+        this._playPunkBackroomsDrum("solenoid_hat", now, 0.48, true);
       }
     } else if (groove === "industrial") {
       // Drop-D Boiler Punk + Metallic Pipe Clangs!
-      this._playPunkPowerChord(rootHz, now, 0.17, stepInBar % 2 === 0 ? 0.082 : 0.052, stepInBar % 2 === 1);
-      if (stepInBar === 0 || stepInBar === 3) this._playPunkBackroomsDrum("kick", now, 1.0);
-      if (stepInBar === 2 || stepInBar === 6) this._playPunkBackroomsDrum("snare", now, 0.92);
-      if (stepInBar === 5) this._playPunkBackroomsDrum("pipe_clang", now, 0.85);
-      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.72);
+      this._playPunkPowerChord(rootHz, now, 0.17, stepInBar % 2 === 0 ? 0.082 : 0.052, stepInBar % 2 === 1, true);
+      if (stepInBar === 0 || stepInBar === 3) this._playPunkBackroomsDrum("kick", now, 1.0, true);
+      if (stepInBar === 2 || stepInBar === 6) this._playPunkBackroomsDrum("snare", now, 0.92, true);
+      if (stepInBar === 5) this._playPunkBackroomsDrum("pipe_clang", now, 0.85, true);
+      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.72, true);
     } else if (groove === "surf") {
       // Upbeat Surf-Punk Brass (Poolrooms / Bright Oaks / Meadow!)
       if (stepInBar % 2 === 0) {
-        this._playPunkPowerChord(stepInBar === 4 ? rootHz * 1.25 : rootHz, now, 0.18, 0.062, stepInBar % 4 === 2);
+        this._playPunkPowerChord(stepInBar === 4 ? rootHz * 1.25 : rootHz, now, 0.18, 0.062, stepInBar % 4 === 2, true);
       }
-      if (stepInBar === 0 || stepInBar === 5) this._playPunkBackroomsDrum("kick", now, 0.82);
-      if (stepInBar === 2 || stepInBar === 6) this._playPunkBackroomsDrum("snare", now, 0.72);
-      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.65);
+      if (stepInBar === 0 || stepInBar === 5) this._playPunkBackroomsDrum("kick", now, 0.82, true);
+      if (stepInBar === 2 || stepInBar === 6) this._playPunkBackroomsDrum("snare", now, 0.72, true);
+      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.65, true);
     } else {
       // Signature EXT3 "John Williams Punk March" (Lobby / Office / Arcade!)
-      this._playPunkPowerChord(rootHz, now, 0.18, stepInBar % 2 === 0 ? 0.072 : 0.044, stepInBar % 2 === 1);
-      if (stepInBar === 0 || stepInBar === 4) this._playPunkBackroomsDrum(stepInBar === 0 ? "timpani" : "kick", now, 0.92);
-      if (stepInBar === 2 || stepInBar === 6) this._playPunkBackroomsDrum("snare", now, 0.82);
-      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.68);
-      if (this.stepIdx % 16 === 14) this._playPunkBackroomsDrum("ghost_glass", now, 0.75);
+      this._playPunkPowerChord(rootHz, now, 0.18, stepInBar % 2 === 0 ? 0.072 : 0.044, stepInBar % 2 === 1, true);
+      if (stepInBar === 0 || stepInBar === 4) this._playPunkBackroomsDrum(stepInBar === 0 ? "timpani" : "kick", now, 0.92, true);
+      if (stepInBar === 2 || stepInBar === 6) this._playPunkBackroomsDrum("snare", now, 0.82, true);
+      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.68, true);
+      if (this.stepIdx % 16 === 14) this._playPunkBackroomsDrum("ghost_glass", now, 0.75, true);
     }
 
     // 2) HEROIC-EERIE JOHN WILLIAMS BRASS LEITMOTIF!
@@ -1233,7 +1312,7 @@ export class LiminalAudio {
     const baseFreq = prof.scale[patVal % prof.scale.length] * this.pitchShift;
     const dur = Math.min(0.85, (prof.stepMs / 1000) * 2.15);
     const vel = 0.82 + Math.random() * 0.24;
-    this._playWilliamsBrass(baseFreq, now, dur, prof.leadGain * vel, prof.grit ?? 0.65);
+    this._playWilliamsBrass(baseFreq, now, dur, prof.leadGain * vel, prof.grit ?? 0.65, true);
   }
 
   // --- Rich Layered Foley SFX ---
@@ -1245,7 +1324,7 @@ export class LiminalAudio {
     this.lastStepAt = now;
 
     if (inWater) {
-      // Layered wet splash noise + rising water bubble pop!
+      // Layered wet puddle splash + rising water bubble pop + tiled-room echoing splash tail!
       const src = this.ctx.createBufferSource();
       src.buffer = this.pinkBuf;
       const bp = this.ctx.createBiquadFilter();
@@ -1253,28 +1332,32 @@ export class LiminalAudio {
       bp.frequency.setValueAtTime(1100 + Math.random() * 450, now);
       bp.Q.value = 1.6;
       const ng = this.ctx.createGain();
-      ng.gain.setValueAtTime(0.11, now);
+      ng.gain.setValueAtTime(0.115, now);
       ng.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
       src.connect(bp);
       bp.connect(ng);
       ng.connect(this.master);
       ng.connect(this.reverb);
+      if (this.waterEchoBus) ng.connect(this.waterEchoBus);
+      if (this.inSilo && this.siloEchoBus) ng.connect(this.siloEchoBus);
       src.start(now, Math.random() * 2, 0.15);
 
       const pop = this.ctx.createOscillator();
       const pg = this.ctx.createGain();
       pop.type = "sine";
-      const bf = (320 + Math.random() * 180) * scalePitch;
+      const bf = (340 + Math.random() * 190) * scalePitch;
       pop.frequency.setValueAtTime(bf, now);
-      pop.frequency.exponentialRampToValueAtTime(bf * 1.9, now + 0.065);
-      pg.gain.setValueAtTime(0.05, now);
-      pg.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      pop.frequency.exponentialRampToValueAtTime(bf * 2.0, now + 0.068);
+      pg.gain.setValueAtTime(0.055, now);
+      pg.gain.exponentialRampToValueAtTime(0.001, now + 0.078);
       pop.connect(pg);
       pg.connect(this.reverb);
+      if (this.waterEchoBus) pg.connect(this.waterEchoBus);
+      if (this.inSilo && this.siloEchoBus) pg.connect(this.siloEchoBus);
       pop.start(now);
-      pop.stop(now + 0.08);
+      pop.stop(now + 0.082);
     } else {
-      // Tactile shoe-on-carpet / stone foley (soft brown-noise brush + muffled sole thud!)
+      // Tactile shoe-on-carpet / stone foley (soft brown-noise brush + muffled sole thud; echoes in Silo shafts!)
       const src = this.ctx.createBufferSource();
       src.buffer = this.brownBuf;
       const lp = this.ctx.createBiquadFilter();
@@ -1287,6 +1370,7 @@ export class LiminalAudio {
       src.connect(lp);
       lp.connect(ng);
       ng.connect(this.master);
+      if (this.inSilo && this.siloEchoBus) ng.connect(this.siloEchoBus);
       src.start(now, Math.random() * 2, 0.085);
 
       const thud = this.ctx.createOscillator();
@@ -1298,6 +1382,7 @@ export class LiminalAudio {
       tg.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
       thud.connect(tg);
       tg.connect(this.master);
+      if (this.inSilo && this.siloEchoBus) tg.connect(this.siloEchoBus);
       thud.start(now);
       thud.stop(now + 0.06);
     }
@@ -1368,6 +1453,7 @@ export class LiminalAudio {
   playPulse() {
     if (!this.started || this.muted) return;
     const now = this.ctx.currentTime;
+    this._duckMusic(0.68, 0.18);
     // Grimy Punk Power-Chord CHUG + Orchestral Timpani Thump + CRT Magnetic Zap!
     this._playPunkBackroomsDrum("timpani", now, 1.15);
     this._playPunkPowerChord(110.0 * this.pitchShift, now, 0.20, 0.11, false);
@@ -1383,6 +1469,7 @@ export class LiminalAudio {
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
       o.connect(g);
       g.connect(this.fuzzBus || this.master);
+      if (this.inSilo && this.siloEchoBus) g.connect(this.siloEchoBus);
       o.start(now);
       o.stop(now + 0.28);
     });
@@ -1672,6 +1759,7 @@ export class LiminalAudio {
     if (!this.started || this.muted) return;
     const now = this.ctx.currentTime;
     if (isTape) {
+      this._duckMusic(0.50, 0.52);
       // Heroic 4-note John Williams Brass Fanfare + tactile VCR cassette KA-CHUNK!
       this._playPunkBackroomsDrum("snare", now, 0.65);
       const fanfare = [392.0, 587.33, 659.25, 783.99];
@@ -1805,6 +1893,7 @@ export class LiminalAudio {
     osc.connect(gain);
     gain.connect(this.master);
     gain.connect(this.reverb);
+    if (this.inSilo && this.siloEchoBus) gain.connect(this.siloEchoBus);
     osc.start(now);
     osc.stop(now + 0.2);
 
@@ -1857,6 +1946,7 @@ export class LiminalAudio {
       g.gain.setValueAtTime(idx === 0 ? 0.055 : 0.028, now);
       g.gain.exponentialRampToValueAtTime(0.0008, now + 0.068);
       o.connect(g); g.connect(this.master); g.connect(this.reverb);
+      if (this.siloEchoBus) g.connect(this.siloEchoBus);
       o.start(now); o.stop(now + 0.075);
     });
     // Layer 2: Soft rubber-boot impact on catwalk plate
@@ -1894,6 +1984,7 @@ export class LiminalAudio {
     tg.gain.setValueAtTime(0.16 * power, now);
     tg.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
     thud.connect(tg); tg.connect(this.master); tg.connect(this.reverb);
+    if (this.siloEchoBus) tg.connect(this.siloEchoBus);
     thud.start(now); thud.stop(now + 0.12);
 
     const clank = this.ctx.createOscillator();
@@ -1904,6 +1995,7 @@ export class LiminalAudio {
     cg.gain.setValueAtTime(0.075 * power, now);
     cg.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
     clank.connect(cg); cg.connect(this.master); cg.connect(this.reverb);
+    if (this.siloEchoBus) cg.connect(this.siloEchoBus);
     clank.start(now); clank.stop(now + 0.11);
   }
 
@@ -1924,6 +2016,7 @@ export class LiminalAudio {
     osc.connect(gain);
     gain.connect(this.master);
     gain.connect(this.reverb);
+    if (this.siloEchoBus) gain.connect(this.siloEchoBus);
     osc.start(now);
     osc.stop(now + 0.075);
 
@@ -1935,6 +2028,7 @@ export class LiminalAudio {
     pg.gain.setValueAtTime(0.032, now);
     pg.gain.exponentialRampToValueAtTime(0.0008, now + 0.045);
     ping.connect(pg); pg.connect(this.reverb);
+    if (this.siloEchoBus) pg.connect(this.siloEchoBus);
     ping.start(now); ping.stop(now + 0.05);
   }
 
@@ -2306,24 +2400,55 @@ export class LiminalAudio {
     });
   }
 
-  playRubberDuck() {
+  playRubberDuck(variant = "squeak") {
     if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
-    const o = this.ctx.createOscillator();
-    const bp = this.ctx.createBiquadFilter();
-    const g = this.ctx.createGain();
-    o.type = "sawtooth";
-    o.frequency.setValueAtTime(620, now);
-    o.frequency.exponentialRampToValueAtTime(1180, now + 0.055);
-    o.frequency.exponentialRampToValueAtTime(740, now + 0.13);
-    bp.type = "bandpass";
-    bp.frequency.value = 1400;
-    bp.Q.value = 4.2;
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.22, now + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-    o.connect(bp); bp.connect(g); g.connect(this.master); g.connect(this.reverb);
-    o.start(now); o.stop(now + 0.16);
+    if (variant !== "idle") this._duckMusic(0.76, 0.14);
+    // Tiny, delicate, quiet rubber-ducky squeaks ("squeak", "bounce", "idle", "pop")!
+    const jitter = 0.94 + Math.random() * 0.12;
+    const cfg = variant === "idle"
+      ? { notes: [[1240, 1540, 1320, 0.055, 0.028]], air: 0.010 }
+      : variant === "bounce"
+        ? { notes: [[1380, 1780, 1460, 0.062, 0.040]], air: 0.014 }
+        : variant === "pop"
+          ? { notes: [[1480, 2120, 960, 0.075, 0.052]], air: 0.024 }
+          : { notes: [[1180, 1680, 1340, 0.068, 0.058], [1340, 1860, 1420, 0.052, 0.038]], air: 0.018 };
+
+    cfg.notes.forEach(([f0, fPeak, fEnd, dur, vol], idx) => {
+      const t0 = now + idx * 0.068;
+      const o = this.ctx.createOscillator();
+      const bp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(f0 * jitter, t0);
+      o.frequency.exponentialRampToValueAtTime(fPeak * jitter, t0 + dur * 0.42);
+      o.frequency.exponentialRampToValueAtTime(fEnd * jitter, t0 + dur);
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(1650 * jitter, t0);
+      bp.Q.value = 3.2;
+      g.gain.setValueAtTime(0.0008, t0);
+      g.gain.linearRampToValueAtTime(vol, t0 + 0.010);
+      g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur + 0.015);
+      o.connect(bp); bp.connect(g);
+      g.connect(this.master);
+      if (this.inSilo && this.siloEchoBus) g.connect(this.siloEchoBus);
+      o.start(t0); o.stop(t0 + dur + 0.025);
+    });
+
+    // Tiny breathy rubber air-valve puff!
+    if (this.pinkBuf) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.pinkBuf;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = "bandpass";
+      hp.frequency.setValueAtTime(2800, now);
+      hp.Q.value = 2.4;
+      const ag = this.ctx.createGain();
+      ag.gain.setValueAtTime(cfg.air, now);
+      ag.gain.exponentialRampToValueAtTime(0.0006, now + 0.055);
+      src.connect(hp); hp.connect(ag); ag.connect(this.master);
+      src.start(now, Math.random() * 1.5, 0.065);
+    }
   }
 
   playGhostReveal() {
@@ -3574,6 +3699,7 @@ export class LiminalAudio {
   playRoomClearFanfare() {
     if (!this.started || this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
+    this._duckMusic(0.52, 0.48);
     // Triumphant 4-note Grimy John Williams Punk Victory Fanfare!
     this._playPunkBackroomsDrum("timpani", now, 1.1);
     this._playPunkPowerChord(110.0, now + 0.19, 0.42, 0.10, false);
@@ -3585,6 +3711,7 @@ export class LiminalAudio {
   playPrimeTimeHype() {
     if (!this.started || this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
+    this._duckMusic(0.48, 0.55);
     // Explosive IMPERIAL-PUNK OVERDRIVE Brass & Fuzz Power-Chord Blast!
     this._playPunkBackroomsDrum("timpani", now, 1.3);
     this._playPunkBackroomsDrum("snare", now + 0.06, 1.2);

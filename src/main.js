@@ -5387,21 +5387,28 @@ function update(dt) {
         if (toy.honkCd <= 0) {
           toy.honkCd = 0.55;
           toy.squeaksLeft -= 1;
-          audio.playRubberDuck();
+          audio.playRubberDuck(toy.squeaksLeft <= 0 ? "pop" : "squeak");
           spawnPopup(toy.x, toy.y - 10, toy.squeaksLeft <= 0 ? "POP! 🦆" : "SQUEAK!", "#ffea48");
+        }
+      } else if (toy.lureTimer > 0) {
+        // Gentle tiny decoy chirps while Ducky is actively distracting monsters!
+        toy.idleChirpCd = (toy.idleChirpCd ?? 1.4) - dt;
+        if (toy.idleChirpCd <= 0) {
+          toy.idleChirpCd = 2.0 + Math.random() * 1.1;
+          audio.playRubberDuck("idle");
         }
       }
       const nx = toy.x + (toy.vx || 0) * dt;
       const ny = toy.y + (toy.vy || 0) * dt;
       if (nx < 16 || nx > ROOM_W - 16 || isSolidTile(room, nx, toy.y)) {
         toy.vx = -(toy.vx || 0) * 0.82;
-        if (toy.honkCd <= 0) { toy.honkCd = 0.45; audio.playRubberDuck(); }
+        if (toy.honkCd <= 0) { toy.honkCd = 0.45; audio.playRubberDuck("bounce"); }
       } else {
         toy.x = nx;
       }
       if (ny < 16 || ny > ROOM_H - 16 || isSolidTile(room, toy.x, ny)) {
         toy.vy = -(toy.vy || 0) * 0.82;
-        if (toy.honkCd <= 0) { toy.honkCd = 0.45; audio.playRubberDuck(); }
+        if (toy.honkCd <= 0) { toy.honkCd = 0.45; audio.playRubberDuck("bounce"); }
       } else {
         toy.y = ny;
       }
@@ -5409,6 +5416,7 @@ function update(dt) {
       toy.vy = (toy.vy || 0) * Math.pow(0.95, dt * 60);
       // Pop temporary decoy duck once its squeaks or lifespan run out!
       if (toy.squeaksLeft <= 0 || (typeof toy.maxLife === "number" && toy.maxLife <= 0)) {
+        if (toy.squeaksLeft > 0) audio.playRubberDuck("pop");
         spawnParticles(toy.x, toy.y, ["#ffea48", "#ff9848", "#ffffff"], 14, 68);
         room.toys.splice(ti, 1);
         continue;
@@ -5421,7 +5429,7 @@ function update(dt) {
             en.hitFlash = 0.28;
             toy.vx = -toy.vx * 0.8;
             toy.vy = -toy.vy * 0.8;
-            audio.playRubberDuck();
+            audio.playRubberDuck("squeak");
             spawnPopup(en.x, en.y - 12, "QUACK BONK!", "#ffea48");
             if (en.hp <= 0) { addCombo(1, en.x, en.y); awardTokens(1, en.x, en.y); }
           }

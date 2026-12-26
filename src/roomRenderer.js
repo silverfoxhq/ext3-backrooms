@@ -20,11 +20,19 @@ export const ROOM_OY = 40;
 export const ROOM_W = ROOM_COLS * TILE_SIZE; // 312
 export const ROOM_H = ROOM_ROWS * TILE_SIZE; // 216
 
-// Offscreen canvas for smooth subtractive darkness + crank flashlight beam mask
+// Offscreen 2x HD canvas for smooth subtractive darkness + crank flashlight beam mask
+const DARK_HD = 2;
 const darkCanvas = document.createElement("canvas");
-darkCanvas.width = BASE_W;
-darkCanvas.height = BASE_H;
+darkCanvas.width = BASE_W * DARK_HD;
+darkCanvas.height = BASE_H * DARK_HD;
 const darkCtx = darkCanvas.getContext("2d");
+
+// Logical-size helpers for 3x supersampled HD sprites!
+function spW(sp) { return sp.logicalW || sp.width; }
+function spH(sp) { return sp.logicalH || sp.height; }
+function drawSp(ctx, sp, x, y) {
+  ctx.drawImage(sp, x, y, sp.logicalW || sp.width, sp.logicalH || sp.height);
+}
 
 export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, offsetY = 0) {
   if (room.mode === "sidescroll") {
@@ -110,7 +118,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         drawList.push({ y: wy + TILE_SIZE, fn: () => drawGlitchBlock(ctx, wx, wy, time) });
       } else if (t === TILE.PALM) {
         const sp = sprites.get("palm", time, 5.5);
-        drawList.push({ y: wy + TILE_SIZE, fn: () => ctx.drawImage(sp, Math.round(wx - 6), Math.round(wy - 14)) });
+        drawList.push({ y: wy + TILE_SIZE, fn: () => drawSp(ctx, sp, Math.round(wx - 6), Math.round(wy - 14)) });
       } else if (t === TILE.CORAL) {
         const sp = sprites.get("coral", time, 5.5);
         drawList.push({
@@ -121,7 +129,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
             g.addColorStop(1, "rgba(72, 232, 255, 0)");
             ctx.fillStyle = g;
             ctx.fillRect(wx - 10, wy - 10, 44, 44);
-            ctx.drawImage(sp, Math.round(wx - 3), Math.round(wy - 5));
+            drawSp(ctx, sp, Math.round(wx - 3), Math.round(wy - 5));
           },
         });
       }
@@ -146,9 +154,9 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         if (isFast) {
           ctx.translate(Math.round(fx), Math.round(fy));
           ctx.rotate((time * (f.spin || 8)) % (Math.PI * 2));
-          ctx.drawImage(sp, Math.round(-sp.width / 2), Math.round(-sp.height + 10));
+          drawSp(ctx, sp, Math.round(-spW(sp) / 2), Math.round(-spH(sp) + 10));
         } else {
-          ctx.drawImage(sp, Math.round(fx - sp.width / 2 + shake), Math.round(fy - sp.height + 10));
+          drawSp(ctx, sp, Math.round(fx - spW(sp) / 2 + shake), Math.round(fy - spH(sp) + 10));
         }
         ctx.restore();
         // Tiny directional slide cue when moving or about to shift
@@ -157,7 +165,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
           ctx.textAlign = "center";
           ctx.fillStyle = "#ffe87a";
           const arrow = f.axis === "x" ? (f.dir > 0 ? "→" : "←") : (f.dir > 0 ? "↓" : "↑");
-          ctx.fillText(arrow, Math.round(fx), Math.round(fy - sp.height + 9));
+          ctx.fillText(arrow, Math.round(fx), Math.round(fy - spH(sp) + 9));
         }
       },
     });
@@ -176,7 +184,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         glow.addColorStop(1, "rgba(68, 236, 255, 0)");
         ctx.fillStyle = glow;
         ctx.fillRect(gx - 30, gy - 34, 60, 60);
-        ctx.drawImage(sp, Math.round(gx - 15), Math.round(gy - 22));
+        drawSp(ctx, sp, Math.round(gx - spW(sp) / 2), Math.round(gy - spH(sp) + 8));
         if (state && Math.hypot(state.player.x - t.x, state.player.y - t.y) < 36) {
           ctx.fillStyle = "#ffdd78";
           ctx.font = "bold 8px monospace";
@@ -209,7 +217,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         glow.addColorStop(1, "rgba(255, 130, 170, 0)");
         ctx.fillStyle = glow;
         ctx.fillRect(rx - 24, ry - 28, 48, 48);
-        ctx.drawImage(sp, Math.round(rx - sp.width / 2), Math.round(ry - sp.height + 9));
+        drawSp(ctx, sp, Math.round(rx - spW(sp) / 2), Math.round(ry - spH(sp) + 9));
 
         const close = state && Math.hypot(state.player.x - rd.x, state.player.y - rd.y) < 48;
         ctx.font = "bold 7px monospace";
@@ -484,7 +492,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         glow.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = glow;
         ctx.fillRect(px - 24, py - 28, 48, 48);
-        ctx.drawImage(sp, Math.round(px - sp.width / 2), Math.round(py - sp.height / 2 - 2 + bob));
+        drawSp(ctx, sp, Math.round(px - spW(sp) / 2), Math.round(py - spH(sp) / 2 - 2 + bob));
 
         // Crisp mini tag so every pickup is instantly recognizable (spoiler-free before Level 03!)
         ctx.font = "bold 6px monospace";
@@ -550,7 +558,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         ctx.save();
         if (e.hitFlash > 0) ctx.filter = "brightness(2.4) saturate(1.8)";
         else if (e.blindTimer > 0) ctx.filter = "brightness(1.8) contrast(0.9)";
-        ctx.drawImage(sp, Math.round(ex - sp.width / 2), Math.round(ey - sp.height + 10 + bob));
+        drawSp(ctx, sp, Math.round(ex - spW(sp) / 2), Math.round(ey - spH(sp) + 10 + bob));
         ctx.restore();
 
         // Comic flashlight blind recoil bubble or "!" alert + tiny HP bar when damaged!
@@ -560,19 +568,19 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
           ctx.textAlign = "center";
           const sw = ctx.measureText(shout).width + 6;
           ctx.fillStyle = "rgba(10, 8, 22, 0.82)";
-          ctx.fillRect(Math.round(ex - sw / 2), Math.round(ey - sp.height + bob - 1), Math.round(sw), 8.5);
+          ctx.fillRect(Math.round(ex - sw / 2), Math.round(ey - spH(sp) + bob - 1), Math.round(sw), 8.5);
           ctx.fillStyle = "#fff69a";
-          ctx.fillText(shout, Math.round(ex), Math.round(ey - sp.height + 5.5 + bob));
+          ctx.fillText(shout, Math.round(ex), Math.round(ey - spH(sp) + 5.5 + bob));
         } else if (e.awake) {
           ctx.font = "bold 8px monospace";
           ctx.textAlign = "center";
           ctx.fillStyle = "#ff3b48";
-          ctx.fillText("!", Math.round(ex), Math.round(ey - sp.height + 8 + bob));
+          ctx.fillText("!", Math.round(ex), Math.round(ey - spH(sp) + 8 + bob));
         } else {
           ctx.font = "bold 6px monospace";
           ctx.textAlign = "center";
           ctx.fillStyle = "#9ad4ff";
-          ctx.fillText("zzz", Math.round(ex), Math.round(ey - sp.height + 8));
+          ctx.fillText("zzz", Math.round(ex), Math.round(ey - spH(sp) + 8));
         }
         if (e.hp < e.maxHp) {
           const bw = e.maxHp * 5;
@@ -622,7 +630,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
 
         ctx.save();
         if (ax.hitFlash > 0) ctx.filter = "brightness(2.2) contrast(1.4)";
-        ctx.drawImage(sp, Math.round(sx - sp.width / 2), Math.round(sy - sp.height + 14 + loom));
+        drawSp(ctx, sp, Math.round(sx - spW(sp) / 2), Math.round(sy - spH(sp) + 14 + loom));
         ctx.restore();
 
         // Crisp floating Big Bad name badge right overhead!
@@ -631,9 +639,9 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         ctx.textAlign = "center";
         const tw = ctx.measureText(tag).width + 8;
         ctx.fillStyle = "rgba(10, 4, 14, 0.82)";
-        ctx.fillRect(Math.round(sx - tw / 2), Math.round(sy - sp.height + 4 + loom), Math.round(tw), 8.5);
+        ctx.fillRect(Math.round(sx - tw / 2), Math.round(sy - spH(sp) + 4 + loom), Math.round(tw), 8.5);
         ctx.fillStyle = ax.ringColor || "#ff4458";
-        ctx.fillText(tag, Math.round(sx), Math.round(sy - sp.height + 10.2 + loom));
+        ctx.fillText(tag, Math.round(sx), Math.round(sy - spH(sp) + 10.2 + loom));
       },
     });
   }
@@ -655,7 +663,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
       ctx.save();
       ctx.globalAlpha = tr.alpha * 0.52;
       const sp = sprites.get(tr.spriteKey, time, 6);
-      ctx.drawImage(sp, Math.round(ROOM_OX + tr.x - sp.width / 2 - 2), Math.round(ROOM_OY + tr.y - sp.height + 10));
+      drawSp(ctx, sp, Math.round(ROOM_OX + tr.x - spW(sp) / 2 - 2), Math.round(ROOM_OY + tr.y - spH(sp) + 10));
       ctx.restore();
     }
 
@@ -673,7 +681,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
           ctx.beginPath(); ctx.ellipse(ex, ey + 4, 10 + Math.sin(time * 8) * 1.5, 4.5, 0, 0, Math.PI * 2); ctx.stroke();
           ctx.globalAlpha = 0.55 + 0.15 * Math.sin(time * 12);
           const sp = sprites.get(te.spriteKey || "playerDown", time, 6);
-          ctx.drawImage(sp, Math.round(ex - sp.width / 2), Math.round(ey - sp.height + 10));
+          drawSp(ctx, sp, Math.round(ex - spW(sp) / 2), Math.round(ey - spH(sp) + 10));
           ctx.font = "bold 5.5px monospace";
           ctx.textAlign = "center";
           ctx.fillStyle = "#8cf8ff";
@@ -724,7 +732,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
           ctx.globalAlpha = 0.26;
           ctx.translate(Math.round(px), Math.round(py + 12));
           ctx.scale(1, -0.52);
-          ctx.drawImage(sp, Math.round(-sp.width / 2 + Math.sin(time * 8) * 1.1), Math.round(-sp.height + 10));
+          drawSp(ctx, sp, Math.round(-spW(sp) / 2 + Math.sin(time * 8) * 1.1), Math.round(-spH(sp) + 10));
           ctx.restore();
         }
 
@@ -737,9 +745,9 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         if (Math.abs(pScale - 1.0) > 0.02) {
           ctx.translate(Math.round(px), Math.round(py + 10));
           ctx.scale(pScale, pScale);
-          ctx.drawImage(sp, Math.round(-sp.width / 2), Math.round(-sp.height + walkBob));
+          drawSp(ctx, sp, Math.round(-spW(sp) / 2), Math.round(-spH(sp) + walkBob));
         } else {
-          ctx.drawImage(sp, Math.round(px - sp.width / 2), Math.round(py - sp.height + 10 + walkBob));
+          drawSp(ctx, sp, Math.round(px - spW(sp) / 2), Math.round(py - spH(sp) + 10 + walkBob));
         }
         ctx.filter = "none";
         if (state.bubbleShieldReady) {
@@ -1007,6 +1015,7 @@ function drawLightingAndFlashlight(ctx, room, pal, theme, state, time) {
     pl.dir === "left" ? Math.PI : 0;
 
   if (baseDark > 0.05) {
+    darkCtx.setTransform(DARK_HD, 0, 0, DARK_HD, 0, 0);
     darkCtx.globalCompositeOperation = "source-over";
     darkCtx.clearRect(0, 0, BASE_W, BASE_H);
     darkCtx.fillStyle = `rgba(4, 4, 12, ${baseDark})`;
@@ -1162,7 +1171,7 @@ function drawLightingAndFlashlight(ctx, room, pal, theme, state, time) {
     if (room.doors.W) punchDoor(ROOM_OX, midY);
     if (room.doors.E) punchDoor(ROOM_OX + ROOM_W, midY);
 
-    ctx.drawImage(darkCanvas, 0, 0);
+    ctx.drawImage(darkCanvas, 0, 0, BASE_W, BASE_H);
   }
 
   // Visible warm flashlight cone haze scaling smoothly with LIGHT skill tree + crank brightness!
@@ -1236,7 +1245,7 @@ function drawPoodleCompanion(ctx, dx, dy, dog, sprites, time, room = null, floor
     ctx.beginPath();
     ctx.rect(dx - 16, dy - 26, 32, 26);
     ctx.clip();
-    ctx.drawImage(sp, Math.round(dx - sp.width / 2), Math.round(dy - sp.height + 14 + hop));
+    drawSp(ctx, sp, Math.round(dx - spW(sp) / 2), Math.round(dy - spH(sp) + 14 + hop));
     ctx.restore();
     ctx.strokeStyle = "rgba(186, 252, 255, 0.88)";
     ctx.lineWidth = 1.2;
@@ -1244,7 +1253,7 @@ function drawPoodleCompanion(ctx, dx, dy, dog, sprites, time, room = null, floor
     ctx.ellipse(dx, dy + 1, 9 + Math.sin(time * 10) * 1.8, 3.6, 0, 0, Math.PI * 2);
     ctx.stroke();
   } else {
-    ctx.drawImage(sp, Math.round(dx - sp.width / 2), Math.round(dy - sp.height + 9 + hop));
+    drawSp(ctx, sp, Math.round(dx - spW(sp) / 2), Math.round(dy - spH(sp) + 9 + hop));
   }
 
   // Adorable Floor-Themed Pixel Hat / Accessory perched right on the Poodle's head!
@@ -2012,7 +2021,7 @@ function renderSideScrollSiloLayer(ctx, room, time, sprites, state, offsetX = 0,
     g.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = g;
     ctx.fillRect(px - 24, py - 26, 48, 48);
-    ctx.drawImage(sp, Math.round(px - sp.width / 2), Math.round(py - sp.height / 2 + bob));
+    drawSp(ctx, sp, Math.round(px - spW(sp) / 2), Math.round(py - spH(sp) / 2 + bob));
     ctx.font = "bold 6px monospace";
     ctx.textAlign = "center";
     const rescuedPup = !!(state && state.dog && state.dog.rescued);
@@ -2033,12 +2042,12 @@ function renderSideScrollSiloLayer(ctx, room, time, sprites, state, offsetX = 0,
     ctx.save();
     if (e.hitFlash > 0) ctx.filter = "brightness(2.4)";
     else if (e.blindTimer > 0) ctx.filter = "brightness(1.8)";
-    ctx.drawImage(sp, Math.round(ex - sp.width / 2), Math.round(ey - sp.height + 10));
+    drawSp(ctx, sp, Math.round(ex - spW(sp) / 2), Math.round(ey - spH(sp) + 10));
     ctx.restore();
     ctx.font = "bold 7px monospace";
     ctx.textAlign = "center";
     ctx.fillStyle = e.blindTimer > 0 ? "#fff69a" : "#ff4458";
-    ctx.fillText(e.blindTimer > 0 ? "HISSS!" : "!", Math.round(ex), Math.round(ey - sp.height + 8));
+    ctx.fillText(e.blindTimer > 0 ? "HISSS!" : "!", Math.round(ex), Math.round(ey - spH(sp) + 8));
   }
 
   // Rescued Poodle Companion in Side-View Silo!
@@ -2055,7 +2064,7 @@ function renderSideScrollSiloLayer(ctx, room, time, sprites, state, offsetX = 0,
       ctx.save();
       ctx.globalAlpha = tr.alpha * 0.52;
       const tsp = sprites.get(tr.spriteKey, time, 6);
-      ctx.drawImage(tsp, Math.round(ROOM_OX + tr.x - tsp.width / 2), Math.round(ROOM_OY + tr.y - tsp.height + 9));
+      drawSp(ctx, tsp, Math.round(ROOM_OX + tr.x - spW(tsp) / 2), Math.round(ROOM_OY + tr.y - spH(tsp) + 9));
       ctx.restore();
     }
     const spriteKey = pl.onLadder ? "playerUp" : (pl.dir === "left" ? "playerLeft" : "playerRight");
@@ -2081,7 +2090,7 @@ function renderSideScrollSiloLayer(ctx, room, time, sprites, state, offsetX = 0,
 
     ctx.save();
     if (pl.invuln > 0 && Math.floor(time * 18) % 2 === 0) ctx.globalAlpha = 0.45;
-    ctx.drawImage(sp, Math.round(px - sp.width / 2), Math.round(py - sp.height + 9 + bob));
+    drawSp(ctx, sp, Math.round(px - spW(sp) / 2), Math.round(py - spH(sp) + 9 + bob));
     ctx.restore();
 
     for (const pw of state.pulses) {
@@ -2242,11 +2251,33 @@ function drawWalls(ctx, room, pal, theme, time, floorStyle = "carpet") {
     }
   }
 
-  // Baseboard trim
+  // Baseboard trim with sculpted upper molding highlight & deep floor contact shadow
   ctx.fillStyle = pal.wallTrim;
-  ctx.fillRect(ROOM_OX - 2, ROOM_OY - 4, ROOM_W + 4, 4);
+  ctx.fillRect(ROOM_OX - 2, ROOM_OY - 4.5, ROOM_W + 4, 4.5);
   ctx.fillRect(ROOM_OX - 4, ROOM_OY - 4, 4, ROOM_H + 6);
   ctx.fillRect(ROOM_OX + ROOM_W, ROOM_OY - 4, 4, ROOM_H + 6);
+  ctx.fillStyle = "rgba(255, 252, 232, 0.24)";
+  ctx.fillRect(ROOM_OX - 2, ROOM_OY - 4.5, ROOM_W + 4, 1);
+  ctx.fillStyle = "rgba(6, 5, 14, 0.45)";
+  ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, 2);
+
+  // Subtle architectural pilasters & recessed glowing ceiling fixture strips!
+  for (const px of [ROOM_OX + 58, ROOM_OX + ROOM_W - 58]) {
+    ctx.fillStyle = "rgba(0, 0, 0, 0.16)";
+    ctx.fillRect(px - 3, 18, 6, ROOM_OY - 22);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+    ctx.fillRect(px - 2.2, 18, 1.4, ROOM_OY - 22);
+  }
+  const topFixtureFlk = Math.sin(time * 21 + room.gx * 3.1) > 0.94 ? 0.45 : 1.0;
+  for (const fx of [ROOM_OX + 94, ROOM_OX + ROOM_W - 126]) {
+    ctx.fillStyle = `rgba(255, 248, 206, ${0.42 * topFixtureFlk})`;
+    ctx.fillRect(fx, 11.5, 32, 3.2);
+    const hg = ctx.createRadialGradient(fx + 16, 16, 2, fx + 16, 24, 34);
+    hg.addColorStop(0, `rgba(255, 246, 198, ${0.24 * topFixtureFlk})`);
+    hg.addColorStop(1, "rgba(255, 246, 198, 0)");
+    ctx.fillStyle = hg;
+    ctx.fillRect(fx - 18, 12, 68, 36);
+  }
 
   // Ceiling vents on Lobby / Poolrooms / Office / Pipes
   if (theme === THEME_FAMILIES.LOBBY || theme === THEME_FAMILIES.POOLROOMS || theme === THEME_FAMILIES.OFFICE || theme === THEME_FAMILIES.PIPES) {
@@ -2668,7 +2699,7 @@ function drawExitPortal(ctx, x, y, ep, sprites, state, time) {
   // Draw the retro Trinitron Exit CRT TV + stacked VCR Deck sprite!
   const tvKey = `exitTV${Math.min(3, inserted)}`;
   const sp = sprites.get(tvKey, time, ritual ? 11 : 6.5);
-  ctx.drawImage(sp, Math.round(x - sp.width / 2), Math.round(y - sp.height + 16));
+  drawSp(ctx, sp, Math.round(x - spW(sp) / 2), Math.round(y - spH(sp) + 16));
 
   // Clear floating VHS prompt directly above the Exit CRT TV!
   ctx.font = "bold 7px monospace";
@@ -4226,24 +4257,64 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
   const drawHouse = (hx, hy, roofCol, wallCol, isBurning = false) => {
     const x = ROOM_OX + hx;
     const y = ROOM_OY + hy;
-    ctx.fillStyle = "rgba(8, 12, 10, 0.42)";
-    ctx.fillRect(x - 24, y + 6, 48, 8);
-    ctx.fillStyle = wallCol;
-    ctx.fillRect(x - 22, y - 14, 44, 24);
-    // Pitched suburban roof
-    ctx.fillStyle = roofCol;
+    // Soft grounded lawn shadow
+    ctx.fillStyle = "rgba(6, 10, 8, 0.48)";
     ctx.beginPath();
-    ctx.moveTo(x - 26, y - 14);
-    ctx.lineTo(x, y - 28);
-    ctx.lineTo(x + 26, y - 14);
+    ctx.ellipse(x, y + 10, 26, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Sculpted clapboard siding with bottom foundation shading
+    const wG = ctx.createLinearGradient(x - 22, y - 14, x - 22, y + 10);
+    wG.addColorStop(0, wallCol);
+    wG.addColorStop(1, "#8d8272");
+    ctx.fillStyle = wG;
+    ctx.strokeStyle = "#1a1618";
+    ctx.lineWidth = 1.1;
+    ctx.fillRect(x - 22, y - 14, 44, 24);
+    ctx.strokeRect(x - 22, y - 14, 44, 24);
+    // Horizontal clapboard grooves
+    ctx.fillStyle = "rgba(18, 14, 20, 0.14)";
+    for (let sy = y - 10; sy < y + 9; sy += 4) ctx.fillRect(x - 21.5, sy, 43, 1);
+    // Pitched shingled suburban roof with eaves & chimney
+    ctx.fillStyle = "#5c3b34";
+    ctx.fillRect(x + 10, y - 27, 6, 10);
+    const rG = ctx.createLinearGradient(x, y - 29, x, y - 13);
+    rG.addColorStop(0, roofCol);
+    rG.addColorStop(1, "#1e161c");
+    ctx.fillStyle = rG;
+    ctx.beginPath();
+    ctx.moveTo(x - 27, y - 13.5);
+    ctx.lineTo(x, y - 29);
+    ctx.lineTo(x + 27, y - 13.5);
     ctx.closePath();
     ctx.fill();
-    // Windows & front door
-    ctx.fillStyle = isBurning ? "#ff8828" : "#181d26";
-    ctx.fillRect(x - 16, y - 8, 9, 8);
-    ctx.fillRect(x + 7, y - 8, 9, 8);
-    ctx.fillStyle = "#4d3222";
-    ctx.fillRect(x - 4, y - 4, 8, 14);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 242, 210, 0.25)";
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x - 25, y - 14); ctx.lineTo(x, y - 28); ctx.lineTo(x + 25, y - 14);
+    ctx.stroke();
+    // Warm lit/burning paned windows + paneled front door & porch stoop!
+    const winCol = isBurning ? "#ff8e28" : "#ffe28a";
+    for (const wx of [x - 17, x + 8]) {
+      ctx.fillStyle = "#1c1822";
+      ctx.fillRect(wx - 1, y - 9, 11, 10);
+      ctx.fillStyle = winCol;
+      ctx.fillRect(wx, y - 8, 9, 8);
+      // Window mullions
+      ctx.fillStyle = "#2b2430";
+      ctx.fillRect(wx + 4, y - 8, 1, 8);
+      ctx.fillRect(wx, y - 4.5, 9, 1);
+    }
+    ctx.fillStyle = "#4d2f1e";
+    ctx.fillRect(x - 4.5, y - 4, 9, 14);
+    ctx.strokeStyle = "#f2e8d4";
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(x - 4.5, y - 4, 9, 14);
+    ctx.fillStyle = "#ffe866";
+    ctx.fillRect(x + 2, y + 2.5, 1.5, 1.5); // brass doorknob
+    // Concrete porch step
+    ctx.fillStyle = "#c8c2b4";
+    ctx.fillRect(x - 6, y + 9.5, 12, 2.5);
   };
 
   // 2D Anti-Overlap Speech Bubble Placer: guarantees bubbles NEVER overlap each other or cover characters!

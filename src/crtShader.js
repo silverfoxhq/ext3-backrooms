@@ -60,11 +60,11 @@ vec3 sampleJagged(vec2 uv, float blurAmt) {
   // Flip Y because Canvas2D origin is top-left
   vec2 fuv = vec2(uv.x, 1.0 - uv.y);
 
-  // Quantize UV partially so edges feel chunky & jagged, not sterile smooth
+  // Quantize UV gently in retro mode, stay razor-sharp in 2x HD-CRT mode!
   vec2 px = fuv * u_srcRes;
   vec2 snapped = (floor(px) + 0.5) / u_srcRes;
-  // Blend slight sub-pixel softness for analog blur
-  vec2 sampleUv = mix(snapped, fuv, clamp(blurAmt * 0.65, 0.05, 0.72));
+  float hdFactor = smoothstep(420.0, 640.0, u_srcRes.x);
+  vec2 sampleUv = mix(snapped, fuv, clamp(max(blurAmt * 0.65, hdFactor * 0.88), 0.05, 0.94));
 
   vec3 col = texture(u_tex, sampleUv).rgb;
   if (blurAmt > 0.02) {
@@ -187,10 +187,10 @@ void main() {
     col = mix(col, col * 0.45 + tearColor * 1.15, clamp(activeBand * 0.72, 0.0, 0.82));
   }
 
-  // Phosphor Bloom / Halation (wide warm/cyan glow around bright pixels)
+  // Phosphor Bloom / Halation (wide warm/cyan glow around bright pixels — consistent radius in HD-CRT!)
   if (u_bloom > 0.01) {
     vec2 fuv = vec2(dUv.x, 1.0 - dUv.y);
-    vec2 stepB = 3.2 / u_srcRes;
+    vec2 stepB = 3.2 / min(u_srcRes, vec2(420.0, 320.0));
     vec3 glow = vec3(0.0);
     glow += texture(u_tex, clamp(fuv + vec2( stepB.x,  0.0), 0.0, 1.0)).rgb;
     glow += texture(u_tex, clamp(fuv + vec2(-stepB.x,  0.0), 0.0, 1.0)).rgb;
@@ -221,8 +221,9 @@ void main() {
   float rib = 0.86 + 0.14 * sin(gl_FragCoord.x * 2.09439);
   col *= mix(vec3(1.0), mask * rib, u_maskStrength * 0.78);
 
-  // Horizontal CRT Scanlines locked to source vertical resolution
-  float scanWave = sin(uv.y * u_srcRes.y * 3.14159265 * 2.0);
+  // Horizontal CRT Scanlines locked to authentic 288-line Trinitron raster (no moire in 2x HD-CRT!)
+  float scanLines = min(u_srcRes.y, 288.0);
+  float scanWave = sin(uv.y * scanLines * 3.14159265 * 2.0);
   float scanDark = 1.0 - u_scanStrength * 0.36 * (0.5 - 0.5 * scanWave);
   // Brighter phosphors swell slightly and eat into scanlines (real CRT beam blooming)
   float luma = dot(col, vec3(0.299, 0.587, 0.114));

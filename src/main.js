@@ -95,28 +95,32 @@ const crt = new CRTPostProcessor(glCanvas);
 const audio = new LiminalAudio();
 const sprites = new SpriteBank();
 
+const HD_SCALE = 2;
 const RES_PRESETS = [
-  { w: 320, h: 240, label: "320×240" },
-  { w: 384, h: 288, label: "384×288" },
-  { w: 480, h: 360, label: "480×360" },
+  { w: 384, h: 288, label: "384×288 RETRO" },
+  { w: 768, h: 576, label: "768×576 HD-CRT" },
+  { w: 960, h: 720, label: "960×720 ULTRA" },
 ];
 const bufCanvas = document.createElement("canvas");
-bufCanvas.width = BASE_W;
-bufCanvas.height = BASE_H;
+bufCanvas.width = BASE_W * HD_SCALE;
+bufCanvas.height = BASE_H * HD_SCALE;
 const bufCtx = bufCanvas.getContext("2d");
-bufCtx.imageSmoothingEnabled = false;
+bufCtx.imageSmoothingEnabled = true;
+bufCtx.imageSmoothingQuality = "high";
 
 const outCanvas = document.createElement("canvas");
-outCanvas.width = BASE_W;
-outCanvas.height = BASE_H;
+outCanvas.width = BASE_W * HD_SCALE;
+outCanvas.height = BASE_H * HD_SCALE;
 const outCtx = outCanvas.getContext("2d");
-outCtx.imageSmoothingEnabled = false;
+outCtx.imageSmoothingEnabled = true;
+outCtx.imageSmoothingQuality = "high";
 
 const portCanvas = document.createElement("canvas");
-portCanvas.width = 192;
-portCanvas.height = 416;
+portCanvas.width = 240 * HD_SCALE;
+portCanvas.height = 520 * HD_SCALE;
 const portCtx = portCanvas.getContext("2d");
-portCtx.imageSmoothingEnabled = false;
+portCtx.imageSmoothingEnabled = true;
+portCtx.imageSmoothingQuality = "high";
 
 const portraitCam = { x: (BASE_W - 192) / 2 };
 
@@ -605,7 +609,7 @@ function restoreAutoResume() {
     state.dog.y = snap.dog.y;
   }
   state.exitWayfinderDir = computeExitWayfinderDir();
-  showSubtitle(`* RESUMED RUN — LV${String(snap.floorNum).padStart(2, "0")} (${state.currentRoom.id})\n  Exact room, tapes (${state.tapesCollected}/${state.totalTapes}), and gear restored!`, 4.8, false);
+  spawnPopup(state.player.x, state.player.y - 22, `RESUMED LV${String(snap.floorNum).padStart(2, "0")}`, "#7cf6ff");
   return true;
 }
 
@@ -3662,43 +3666,50 @@ function checkDoorTransitions() {
   const nextKey = `${nextRoom.gx},${nextRoom.gy}`;
   const activeApexList = state.dungeon.apexes || (state.dungeon.apex ? [state.dungeon.apex] : []);
   const apexHere = activeApexList.find((a) => a.roomKey === nextKey);
+  state.meta.seenRooms = state.meta.seenRooms || {};
+  const markRoomOnce = (tag) => {
+    if (nextRoom._bannerShown || state.meta.seenRooms[tag]) return false;
+    nextRoom._bannerShown = true;
+    state.meta.seenRooms[tag] = true;
+    saveMeta(state.meta);
+    return true;
+  };
   if (apexHere) {
     apexHere.announcedInRoom = true;
     apexHere.roarVisual = 0.7;
     audio.playApexDread(apexHere.kind);
     triggerHaptic("roar");
-    showSubtitle(apexHere.alert || "!! BIG BAD SPOTTED YOU — RUN !!", 4.5, false);
+    spawnPopup(pl.x, pl.y - 20, "!! DANGER — RUN !!", "#ff4868");
   } else if (nextRoom.specialRoom === "bright_oaks") {
     recordArchive("secrets", "bright_oaks");
     if (state.dog && state.dog.rescued) { state.dog.bubbleText = "FRENS!! ♥"; state.dog.bubbleTimer = 3.2; }
-    showSubtitle("BRIGHT OAKS BOULEVARD\nHead onto Route 399 on the right and walk DOWN to reach the Exit TV. (Psst — check the other doorway for a secret room!)", 6.8, true);
+    if (markRoomOnce("bright_oaks")) {
+      showSubtitle("BRIGHT OAKS BLVD — Route 399 right → Exit TV.", 4.2, false);
+    }
   } else if (nextRoom.specialRoom === "anime_shrine") {
     recordArchive("secrets", "anime_shrine");
     if (state.dog && state.dog.rescued) { state.dog.bubbleText = "KAWAII! ★"; state.dog.bubbleTimer = 3.2; }
     audio.playAnimeSparkle();
-    showSubtitle("SECRET ANIME DEN // EVA-01\nObnoxious neon waifu scrolls, a giant Evangelion cutout, and 'Cruel Angel's Thesis' echoing from nowhere!", 6.4, true);
+    if (markRoomOnce("anime_shrine")) {
+      showSubtitle("SECRET ANIME DEN // EVA-01", 3.6, false, "eva01");
+    }
   } else if (nextRoom.specialRoom === "navarre_beach") {
     recordArchive("secrets", "navarre_beach");
     if (state.dog && state.dog.rescued) { state.dog.bubbleText = "BEACH DAY! 🕶"; state.dog.bubbleTimer = 3.2; }
-    showSubtitle("NAVARRE BEACH, FL\nWhite sugar sand and clear emerald water! Swim underneath the concrete bridge to reach the Exit TV.", 6.8, true);
-  } else if (nextRoom.rescueDog && !nextRoom.rescueDog.rescued) {
+    if (markRoomOnce("navarre_beach")) {
+      showSubtitle("NAVARRE BEACH — Swim under the bridge → Exit TV.", 4.2, false);
+    }
+  } else if (nextRoom.rescueDog && !nextRoom.rescueDog.rescued && !nextRoom._bannerShown) {
+    nextRoom._bannerShown = true;
     audio.playDogWhimper();
-    showSubtitle("a tiny black-and-white miniature poodle is shivering here!\nwalk over and press [E] to pick up the little runt", 5.4);
-  } else if (nextRoom.mode === "sidescroll") {
-    showSubtitle("2D SIDE-VIEW SILO // [A/D] RUN • [W] JUMP & CLIMB LADDERS • [S] DOWN", 4.6);
-  } else if (prevMode === "sidescroll" && nextRoom.mode === "topdown") {
-    showSubtitle("OVERHEAD VIEW RESTORED", 2.4);
-  } else if (nextRoom.role === "exit" && state.tapesCollected < state.totalTapes) {
-    showSubtitle(`EXIT CRT TV // plug in ${state.totalTapes} VHS tapes to escape\n(you have ${state.tapesCollected}/${state.totalTapes} — press [E] at the VCR)`, 4.8);
-  } else if (nextRoom.role === "exit") {
-    showSubtitle("ALL 3 VHS TAPES READY!\nwalk to the EXIT CRT TV and press [E] to plug them in!", 5.0);
-  } else if (nextRoom.isDark) {
-    showSubtitle(
-      state.dog.rescued && state.dog.treats > 0
-        ? "blackout sector — hold [F] crank light or press [T] for pup light!"
-        : "blackout sector — hold [F] to crank & brighten light",
-      3.8
-    );
+    spawnPopup(nextRoom.rescueDog.x, nextRoom.rescueDog.y - 16, "RESCUE BISCUIT!", "#ff88c2");
+  } else if (nextRoom.mode === "sidescroll" && markRoomOnce("silo_intro")) {
+    spawnPopup(pl.x, pl.y - 18, "2D SILO — CLIMB & JUMP!", "#74ff9e");
+  } else if (nextRoom.role === "exit" && state.tapesCollected >= state.totalTapes && !nextRoom._bannerShown) {
+    nextRoom._bannerShown = true;
+    spawnPopup(pl.x, pl.y - 18, "PLUG TAPES INTO EXIT TV!", "#ffe848");
+  } else if (nextRoom.isDark && markRoomOnce("dark_intro")) {
+    spawnPopup(pl.x, pl.y - 18, "HOLD LIGHT TO SEE!", "#ffe866");
   }
   saveAutoResume();
 }
@@ -5896,6 +5907,9 @@ function update(dt) {
 }
 
 function render(time) {
+  bufCtx.setTransform(HD_SCALE, 0, 0, HD_SCALE, 0, 0);
+  bufCtx.imageSmoothingEnabled = true;
+  bufCtx.imageSmoothingQuality = "high";
   bufCtx.clearRect(0, 0, BASE_W, BASE_H);
 
   if (state.transition && state.prevRoom) {
@@ -5933,11 +5947,13 @@ function render(time) {
     const aspect = Math.max(1.25, Math.min(2.35, ch / cw));
     const portW = 240;
     const portH = Math.round(portW * aspect);
-    if (portCanvas.width !== portW || portCanvas.height !== portH) {
-      portCanvas.width = portW;
-      portCanvas.height = portH;
-      portCtx.imageSmoothingEnabled = false;
+    if (portCanvas.width !== portW * HD_SCALE || portCanvas.height !== portH * HD_SCALE) {
+      portCanvas.width = portW * HD_SCALE;
+      portCanvas.height = portH * HD_SCALE;
     }
+    portCtx.setTransform(HD_SCALE, 0, 0, HD_SCALE, 0, 0);
+    portCtx.imageSmoothingEnabled = true;
+    portCtx.imageSmoothingQuality = "high";
 
     // Measure actual live top utility pills & bottom thumb controls in portCanvas coordinates!
     const canvasRect = glCanvas.getBoundingClientRect();
@@ -5997,10 +6013,10 @@ function render(time) {
     const camX = Math.max(0, Math.min(BASE_W - srcW, Math.round(portraitCam.x)));
     lastPortraitTransform = { camX, srcY, srcW, srcH, viewTop, viewH, portW, portH };
 
-    portCtx.imageSmoothingEnabled = false;
+    portCtx.imageSmoothingEnabled = true;
     portCtx.drawImage(
       bufCanvas,
-      camX, srcY, srcW, srcH,
+      camX * HD_SCALE, srcY * HD_SCALE, srcW * HD_SCALE, srcH * HD_SCALE,
       0, viewTop, portW, viewH
     );
 
@@ -6040,8 +6056,8 @@ function render(time) {
     drawFloorChyronOSD(bufCtx, state, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
     drawRatingsOverdriveOSD(bufCtx, state, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
     const vcr = state.vcr || {};
-    if (outCanvas.width !== BASE_W || outCanvas.height !== BASE_H) {
-      outCtx.imageSmoothingEnabled = false;
+    if (outCanvas.width !== bufCanvas.width || outCanvas.height !== bufCanvas.height) {
+      outCtx.imageSmoothingEnabled = outCanvas.width >= BASE_W * HD_SCALE;
       outCtx.clearRect(0, 0, outCanvas.width, outCanvas.height);
       outCtx.drawImage(bufCanvas, 0, 0, outCanvas.width, outCanvas.height);
       crt.render(outCanvas, time, state.tearBoost, state.flash, 1.0, vcr.rewindFx || 0, vcr.degaussFx || 0, vcr.powerFx ?? 1.0);

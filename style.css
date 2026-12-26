@@ -2492,7 +2492,7 @@ body.touch-mode.btn-large #stick-zone {
   display: block;
   border-radius: 8px;
   background: #140c08;
-  image-rendering: pixelated;
+  image-rendering: auto;
 }
 
 .intro-text {

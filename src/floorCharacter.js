@@ -48,56 +48,109 @@ export function drawArchitecturalShading(ctx, room, cfg, time, ROOM_OX, ROOM_OY,
   ctx.fillStyle = rightAO;
   ctx.fillRect(ROOM_OX + ROOM_W - 16, ROOM_OY, 16, ROOM_H);
 
-  // Per-floor signature atmospheric lighting pass (LV00–LV10)!
+  // Per-floor signature volumetric lighting & surface reflections (LV00–LV10+)!
   if (fl === 0) {
-    // LV00 THE LOBBY: Flickering overhead rectangular fluorescent ceiling light pools!
-    const flk = Math.sin(time * 24 + room.gx * 5) > 0.92 ? 0.45 : 1.0;
-    ctx.fillStyle = `rgba(255, 246, 178, ${0.10 * flk})`;
-    ctx.fillRect(ROOM_OX + 44, ROOM_OY + 32, 74, 40);
-    ctx.fillRect(ROOM_OX + ROOM_W - 118, ROOM_OY + 32, 74, 40);
-    ctx.fillRect(ROOM_OX + 44, ROOM_OY + ROOM_H - 74, 74, 40);
-    ctx.fillRect(ROOM_OX + ROOM_W - 118, ROOM_OY + ROOM_H - 74, 74, 40);
+    // LV00 THE LOBBY: Slanted volumetric overhead fluorescent ceiling pools + warm diagonal shafts!
+    const flk = Math.sin(time * 24 + room.gx * 5) > 0.92 ? 0.42 : 1.0;
+    for (const [lx, ly] of [
+      [ROOM_OX + 80, ROOM_OY + 54],
+      [ROOM_OX + ROOM_W - 80, ROOM_OY + 54],
+      [ROOM_OX + 80, ROOM_OY + ROOM_H - 54],
+      [ROOM_OX + ROOM_W - 80, ROOM_OY + ROOM_H - 54],
+    ]) {
+      const lg = ctx.createRadialGradient(lx, ly, 4, lx, ly, 58);
+      lg.addColorStop(0, `rgba(255, 248, 186, ${0.22 * flk})`);
+      lg.addColorStop(0.6, `rgba(255, 234, 138, ${0.09 * flk})`);
+      lg.addColorStop(1, "rgba(255, 234, 138, 0)");
+      ctx.fillStyle = lg;
+      ctx.fillRect(lx - 58, ly - 58, 116, 116);
+    }
+    // Diagonal volumetric dust beam slanting across the damp yellow carpet
+    const beamG = ctx.createLinearGradient(ROOM_OX + 40, ROOM_OY, ROOM_OX + 170, ROOM_OY + ROOM_H);
+    beamG.addColorStop(0, `rgba(255, 250, 196, ${0.14 * flk})`);
+    beamG.addColorStop(1, "rgba(255, 250, 196, 0)");
+    ctx.fillStyle = beamG;
+    ctx.beginPath();
+    ctx.moveTo(ROOM_OX + 58, ROOM_OY);
+    ctx.lineTo(ROOM_OX + 132, ROOM_OY);
+    ctx.lineTo(ROOM_OX + 206, ROOM_OY + ROOM_H);
+    ctx.lineTo(ROOM_OX + 114, ROOM_OY + ROOM_H);
+    ctx.closePath();
+    ctx.fill();
   } else if (fl === 1) {
-    // LV01 HABITABLE ZONE: Cold overhead industrial skylight strips + warm floodlight cone!
-    ctx.fillStyle = "rgba(198, 224, 248, 0.08)";
-    ctx.fillRect(ROOM_OX + 36, ROOM_OY + 18, ROOM_W - 72, 24);
-    ctx.fillRect(ROOM_OX + 36, ROOM_OY + ROOM_H - 44, ROOM_W - 72, 24);
+    // LV01 HABITABLE ZONE: Cold industrial skylight bars + concrete moisture sheen!
+    for (const sx of [ROOM_OX + 76, ROOM_OX + ROOM_W - 76]) {
+      const sg = ctx.createRadialGradient(sx, ROOM_OY + 64, 6, sx, ROOM_OY + 64, 72);
+      sg.addColorStop(0, "rgba(206, 232, 255, 0.16)");
+      sg.addColorStop(1, "rgba(206, 232, 255, 0)");
+      ctx.fillStyle = sg;
+      ctx.fillRect(sx - 72, ROOM_OY, 144, 140);
+    }
   } else if (fl === 2) {
-    // LV02 PIPE DREAMS: Warm boiler furnace glow rising along bottom & corners!
+    // LV02 PIPE DREAMS: Pulsing boiler-room ember furnace glow + hot pipe specular glint!
     const pulse = 0.78 + 0.22 * Math.sin(time * 2.8 + room.gx);
-    const fg = ctx.createRadialGradient(ROOM_OX + ROOM_W / 2, ROOM_OY + ROOM_H - 18, 8, ROOM_OX + ROOM_W / 2, ROOM_OY + ROOM_H - 18, 128);
-    fg.addColorStop(0, `rgba(255, 132, 46, ${0.20 * pulse})`);
-    fg.addColorStop(1, "rgba(255, 110, 30, 0)");
+    const fg = ctx.createRadialGradient(ROOM_OX + ROOM_W / 2, ROOM_OY + ROOM_H - 18, 8, ROOM_OX + ROOM_W / 2, ROOM_OY + ROOM_H - 18, 142);
+    fg.addColorStop(0, `rgba(255, 128, 42, ${0.26 * pulse})`);
+    fg.addColorStop(0.55, `rgba(255, 86, 24, ${0.09 * pulse})`);
+    fg.addColorStop(1, "rgba(255, 86, 24, 0)");
     ctx.fillStyle = fg;
-    ctx.fillRect(ROOM_OX, ROOM_OY + ROOM_H - 130, ROOM_W, 130);
+    ctx.fillRect(ROOM_OX, ROOM_OY + ROOM_H - 150, ROOM_W, 150);
   } else if (fl === 3) {
-    // LV03 ELECTRICAL STATION: Cool high-voltage cyan rim shimmer!
+    // LV03 ELECTRICAL STATION: High-voltage cyan arc sheen + floor conduit reflections!
     const arc = 0.72 + 0.28 * Math.sin(time * 9.5 + room.gy * 3);
-    const eg = ctx.createRadialGradient(ROOM_OX + ROOM_W / 2, ROOM_OY + ROOM_H / 2, 12, ROOM_OX + ROOM_W / 2, ROOM_OY + ROOM_H / 2, 140);
-    eg.addColorStop(0, `rgba(82, 228, 255, ${0.12 * arc})`);
+    const eg = ctx.createRadialGradient(ROOM_OX + ROOM_W / 2, ROOM_OY + ROOM_H / 2, 12, ROOM_OX + ROOM_W / 2, ROOM_OY + ROOM_H / 2, 152);
+    eg.addColorStop(0, `rgba(82, 232, 255, ${0.18 * arc})`);
     eg.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = eg;
     ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+  } else if (fl === 4) {
+    // LV04 ABANDONED OFFICE: Cool overcast rain-window slants across cubicle carpet!
+    const og = ctx.createLinearGradient(ROOM_OX, ROOM_OY, ROOM_OX + ROOM_W, ROOM_OY + ROOM_H);
+    og.addColorStop(0, "rgba(186, 226, 255, 0.16)");
+    og.addColorStop(0.5, "rgba(186, 226, 255, 0.03)");
+    og.addColorStop(1, "rgba(16, 24, 38, 0.16)");
+    ctx.fillStyle = og;
+    ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+  } else if (fl === 5) {
+    // LV05 TERROR HOTEL: Rich golden chandelier centerpiece pool + dramatic mahogany corner shadows!
+    const flk = 0.85 + 0.15 * Math.sin(time * 6.5 + room.gx);
+    const hg = ctx.createRadialGradient(ROOM_OX + ROOM_W / 2, ROOM_OY + ROOM_H / 2, 10, ROOM_OX + ROOM_W / 2, ROOM_OY + ROOM_H / 2, 138);
+    hg.addColorStop(0, `rgba(255, 206, 102, ${0.24 * flk})`);
+    hg.addColorStop(0.65, `rgba(196, 112, 42, ${0.08 * flk})`);
+    hg.addColorStop(1, "rgba(24, 8, 12, 0.22)");
+    ctx.fillStyle = hg;
+    ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
   } else if (fl === 7) {
-    // LV07 THALASSOPHOBIA: Drifting moonlit surface caustic ribbons!
-    ctx.fillStyle = "rgba(116, 236, 255, 0.08)";
-    for (let i = 0; i < 4; i++) {
-      const y = ROOM_OY + 24 + i * 48 + Math.sin(time * 1.4 + i) * 6;
-      ctx.fillRect(ROOM_OX + 12, Math.round(y), ROOM_W - 24, 6);
+    // LV07 THALASSOPHOBIA: Shimmering moonlit aquatic caustic bands!
+    for (let i = 0; i < 5; i++) {
+      const y = ROOM_OY + 22 + i * 42 + Math.sin(time * 1.4 + i) * 6;
+      const cg = ctx.createLinearGradient(ROOM_OX, y, ROOM_OX + ROOM_W, y);
+      cg.addColorStop(0, "rgba(116, 244, 255, 0)");
+      cg.addColorStop(0.5, "rgba(116, 244, 255, 0.14)");
+      cg.addColorStop(1, "rgba(116, 244, 255, 0)");
+      ctx.fillStyle = cg;
+      ctx.fillRect(ROOM_OX + 8, Math.round(y), ROOM_W - 16, 7);
     }
   } else if (fl === 10) {
     // LV10 BUMPER CROP: Warm golden sunset diagonal god-rays across the wheat field!
-    ctx.fillStyle = "rgba(255, 226, 118, 0.11)";
+    ctx.fillStyle = "rgba(255, 226, 118, 0.15)";
     for (let r = 0; r < 3; r++) {
       const rx = ROOM_OX + 28 + r * 98 + Math.sin(time * 0.4 + r) * 5;
       ctx.beginPath();
       ctx.moveTo(rx, ROOM_OY);
-      ctx.lineTo(rx + 42, ROOM_OY);
+      ctx.lineTo(rx + 46, ROOM_OY);
       ctx.lineTo(rx - 18, ROOM_OY + ROOM_H);
-      ctx.lineTo(rx - 58, ROOM_OY + ROOM_H);
+      ctx.lineTo(rx - 62, ROOM_OY + ROOM_H);
       ctx.closePath();
       ctx.fill();
     }
+  } else {
+    // LV11+ Universal dramatic center highlight & subtle depth vignette!
+    const vg = ctx.createRadialGradient(ROOM_OX + ROOM_W / 2, ROOM_OY + ROOM_H / 2, 16, ROOM_OX + ROOM_W / 2, ROOM_OY + ROOM_H / 2, 165);
+    vg.addColorStop(0, "rgba(255, 248, 220, 0.10)");
+    vg.addColorStop(1, "rgba(6, 5, 14, 0.22)");
+    ctx.fillStyle = vg;
+    ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
   }
 
   ctx.restore();

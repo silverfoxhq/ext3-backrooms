@@ -230,9 +230,12 @@ export function drawFlashbackScene(canvas, panel, time = 0) {
   if (!canvas || !panel) return;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  ctx.imageSmoothingEnabled = false;
-  const W = canvas.width;
-  const H = canvas.height;
+  ctx.save();
+  const sc = canvas.width / 384;
+  ctx.setTransform(sc, 0, 0, sc, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  const W = 384;
+  const H = canvas.height / sc;
   ctx.clearRect(0, 0, W, H);
 
   const bg = ctx.createLinearGradient(0, 0, 0, H);
@@ -323,4 +326,5 @@ export function drawFlashbackScene(canvas, panel, time = 0) {
   ctx.strokeStyle = "rgba(255, 214, 128, 0.5)";
   ctx.lineWidth = 2;
   ctx.strokeRect(2, 2, W - 4, H - 4);
+  ctx.restore();
 }

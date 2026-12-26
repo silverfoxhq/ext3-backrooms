@@ -922,7 +922,7 @@ export class LiminalAudio {
     }
     this.reverbGain.gain.setTargetAtTime(prof.reverbWet, now, 0.35);
 
-    const a = prof.ambientType;
+    const a = (this.currentFloor === 1 || this.currentFloor === 4) ? "rain_office" : prof.ambientType;
     if (a === "fluorescent") {
       this.ambientFilter.type = "bandpass";
       this.ambientFilter.frequency.setTargetAtTime(420, now, 0.3);
@@ -1024,7 +1024,7 @@ export class LiminalAudio {
       return;
     }
 
-    const a = prof.ambientType;
+    const a = (this.currentFloor === 1 || this.currentFloor === 4) ? "rain_office" : prof.ambientType;
 
     if ((a === "water_pools" || a === "ocean") && Math.random() < 0.72) {
       // Cavernous echoing water droplet!
@@ -3883,6 +3883,30 @@ export class LiminalAudio {
     this._playPunkPowerChord(130.81, now, 0.55, 0.12, false);
     [261.63, 392.0, 523.25, 659.25, 783.99].forEach((hz, idx) => {
       this._playWilliamsBrass(hz, now + idx * 0.04, 0.58, 0.09, 0.92);
+    });
+  }
+
+  playDistantThunder() {
+    if (!this.started || this.muted || !this.ctx || !this.brownBuf) return;
+    const now = this.ctx.currentTime;
+    // Deep, muffled rolling distant thunderstorm rumble (layered lowpass brown-noise swells through hall reverb!)
+    [0, 0.38, 0.92].forEach((off, idx) => {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.brownBuf;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(idx === 0 ? 155 : idx === 1 ? 115 : 88, now + off);
+      lp.frequency.exponentialRampToValueAtTime(42, now + off + 1.85);
+      lp.Q.value = 1.4;
+      const g = this.ctx.createGain();
+      const peak = idx === 0 ? 0.16 : idx === 1 ? 0.11 : 0.075;
+      g.gain.setValueAtTime(0.0008, now + off);
+      g.gain.linearRampToValueAtTime(peak, now + off + 0.18);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + off + 2.15);
+      src.connect(lp); lp.connect(g);
+      g.connect(this.master);
+      g.connect(this.reverb);
+      src.start(now + off, Math.random() * 1.2, 2.25);
     });
   }
 

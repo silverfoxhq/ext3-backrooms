@@ -15,7 +15,7 @@ export function detectSpeaker(text) {
   if (/White-Streak|bowl of cereal|PhD in life|rooftop solo/i.test(s)) return "streakGuy";
   if (/Blond Guy|Bubba|wets his pants/i.test(s)) return "blondGuy";
   if (/golden retriever|tail is wagging/i.test(s)) return "goldenDog";
-  if (/miniature poodle|little runt|PUP ZOOM|ZOOMIES|good dog|pup returned|Bark Megaphone|BISCUIT/i.test(s)) return "poodle";
+  if (/miniature poodle|little runt|PUP ZOOM|ZOOMIES|good dog|pup returned|Bark Megaphone|BISCUIT|RUFFLES/i.test(s)) return "poodle";
   if (/☎|PAYPHONE|MARCO'S PIZZA|WRONG NUMBER|TELEMARKETER|VCR REPAIR/i.test(s)) return "payphone";
   if (/ANIME DEN|EVA-01|waifu|Fanta|LCL|katana|Hazmat-senpai|Evangelion/i.test(s)) return "eva01";
   if (/THE MIMIC|WARPED TAPE|CRACKLE|STATIC\]/i.test(s)) return "mimic";
@@ -273,17 +273,33 @@ export function drawDialogPortrait(canvas, speaker, time = 0, isTyping = true, m
     ctx.fillStyle = "#ff789c";
     ctx.fillRect(-2, 4, 4, talkOpen ? 4.5 : 3);
   } else if (speaker === "poodle") {
-    ctx.fillStyle = "#1c1c24";
-    ctx.beginPath(); ctx.arc(-10, -2, 5.5, 0, Math.PI * 2); ctx.arc(10, -2, 5.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#f4f6ff";
-    ctx.beginPath(); ctx.arc(0, -10, 7.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillRect(-8, -8, 16, 15);
-    ctx.fillStyle = "#181822";
-    ctx.fillRect(-5, -4, 2.5, 2.5);
-    ctx.fillRect(2.5, -4, 2.5, 2.5);
-    ctx.fillRect(-2, 0.5, 4, 2.5);
-    ctx.fillStyle = "#ff6898";
-    ctx.fillRect(-1.5, 4, 3, talkOpen ? 3.5 : 2);
+    // RUFFLES: Fluffy curly chocolate-brown head & floppy ears, cute white muzzle, black collar & red star tag!
+    // Curly white fluffy chest & black collar + red star tag
+    ctx.fillStyle = "#f4f1ea";
+    ctx.fillRect(-10, 7, 20, 12);
+    ctx.fillStyle = "#161620";
+    ctx.fillRect(-9, 7, 18, 3);
+    ctx.fillStyle = "#e82e3e";
+    ctx.fillRect(-2.5, 10, 5, 5);
+    // Floppy curly chocolate-brown ears
+    ctx.fillStyle = "#5a3d2c";
+    ctx.beginPath(); ctx.arc(-11, -1, 5.5, 0, Math.PI * 2); ctx.arc(11, -1, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-11, 4, 4.5, 0, Math.PI * 2); ctx.arc(11, 4, 4.5, 0, Math.PI * 2); ctx.fill();
+    // Fluffy curly chocolate-brown crown
+    ctx.fillStyle = "#7c5842";
+    ctx.beginPath(); ctx.arc(0, -10, 8.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-6, -8, 5.2, 0, Math.PI * 2); ctx.arc(6, -8, 5.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(-8, -9, 16, 12);
+    // Cute fluffy white muzzle!
+    ctx.fillStyle = "#f7f4ed";
+    ctx.beginPath(); ctx.arc(0, 2, 6.2, 0, Math.PI * 2); ctx.fill();
+    // Warm dark eyes + button nose + happy tongue
+    ctx.fillStyle = "#141016";
+    ctx.fillRect(-5.5, -4, 2.6, 2.6);
+    ctx.fillRect(2.9, -4, 2.6, 2.6);
+    ctx.fillRect(-2, 0, 4, 2.6);
+    ctx.fillStyle = "#ff688c";
+    ctx.fillRect(-1.5, 3.5, 3, talkOpen ? 3.8 : 2.2);
     if (mood === "happy") {
       ctx.fillStyle = "#ff74b8";
       ctx.font = "bold 9px monospace";

@@ -4705,3 +4705,210 @@ body.touch-mode .t-util {
   box-shadow: 2px 2px 0 #ff3248 !important;
   font-weight: 800 !important;
 }
+
+
+/* ============================================================================
+   WIDESCREEN / LANDSCAPE HANDHELD OPTIMIZATION + BONUS/UPGRADE MENU OVERHAUL
+   ============================================================================ */
+
+/* True Nintendo-Switch / Steam-Deck Widescreen Landscape Handheld Layout! */
+@media (orientation: landscape) and (max-height: 620px),
+       (orientation: landscape) and (pointer: coarse) {
+  body.touch-mode #crt-shell {
+    padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)) !important;
+  }
+  body.touch-mode #bezel {
+    display: grid !important;
+    grid-template-columns: minmax(112px, 16vw) minmax(0, 1fr) minmax(136px, 19vw) !important;
+    grid-template-rows: 1fr !important;
+    align-items: center !important;
+    justify-items: center !important;
+    gap: 6px !important;
+    padding: 4px 6px !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  body.touch-mode #screen-frame {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    width: auto !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    aspect-ratio: 4 / 3 !important;
+    margin: 0 auto !important;
+    border-radius: 10px !important;
+  }
+  body.touch-mode .touch-topbar {
+    position: fixed !important;
+    top: max(6px, env(safe-area-inset-top)) !important;
+    left: max(8px, env(safe-area-inset-left)) !important;
+    max-width: 16vw !important;
+    flex-wrap: wrap !important;
+    gap: 3px !important;
+  }
+  body.touch-mode .t-util {
+    padding: 3px 6px !important;
+    font-size: 9px !important;
+  }
+  body.touch-mode .touch-left-wing {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    padding-top: 34px !important;
+  }
+  body.touch-mode #stick-zone {
+    width: min(108px, 30dvh) !important;
+    height: min(108px, 30dvh) !important;
+  }
+  body.touch-mode .touch-right-wing {
+    grid-column: 3 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    max-width: 174px !important;
+    gap: 5px !important;
+  }
+  body.touch-mode .t-act {
+    min-height: 36px !important;
+    padding: 3px 4px !important;
+    font-size: 9.5px !important;
+  }
+  body.touch-mode .t-pulse,
+  body.touch-mode .t-dash {
+    min-height: 40px !important;
+  }
+  body.touch-mode .t-light {
+    min-height: 38px !important;
+  }
+}
+
+/* Desktop Widescreen Breathing Room */
+@media (min-width: 960px) and (orientation: landscape) {
+  body:not(.touch-mode) #bezel {
+    max-width: min(94vw, 1180px) !important;
+  }
+}
+
+/* UNIFIED GOTY GRAPHIC-NOVEL INK STYLING FOR ALL BONUS & UPGRADE MENUS!
+   (Skill Tree, VHS Mod Draft, Arcade Shop, VHS Archive, Suit Wardrobe, Map & Run Summary) */
+.skill-box,
+.vhs-draft-box,
+.shop-box,
+.summary-box,
+.map-box {
+  background: linear-gradient(162deg, #110e1e 0%, #090811 100%) !important;
+  border: 2.5px solid #f2e5c6 !important;
+  border-radius: 0 !important;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)) !important;
+  box-shadow: 6px 6px 0 #ff3248, -3px -3px 0 rgba(72, 238, 255, 0.42), 0 22px 54px rgba(0, 0, 0, 0.9) !important;
+}
+.skill-box::before, .skill-box::after,
+.vhs-draft-box::before, .vhs-draft-box::after,
+.shop-box::before, .shop-box::after,
+.summary-box::before, .summary-box::after,
+.map-box::before, .map-box::after {
+  display: none !important;
+}
+
+.skill-box .vhs-tape-strip {
+  background: #f2e5c6 !important;
+  color: #0a0812 !important;
+  border-bottom: 3px solid #ff3248 !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.12em !important;
+}
+.skill-box .vhs-strip-left,
+.skill-box .vhs-strip-right {
+  color: #0a0812 !important;
+  text-shadow: none !important;
+}
+.skill-title,
+.vhs-draft-title,
+.shop-title,
+.summary-title {
+  font-family: "Silkscreen", monospace !important;
+  color: #f7edd4 !important;
+  text-shadow: 2.5px 2.5px 0 #ff3248, -1.5px -1.5px 0 #3eeeff !important;
+  letter-spacing: 0.06em !important;
+}
+.skill-sub,
+.vhs-draft-sub,
+.shop-sub {
+  color: #8ceeff !important;
+  letter-spacing: 0.06em !important;
+}
+
+/* Stylized Skill Track Cards (Angled Graphic-Novel Ink Plates instead of flat gray grids!) */
+.skill-col {
+  background: #141124 !important;
+  border: 1.5px solid rgba(242, 229, 198, 0.42) !important;
+  border-left: 5px solid #48f0ff !important;
+  border-radius: 0 !important;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.72) !important;
+  padding: 10px 12px !important;
+}
+.skill-col[data-branch="light"],
+.skill-col:nth-child(2) {
+  border-left-color: #f5be32 !important;
+  background: linear-gradient(135deg, #1f1812 0%, #120f1e 100%) !important;
+}
+.skill-col[data-branch="pulse"],
+.skill-col:nth-child(3) {
+  border-left-color: #ff3b52 !important;
+  background: linear-gradient(135deg, #22101a 0%, #120f1e 100%) !important;
+}
+.skill-tier {
+  background: rgba(8, 7, 16, 0.82) !important;
+  border: 1px solid rgba(242, 229, 198, 0.22) !important;
+  border-radius: 0 !important;
+}
+.skill-tier.next,
+.skill-tier.unlocked {
+  border-color: #f2e5c6 !important;
+  background: rgba(242, 229, 198, 0.08) !important;
+}
+.skill-invest-btn,
+.skill-box .primary-btn,
+.shop-box .primary-btn,
+.map-box .primary-btn,
+.summary-box .primary-btn {
+  border-radius: 0 !important;
+  border: 2px solid #08070f !important;
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%) !important;
+  box-shadow: 3px 3px 0 #ff3248 !important;
+  font-family: "Silkscreen", monospace !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.06em !important;
+}
+
+/* Bootleg VHS Draft Cards & Shop Item Cards */
+.vhs-draft-card,
+.shop-item {
+  background: linear-gradient(155deg, #161226 0%, #0d0b18 100%) !important;
+  border: 1.5px solid rgba(242, 229, 198, 0.45) !important;
+  border-left: 4px solid #f5be32 !important;
+  border-radius: 0 !important;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.72) !important;
+}
+.vhs-draft-card:hover,
+.shop-item:hover {
+  border-color: #48f0ff !important;
+  transform: translate(-1px, -1px) !important;
+  box-shadow: 5px 5px 0 #ff3248 !important;
+}
+
+/* Landscape compact scrolling for Skill Tree & Pause so nothing ever overflows on short landscape phones! */
+@media (orientation: landscape) and (max-height: 520px) {
+  .skill-box,
+  .vhs-draft-box,
+  .shop-box,
+  .pause-mobile-card,
+  .pause-card {
+    max-height: 92dvh !important;
+    overflow-y: auto !important;
+  }
+  .skill-columns {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 8px !important;
+  }
+}

@@ -72,7 +72,7 @@ export const GARY_DEALS = [
 export function getGaryGreeting(state) {
   const mods = Object.keys(state.vhsMods || {});
   if (state.dog && state.dog.rescued) {
-    return "* GARY FROM FACILITIES: \"Whoa—you actually found Milo's dog Biscuit?! He used to steal my lunch out of the breakroom.\"";
+    return "* GARY FROM FACILITIES: \"Whoa—you actually found Milo's dog Ruffles?! He used to steal my lunch out of the breakroom.\"";
   }
   if (mods.includes("clown_cartridge")) {
     return "* GARY FROM FACILITIES: \"Are you the one launching squeaky rubber ducks at 60 mph down Corridor 4? Respect.\"";
@@ -172,13 +172,13 @@ export function getEvolvingLobbyNote(meta) {
   const hasAnime = Boolean(meta && meta.archive && meta.archive.secrets && meta.archive.secrets.anime_shrine);
   const hasPup = Boolean(meta && meta.archive && meta.archive.secrets && meta.archive.secrets.poodle_rescue);
   if (best >= 20) {
-    return "* MILO'S NOTE: \"You broke Floor 20! Biscuit's dog bed is officially VIP property in Room 1.\"";
+    return "* MILO'S NOTE: \"You broke Floor 20! Ruffles's dog bed is officially VIP property in Room 1.\"";
   }
   if (hasAnime) {
     return "* MILO'S NOTE: \"Wait—you found my secret Evangelion room off Bright Oaks?! Do NOT drink the orange cooler.\"";
   }
   if (hasPup) {
-    return "* MILO'S NOTE: \"You found Biscuit! Put his little blue dog bed right here in the Lobby for you.\"";
+    return "* MILO'S NOTE: \"You found Ruffles! Put his little blue dog bed right here in the Lobby for you.\"";
   }
   if (runs >= 2) {
     return `* MILO'S NOTE (TAKE #${runs + 1}): "Back in the Lobby? No sweat—spend your ★ Tickets and try Route 399 south from Bright Oaks!"`;
@@ -192,12 +192,12 @@ export const FLASHBACK_TAPES = {
     {
       scene: "biscuit_lost",
       tag: "MEMORY REEL // NOVEMBER 1994",
-      text: "The static parts. One tiny black-and-white poodle leaps straight into a glowing blue garage TV—chasing Milo into the dark...",
+      text: "The static parts. One tiny curly chocolate-and-white poodle leaps straight into a glowing blue garage TV—chasing Milo into the dark...",
     },
     {
       scene: "biscuit_found",
-      tag: "MEMORY REEL // BISCUIT FOUND ♥",
-      text: "Milo left a trail of peanut-butter treats hoping someone kind would find him first.\nBiscuit's tail blurs—he's got Milo's scent on Floor 04!",
+      tag: "MEMORY REEL // RUFFLES FOUND ♥",
+      text: "Milo left a trail of peanut-butter treats hoping someone kind would find him first.\nRuffles's tail blurs—he's got Milo's scent on Floor 04!",
     },
   ],
   lv10: [
@@ -216,7 +216,7 @@ export const FLASHBACK_TAPES = {
     {
       scene: "finale_1994",
       tag: "MASTER DECK SHATTERED // MILO FREED ★",
-      text: "The Master Tape explodes in cyan-gold sparks! Milo tumbles straight out into Biscuit's frantic leaps!",
+      text: "The Master Tape explodes in cyan-gold sparks! Milo tumbles straight out into Ruffles's frantic leaps!",
     },
     {
       scene: "finale_unlock",
@@ -255,7 +255,7 @@ export function drawFlashbackScene(canvas, panel, time = 0) {
     g.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = g;
     ctx.fillRect(cx - 90, cy - 90, 180, 180);
-    // Warm garage doorway + Biscuit + yellow hazmat explorer!
+    // Warm garage doorway + Ruffles + yellow hazmat explorer!
     ctx.fillStyle = "#5c3e24";
     ctx.fillRect(cx - 86, cy - 42, 46, 76);
     ctx.fillStyle = "#ffe888";
@@ -272,7 +272,7 @@ export function drawFlashbackScene(canvas, panel, time = 0) {
     ctx.textAlign = "center";
     ctx.fillText("♥", cx + 16, cy - 16 + hop);
     if (panel.scene === "biscuit_found") {
-      // Yellow hazmat explorer kneeling beside Biscuit!
+      // Yellow hazmat explorer kneeling beside Ruffles!
       ctx.fillStyle = "#f2c629";
       ctx.fillRect(cx + 46, cy - 10, 20, 32);
       ctx.fillStyle = "#161a24";

@@ -16,7 +16,7 @@ export const INTRO_SLIDES = [
     id: "vortex_pull",
     img: "./assets/intro/slide2.jpg",
     tag: "CHAPTER II // THE CHANNEL BIT BACK",
-    text: "The glass shattered inward. Static ribbons dragged Milo—and his little terrier Biscuit—straight into an endless yellow hall.",
+    text: "The glass shattered inward. Static ribbons dragged Milo—and his curly poodle Ruffles—straight into an endless yellow hall.",
     pan: { sx: 10, sy: -8, ex: -12, ey: 8, z0: 1.04, z1: 1.13 },
   },
   {
@@ -30,7 +30,7 @@ export const INTRO_SLIDES = [
     id: "title_slam",
     img: "./assets/intro/slide4.jpg",
     tag: "SIGNAL LIVE // 99 FLOORS BELOW",
-    text: "Find Biscuit. Follow the static. Jam 3 VHS Reels into each Exit TV to break the loop.\n\nWELCOME TO BACKROOMED.",
+    text: "Find Ruffles. Follow the static. Jam 3 VHS Reels into each Exit TV to break the loop.\n\nWELCOME TO BACKROOMED.",
     pan: { sx: 0, sy: 8, ex: 0, ey: -8, z0: 1.02, z1: 1.10 },
   },
 ];

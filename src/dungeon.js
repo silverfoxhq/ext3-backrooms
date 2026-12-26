@@ -1012,16 +1012,20 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     };
   }
 
-  // 7. OVER-THE-SHOULDER 3D CRAWL-VENT DOORWAYS (1–2 marked air-duct passages per floor, including 1 right off LV00 Room 1!)
+  // 7. OVER-THE-SHOULDER 3D CRAWL-VENT SHORTCUTS & SEALED-VAULT ACCESS!
+  // Real strategic purpose: prioritize connecting directly to a VHS TAPE room or high-value side room!
   const oppDir = { N: "S", S: "N", E: "W", W: "E" };
   const dirVec = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
   let ventsPlaced = 0;
-  const maxVents = levelConfig.num === 0 ? 2 : 2;
+  const maxVents = 2;
   const ventCandidates = [...rooms.values()].filter(
     (r) => !r.specialRoom && r.mode !== "sidescroll"
   );
-  // Prioritize startRoom on LV00 so players discover the 3D over-the-shoulder vent crawl immediately!
-  ventCandidates.sort((a, b) => (a.role === "start" ? -1 : b.role === "start" ? 1 : 0));
+  // Prefer Tape rooms & Start room connections so vents serve as memorable tape-vault entries & shortcuts!
+  ventCandidates.sort((a, b) => {
+    const score = (r) => (r.role === "tape" ? 3 : r.role === "start" ? 2 : 0);
+    return score(b) - score(a);
+  });
   for (const rA of ventCandidates) {
     if (ventsPlaced >= maxVents) break;
     if (rA.crawlVents && Object.keys(rA.crawlVents).length > 0) continue;
@@ -1033,8 +1037,9 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
       if (rB.crawlVents && Object.keys(rB.crawlVents).length > 0) continue;
       rA.crawlVents = rA.crawlVents || {};
       rB.crawlVents = rB.crawlVents || {};
-      rA.crawlVents[dKey] = true;
-      rB.crawlVents[oppDir[dKey]] = true;
+      const reason = (rA.role === "tape" || rB.role === "tape") ? "VHS VAULT BYPASS" : "MAINTENANCE SHORTCUT";
+      rA.crawlVents[dKey] = reason;
+      rB.crawlVents[oppDir[dKey]] = reason;
       ventsPlaced++;
       break;
     }
@@ -2065,7 +2070,9 @@ function buildRoomDecor(room, rng, levelConfig) {
 
   // Wall props along the top 2.5D wall (signs, frames, breaker boxes, neon tubes, exit markers!)
   const wallProps = [];
+  const isRainFloor = levelConfig.num === 1 || levelConfig.num === 4 || theme === THEME_FAMILIES.OFFICE;
   const signPool =
+    isRainFloor ? ["rain_window", "rain_window", "exit_sign", "bulletin"] :
     theme === THEME_FAMILIES.LOBBY ? ["exit_sign", "vent", "clock", "sticky_wall"] :
     theme === THEME_FAMILIES.HOTEL ? ["painting", "sconce", "room_num", "sconce"] :
     theme === THEME_FAMILIES.ARCADE ? ["neon_bar", "marquee", "neon_bar"] :
@@ -2073,13 +2080,15 @@ function buildRoomDecor(room, rng, levelConfig) {
     theme === THEME_FAMILIES.POOLROOMS ? ["tile_arch", "pool_clock", "tile_arch"] :
     theme === THEME_FAMILIES.MEADOW ? ["sun_window", "barn_lantern", "sun_window"] :
     theme === THEME_FAMILIES.PLAYPLACE ? ["abc_banner", "crayon_sun", "abc_banner"] :
-    theme === THEME_FAMILIES.OFFICE ? ["exit_sign", "rain_window", "bulletin"] :
     ["sconce", "vent", "sconce"];
 
   const slots = [44, 108, W - 108, W - 44];
   slots.forEach((sx, idx) => {
     if (Math.abs(sx - W / 2) < 34 && room.doors.N) return;
-    if (rng() < 0.78) {
+    if (isRainFloor && (idx === 0 || idx === 3)) {
+      // Guarantee visible rain-streaked midnight windows on BOTH outer walls of every rain-floor room!
+      wallProps.push({ kind: "rain_window", x: sx, num: 100 + levelConfig.num * 7 + idx * 3 });
+    } else if (rng() < 0.78) {
       wallProps.push({
         kind: signPool[(idx + Math.floor(rng() * signPool.length)) % signPool.length],
         x: sx,

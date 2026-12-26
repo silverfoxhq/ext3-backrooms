@@ -2,7 +2,7 @@
 // Overarching Villain: THE BROADCASTER (CH-00), a charismatic 1994 TV-host signal entity
 // stealing memories onto VHS reels.
 // Hero's Journey:
-//   Act I  (LV00-03): Trace Milo into Channel EXT3 -> Rescue Biscuit on Floor 03
+//   Act I  (LV00-03): Trace Milo into Channel EXT3 -> Rescue Ruffles on Floor 03
 //   Act II (LV04-06): Reunite with Milo on Floor 04 -> Broadcaster ambushes LV05 Terror Hotel,
 //                     snatches Milo into Static Vault, blows power grid -> Crash into LV06 Lights Out
 //   Act III(LV07-15): Floodgate breach into LV07 -> Gary jams repeater on LV10 -> Push deeper
@@ -23,7 +23,7 @@ export const SPEAKER_META = {
     accent: "#ffd862",
   },
   poodle: {
-    name: "BISCUIT ♥",
+    name: "RUFFLES ♥",
     badge: "♥ GOOD BOY",
     theme: "poodle",
     accent: "#ff88c2",
@@ -82,16 +82,16 @@ export const FLOOR_TAPE_LORE = {
   ],
   1: [
     { title: "GARY'S SAFETY TAPE ('89)", snippet: "Gary: {gold}\"Rule four: if the concrete starts humming in C-minor, drop your clipboard and run.\"{/}" },
-    { title: "MISSING: BISCUIT", snippet: "Shaky home video—a tiny black-and-white poodle chasing a rolling tape straight into a yellow doorway..." },
-    { title: "STEAM VENT MEMO", snippet: "Milo's whisper: {cyan}\"Found a hatch to Floor 02. I can hear Biscuit's collar bell down in the pipes!\"{/}" },
+    { title: "MISSING: RUFFLES", snippet: "Shaky home video—a tiny curly chocolate-and-white poodle chasing a rolling tape straight into a yellow doorway..." },
+    { title: "STEAM VENT MEMO", snippet: "Milo's whisper: {cyan}\"Found a hatch to Floor 02. I can hear Ruffles's collar bell down in the pipes!\"{/}" },
   ],
   2: [
     { title: "BOILER OUTTAKE #09", snippet: "Through hissing steam, a silky voice chuckles: {red}\"Folks at home love a good climbing montage.\"{/}" },
     { title: "GARY'S RECEIPT", snippet: "Stamped {gold}FACILITIES{/}. Scribbled in pen: \"Left my Spring Boots down here. Too hot for slacks.\"" },
-    { title: "COLLAR BELL STATIC", snippet: "Tiny frantic barks crackle through the snow! {pink}Biscuit is right below you on Floor 03!{/}" },
+    { title: "COLLAR BELL STATIC", snippet: "Tiny frantic barks crackle through the snow! {pink}Ruffles is right below you on Floor 03!{/}" },
   ],
   3: [
-    { title: "BISCUIT AT THE PARK ('93)", snippet: "Sun, green grass, one tiny blur tackling a tennis ball. {red}The Broadcaster stole even this.{/}" },
+    { title: "RUFFLES AT THE PARK ('93)", snippet: "Sun, green grass, one tiny blur tackling a tennis ball. {red}The Broadcaster stole even this.{/}" },
     { title: "MILO'S NOTE // BAY 3", snippet: "Milo: {gold}\"Dropped my peanut-butter treats trying to lure him back. Meet me on Floor 04!\"{/}" },
     { title: "BREAKER OVERRIDE", snippet: "Blue sparks snap across the casing. Feed it to the Exit TV and get out of here." },
   ],
@@ -106,13 +106,13 @@ export const FLOOR_TAPE_LORE = {
     { title: "VELVET OVERRIDE", snippet: "The cassette burns hot in your glove. {shake}{red}Something is watching from inside the Exit TV...{/}{/}" },
   ],
   6: [
-    { title: "DEAD AIR", snippet: "Heavy breathing. A Walkman spinning in pitch dark. {pink}Biscuit presses tight against your boot.{/}" },
+    { title: "DEAD AIR", snippet: "Heavy breathing. A Walkman spinning in pitch dark. {pink}Ruffles presses tight against your boot.{/}" },
     { title: "CH-00 OUTTAKE #44", snippet: "{red}\"Relax, kid! Milo's safe and sound... wound nice and tight on Master Reel #20.\"{/}" },
     { title: "FLOODGATE KEY", snippet: "Ocean pressure groans behind the black wall. Three reels will blow the dam clean open." },
   ],
   7: [
     { title: "NAVARRE BEACH '94", snippet: "White sand, emerald tide, concrete bridge. {cyan}It spliced your best summer right into the flood.{/}" },
-    { title: "BOTTLE SIGNAL", snippet: "Milo through static: {gold}\"I hear Biscuit barking through the scanlines! Don't stop—Floor 20!\"{/}" },
+    { title: "BOTTLE SIGNAL", snippet: "Milo through static: {gold}\"I hear Ruffles barking through the scanlines! Don't stop—Floor 20!\"{/}" },
     { title: "TIDE BREAKER", snippet: "Salt crystals glint on the tape reels. Plug it in and drain the channel." },
   ],
 };
@@ -184,13 +184,13 @@ export function getBroadcasterIntroScene() {
   ];
 }
 
-// Fired when you rescue Biscuit on Floor 03!
+// Fired when you rescue Ruffles on Floor 03!
 export function getBiscuitRescueScene() {
   return [
     {
       speaker: "poodle",
       mood: "happy",
-      text: "A shivering puff of black-and-white curls slams into your shin! His brass tag says {pink}'BISCUIT — CALL MILO'{/}.",
+      text: "A shivering puff of curly chocolate-and-white fur slams into your shin! His brass tag says {pink}'RUFFLES — CALL MILO'{/}.",
     },
     {
       speaker: "poodle",
@@ -205,13 +205,13 @@ export function getBiscuitRescueScene() {
       choices: [
         {
           id: "promise_biscuit",
-          label: "1. Pet Biscuit: \"C'mon buddy. Let's get Milo.\"",
+          label: "1. Pet Ruffles: \"C'mon buddy. Let's get Milo.\"",
           tag: "+DEFIANCE • +2 TREATS",
           effect: "promise_biscuit",
         },
         {
           id: "track_scent",
-          label: "2. Let Biscuit sniff out hidden loot.",
+          label: "2. Let Ruffles sniff out hidden loot.",
           tag: "+SYNC • +4¢ +8★",
           effect: "track_scent",
         },
@@ -232,8 +232,8 @@ export function getMiloReunionScene(hasBiscuit, defiance = 0) {
       speaker: "milo",
       mood: "happy",
       text: hasBiscuit
-        ? "{pink}BISCUIT!!{/} Oh man, you found him!! Look at that little idiot—I thought I lost him for good!"
-        : "Wait—did you see Biscuit down on Floor 03?! Little black-and-white poodle, zero survival instincts...",
+        ? "{pink}RUFFLES!!{/} Oh man, you found him!! Look at that little idiot—I thought I lost him for good!"
+        : "Wait—did you see Ruffles down on Floor 03?! Little curly chocolate-and-white poodle, zero survival instincts...",
     },
     {
       speaker: "milo",
@@ -245,7 +245,7 @@ export function getMiloReunionScene(hasBiscuit, defiance = 0) {
       mood: "normal",
       text: defiance > 0
         ? "Heard you mouth off to {red}The Broadcaster{/} on the intercom. Nice. Smash the {gold}Master Deck on Floor 20{/} and we all go home—starting at the {cyan}Floor 05 Hotel{/}!"
-        : "Smash the {gold}Master Deck on Floor 20{/} and every tape ejects—us, Biscuit, even Gary. Meet me at the {cyan}Floor 05 Exit TV{/}!",
+        : "Smash the {gold}Master Deck on Floor 20{/} and every tape ejects—us, Ruffles, even Gary. Meet me at the {cyan}Floor 05 Exit TV{/}!",
       choices: [
         {
           id: "milo_truth",
@@ -305,12 +305,12 @@ export function getMiloWalkmanScene() {
     {
       speaker: "milo",
       mood: "normal",
-      text: "\"Keep {pink}Biscuit{/} safe. Don't quit in the dark. Get to {gold}Floor 20{/} and pull the plug.\"",
+      text: "\"Keep {pink}Ruffles{/} safe. Don't quit in the dark. Get to {gold}Floor 20{/} and pull the plug.\"",
     },
     {
       speaker: "poodle",
       mood: "happy",
-      text: "{pink}Biscuit{/} lets out a fierce little bark into the pitch black! Clipping Milo's Walkman on gives {cyan}+35% Crank Speed & Full Sanity!{/}",
+      text: "{pink}Ruffles{/} lets out a fierce little bark into the pitch black! Clipping Milo's Walkman on gives {cyan}+35% Crank Speed & Full Sanity!{/}",
     },
   ];
 }
@@ -355,7 +355,7 @@ export function getGaryDialogueScene(state, gary) {
   if (fl >= 6 && fl <= 9) {
     intro = "Heard what {red}CH-00{/} pulled at the Hotel. Stay breathing 'til {gold}Floor 10{/}—I've got a signal jammer with its name on it.";
   } else if (state.dog && state.dog.rescued) {
-    intro = "Hey—that's {pink}Biscuit{/}! Little guy stole my ham sandwich right out of the breakroom last Tuesday.";
+    intro = "Hey—that's {pink}Ruffles{/}! Little guy stole my ham sandwich right out of the breakroom last Tuesday.";
   }
   return [
     {
@@ -401,7 +401,7 @@ export const FLOOR_DESCENTS = {
     tag: "BREACH 01 → 02 // BLOWN HATCH",
     heading: "STEAM CHUTE DROP!",
     speaker: "tape",
-    text: "The Exit VCR spits sparks and blows a rusted floor grate clean off its hinges. You drop straight into a roaring copper pipe.\n\n{gold}MILO'S TAPE:{/} \"Collar bells below the pipes. Hang tight, Biscuit!\"",
+    text: "The Exit VCR spits sparks and blows a rusted floor grate clean off its hinges. You drop straight into a roaring copper pipe.\n\n{gold}MILO'S TAPE:{/} \"Collar bells below the pipes. Hang tight, Ruffles!\"",
     nextHook: "NEXT: LV02 PIPE DREAMS",
   },
   2: {
@@ -410,14 +410,14 @@ export const FLOOR_DESCENTS = {
     heading: "HIGH-VOLTAGE DIVE!",
     speaker: "poodle",
     text: "Through the snowy glass comes a tiny, unmistakable {pink}*YIP! YIP!*{/}—echoing off blue transformers one floor down.\n\nYou don't hesitate. You dive straight through the screen.",
-    nextHook: "NEXT: LV03 ELECTRICAL STATION — RESCUE BISCUIT!",
+    nextHook: "NEXT: LV03 ELECTRICAL STATION — RESCUE RUFFLES!",
   },
   3: {
     anim: "rain_trace",
     tag: "BREACH 03 → 04 // ON THE SCENT",
     heading: "UP THE RAIN STAIRWELL!",
     speaker: "poodle",
-    text: "{pink}Biscuit{/} sniffs the spinning reels, barks twice, and bolts for a glass stairwell dripping with twilight rain.\n\n{cyan}SIGNAL LOCKED:{/} Milo's live radio is pinging from the 14th floor!",
+    text: "{pink}Ruffles{/} sniffs the spinning reels, barks twice, and bolts for a glass stairwell dripping with twilight rain.\n\n{cyan}SIGNAL LOCKED:{/} Milo's live radio is pinging from the 14th floor!",
     nextHook: "NEXT: LV04 ABANDONED OFFICE — FIND MILO!",
   },
   4: {
@@ -433,7 +433,7 @@ export const FLOOR_DESCENTS = {
     tag: "!! SIGNAL SEVERED // HOTEL TRAGEDY !!",
     heading: "MILO TAKEN — BLACKOUT!",
     speaker: "broadcaster",
-    text: "A blood-red rewind bar rips across the Ballroom. Static coils around Milo and yanks him straight into the glass—{shake}{red}\"SAVED TO REEL #20!!\"{/}{/}\n\nThe chandeliers shatter. The floor drops into pitch dark. Only {pink}Biscuit{/} and Milo's cracked Walkman fall with you.",
+    text: "A blood-red rewind bar rips across the Ballroom. Static coils around Milo and yanks him straight into the glass—{shake}{red}\"SAVED TO REEL #20!!\"{/}{/}\n\nThe chandeliers shatter. The floor drops into pitch dark. Only {pink}Ruffles{/} and Milo's cracked Walkman fall with you.",
     nextHook: "NEXT: LV06 LIGHTS OUT — FIND MILO'S WALKMAN.",
   },
   6: {
@@ -441,7 +441,7 @@ export const FLOOR_DESCENTS = {
     tag: "BREACH 06 → 07 // DAM BLOWN",
     heading: "BLACKOUT BROKEN!",
     speaker: "tape",
-    text: "Overloading the Exit TV blows a rusted hydro-wall wide open! Moonlit turquoise surf roars straight through the CRT glass.\n\nYou grab {pink}Biscuit{/} tight as the tide pulls you toward a familiar slice of {cyan}Navarre Beach{/}.",
+    text: "Overloading the Exit TV blows a rusted hydro-wall wide open! Moonlit turquoise surf roars straight through the CRT glass.\n\nYou grab {pink}Ruffles{/} tight as the tide pulls you toward a familiar slice of {cyan}Navarre Beach{/}.",
     nextHook: "NEXT: LV07 THALASSOPHOBIA",
   },
   10: {
@@ -465,7 +465,7 @@ export const FLOOR_DESCENTS = {
     tag: "★ MASTER DECK SHATTERED // MILO FREED ★",
     heading: "FLOOR 20 CONQUERED!",
     speaker: "milo",
-    text: "The Master Deck blows in blinding cyan-gold phosphor! Static unspools like confetti—and {gold}Milo{/} tumbles straight into {pink}Biscuit's{/} frantic leaps!\n\n{gold}MILO:{/} \"WE DID IT! All 99 channels are open—and CH-00's last {red}True Core{/} ran down to {gold}Floor 99{/}!\"",
+    text: "The Master Deck blows in blinding cyan-gold phosphor! Static unspools like confetti—and {gold}Milo{/} tumbles straight into {pink}Ruffles's{/} frantic leaps!\n\n{gold}MILO:{/} \"WE DID IT! All 99 channels are open—and CH-00's last {red}True Core{/} ran down to {gold}Floor 99{/}!\"",
     nextHook: "ALL 99 FLOORS OPEN — DIVE TO LV99!",
   },
 };
@@ -482,8 +482,8 @@ export function getFloorDescent(completedLevel, storyFlags = {}) {
       heading: defiant ? "SIGNAL DEFIED — WELCOME HOME (1994)" : "TAPE EJECTED — CHANNEL EXT3 OFF",
       speaker: "milo",
       text: defiant
-        ? "You rip the True Core cassette clean out of Channel EXT3! The living room carpet feels warm and dry under your sneakers again. Milo laughs in disbelief while Biscuit leaps onto the couch—and outside the window, Bright Oaks Blvd glows peacefully at dusk."
-        : "The 99th reel gently winds to a stop. Every stolen memory returns to its rightful shelf. Milo, Gary, and Biscuit step back into a quiet November evening in 1994—and the living room TV finally clicks off.",
+        ? "You rip the True Core cassette clean out of Channel EXT3! The living room carpet feels warm and dry under your sneakers again. Milo laughs in disbelief while Ruffles leaps onto the couch—and outside the window, Bright Oaks Blvd glows peacefully at dusk."
+        : "The 99th reel gently winds to a stop. Every stolen memory returns to its rightful shelf. Milo, Gary, and Ruffles step back into a quiet November evening in 1994—and the living room TV finally clicks off.",
       nextHook: "THANK YOU FOR PLAYING EXT3 // BACKROOMS 99 ★",
     };
   }
@@ -505,9 +505,9 @@ export const ARCHIVE_TRANSITIONS = [
   "VHS TRACK 01 [MILO'S LOG]: \"If you're seeing this, the living room TV is still tuned to EXT3. Do NOT trust The Broadcaster's smile.\"",
   "VHS TRACK 02 [LABEL: 'DO NOT ERASE']: \"Someone put up forty green EXIT signs on Floor 01, and not a single one agrees on which way 'out' is.\"",
   "VHS TRACK 03 [STATIC BREAK]: \"Gary from Facilities left his Spring Boots and Sonic Amp down in the pipes. Grab 'em—you'll need 'em.\"",
-  "VHS TRACK 04 [PAWPRINTS ON SPINE]: \"Biscuit found you first! Thank goodness—follow his nose up to Floor 04, I'm holding out in the Abandoned Office!\"",
+  "VHS TRACK 04 [PAWPRINTS ON SPINE]: \"Ruffles found you first! Thank goodness—follow his nose up to Floor 04, I'm holding out in the Abandoned Office!\"",
   "VHS TRACK 05 [1994-11-08 02:14 AM]: \"Every 3 Memory Reels we jam into an Exit TV burns through a layer of CH-00's signal. Meet me at the Hotel!\"",
-  "VHS TRACK 06 [SIGNAL SEVERED]: \"The Broadcaster took Milo into Master Reel #20 and blew the power grid. Keep Biscuit close in the dark.\"",
+  "VHS TRACK 06 [SIGNAL SEVERED]: \"The Broadcaster took Milo into Master Reel #20 and blew the power grid. Keep Ruffles close in the dark.\"",
   "VHS TRACK 07 [LOW BATTERY]: \"Whatever is pacing the blackout halls isn't a person. It's CH-00 replaying stolen voices off rewound tapes.\"",
   "VHS TRACK 08 [SALT WATER ON LENS]: \"Navarre Beach?! White sand, emerald water... The Broadcaster spliced our summer vacation right into the floodwaters.\"",
   "VHS TRACK 09 [ECHOING DRIP]: \"Found a sticky note inside a stalagmite: 'GARY'S GOT A JAMMER ON FLOOR 10. KEEP PUSHING.'\"",
@@ -527,7 +527,7 @@ export const ARCHIVE_TRANSITIONS = [
 
 export const TERMINAL_LOGS = [
   "* MAINTENANCE NOTE (GARY): Three stolen Memory Reels override the Exit TV.\n  Please stop trying to jam peanut-butter sandwiches into the VCR slot.",
-  "* MILO'S LOG #01: {red}The Broadcaster{/} calls itself 'CH-00'. It builds these floors out of stolen 1994 home videos—and my dog {pink}Biscuit{/} bolted into Floor 03!",
+  "* MILO'S LOG #01: {red}The Broadcaster{/} calls itself 'CH-00'. It builds these floors out of stolen 1994 home videos—and my dog {pink}Ruffles{/} bolted into Floor 03!",
   "* HALLWAY RULES: No running. No shouting. No bowling rolling chairs into monsters.\n  (You intend to break all three rules immediately.)",
   "* STICKY NOTE ON MONITOR:\n  \"Flashlight straight in their eyes works! They hate bright light—crank hard.\"",
   "* FACILITIES MEMO #41: Whoever dropped a squeaky rubber duck in Corridor B,\n  do NOT remove it. Even the Bacteria stops chasing people to stare at it.",
@@ -544,23 +544,23 @@ export const TERMINAL_LOGS = [
   "* PAYPHONE STICKER: \"If a rotary phone is ringing in the Backrooms, ALWAYS answer it.\n  Half the time it's wrong-number quarters from 1994.\"",
   "* MILO'S LOG #04: \"Floors 05, 10, 15, and 20 trigger a {red}Broadcaster Lockdown{/}!\n  Keep moving, pulse everything, and ride out the signal timer!\"",
   "* CRUMPLED RECIPE: \"Almond Water Ingredients: 80% calm nostalgia, 15% mystery,\n  5% whatever keeps you from going feral under fluorescent tubes.\"",
-  "* POODLE CARE GUIDE: \"Once rescued, press [E] near {pink}Biscuit{/} to pet him!\n  Restores Sanity and sometimes he digs up shiny Brass Tokens!\"",
-  "* FINAL STICKY NOTE (MILO): \"Smash the {gold}Master Deck on Floor 20{/} to break CH-00's grip—and tell Biscuit he's the best boy in all 99 floors.\"",
+  "* POODLE CARE GUIDE: \"Once rescued, press [E] near {pink}Ruffles{/} to pet him!\n  Restores Sanity and sometimes he digs up shiny Brass Tokens!\"",
+  "* FINAL STICKY NOTE (MILO): \"Smash the {gold}Master Deck on Floor 20{/} to break CH-00's grip—and tell Ruffles he's the best boy in all 99 floors.\"",
 ];
 
 export const POODLE_RESCUE_STORY =
-  "* A tiny black-and-white miniature poodle (his collar tag says 'BISCUIT') bolts straight into your arms!\n* He immediately sniffs your hazmat pockets. Oh—THAT'S what those mysterious treats are for! [T]";
+  "* A tiny curly chocolate-and-white poodle (his collar tag says 'RUFFLES') bolts straight into your arms!\n* He immediately sniffs your hazmat pockets. Oh—THAT'S what those mysterious treats are for! [T]";
 
 export const MYSTERIOUS_TREAT_LINES = [
   "* You found a {gold}Mysterious Dog Treat{/}.\n  Smells faintly of peanut butter. Someone left a trail of these...",
-  "* Another {gold}Mysterious Dog Treat{/}.\n  Milo's handwriting on the bag: {pink}'FOR BISCUIT — DO NOT EAT, GARY.'{/}",
+  "* Another {gold}Mysterious Dog Treat{/}.\n  Milo's handwriting on the bag: {pink}'FOR RUFFLES — DO NOT EAT, GARY.'{/}",
   "* {gold}Mysterious Dog Treat{/} acquired.\n  Your hazmat pocket now rattles like a very specific maraca.",
   "* {gold}Mysterious Dog Treat{/}.\n  Oddly gourmet. Definitely meant for a very good boy on Floor 03.",
 ];
 
 export function getTransitionStory(completedLevel) {
   if (completedLevel >= 99) {
-    return "TAPE EJECTED // CHANNEL EXT3 OFF\nThe living room carpet feels dry under your sneakers again. Milo laughs as Biscuit jumps onto the couch and falls straight asleep.";
+    return "TAPE EJECTED // CHANNEL EXT3 OFF\nThe living room carpet feels dry under your sneakers again. Milo laughs as Ruffles jumps onto the couch and falls straight asleep.";
   }
   if (completedLevel < ARCHIVE_TRANSITIONS.length) {
     return ARCHIVE_TRANSITIONS[completedLevel];

@@ -324,7 +324,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     drawUpgradeGate(ctx, room.upgradeGate, state, time);
   }
 
-  // GOLDEN FIVE (LV00–LV05): ATMOSPHERIC LIGHTING, BISCUIT PAWPRINTS, SMASHABLE CRATES & SIGNATURE LANDMARKS!
+  // GOLDEN FIVE (LV00–LV05): ATMOSPHERIC LIGHTING, RUFFLES PAWPRINTS, SMASHABLE CRATES & SIGNATURE LANDMARKS!
   if (room.hasRainWindows) {
     drawRainyOfficeWindows(ctx, time);
   }
@@ -773,13 +773,15 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         const eqSkin = getEquippedSkin(state.meta);
         if (eqSkin && eqSkin.filter && eqSkin.filter !== "none") ctx.filter = eqSkin.filter;
         const pScale = (state.perspective && state.perspective.playerScale) || 1.0;
-        if (Math.abs(pScale - 1.0) > 0.02) {
-          ctx.translate(Math.round(px), Math.round(py + 10));
-          ctx.scale(pScale, pScale);
-          drawSp(ctx, sp, Math.round(-spW(sp) / 2), Math.round(-spH(sp) + walkBob));
-        } else {
-          drawSp(ctx, sp, Math.round(px - spW(sp) / 2), Math.round(py - spH(sp) + 10 + walkBob));
-        }
+        // Smooth living idle animation (gentle breathing + subtle periodic look-around tilt) & crisp walk stride!
+        const breathe = pl.moving ? 0 : Math.sin(time * 2.6) * 0.032;
+        const idleTilt = pl.moving ? Math.sin(time * 13) * 0.045 : (Math.sin(time * 0.72) > 0.78 ? Math.sin(time * 2.2) * 0.05 : 0);
+        const sx = pScale * (1 - breathe * 0.55);
+        const sy = pScale * (1 + breathe);
+        ctx.translate(Math.round(px), Math.round(py + 10));
+        if (Math.abs(idleTilt) > 0.004) ctx.rotate(idleTilt);
+        ctx.scale(sx, sy);
+        drawSp(ctx, sp, Math.round(-spW(sp) / 2), Math.round(-spH(sp) + walkBob));
         ctx.filter = "none";
         if (state.bubbleShieldReady) {
           ctx.strokeStyle = "rgba(102, 246, 255, 0.85)";
@@ -6310,7 +6312,7 @@ function drawEvolvingLobby(ctx, room, state, time) {
       ctx.fillText("[E] MILO NOTE", nx, ny - 11);
     }
   }
-  // Biscuit's Cozy Blue Dog Bed appears permanently in Lobby Room 1 once you've ever rescued him!
+  // Ruffles's Cozy Blue Dog Bed appears permanently in Lobby Room 1 once you've ever rescued him!
   if (hasPup) {
     const bx = ROOM_OX + 42;
     const by = ROOM_OY + ROOM_H - 34;
@@ -6321,7 +6323,7 @@ function drawEvolvingLobby(ctx, room, state, time) {
     ctx.font = "bold 4.8px monospace";
     ctx.textAlign = "center";
     ctx.fillStyle = "#d8f4ff";
-    ctx.fillText("BISCUIT ♥", bx, by + 13);
+    ctx.fillText("RUFFLES ♥", bx, by + 13);
   }
   // Earned Milestone Floor Trophies displayed on a mini wall shelf!
   if (best >= 5) {
@@ -6809,7 +6811,7 @@ function drawHotelChandelierPool(ctx, time) {
 }
 
 function drawBiscuitPawprints(ctx, dir, time) {
-  // Glowing tiny golden poodle pawprints on Floor 03 leading straight to Biscuit's room!
+  // Glowing tiny golden poodle pawprints on Floor 03 leading straight to Ruffles's room!
   ctx.save();
   const cx = ROOM_OX + ROOM_W / 2;
   const cy = ROOM_OY + ROOM_H / 2;

@@ -116,20 +116,23 @@ export function resetAddictionForFloor(state, isFreshRun = false) {
     r.sweepsTerminal = null;
   }
 
-  // 1) STARTER SKILL CASSETTE on Floor 00 Room 1 (simple, direct 3-stat choice: SPEED / LIGHT / PULSE!)
-  const startRoom = dungeon.rooms.get(dungeon.startKey);
+  // 1) Calm spooky early-floor pacing: keep Floor 00 Room 1 pure traversal (no flashing starter upgrade clutter!);
+  //    Starter Skill Cassette waits cleanly in a side discovery room on Floor 01+ instead!
   const totalSkillRanks = state.skills && state.skills.ranks
     ? (state.skills.ranks.speed || 0) + (state.skills.ranks.light || 0) + (state.skills.ranks.pulse || 0)
     : 0;
-  if (startRoom && dungeon.floorNum === 0 && totalSkillRanks === 0 && !(state.skills && state.skills.points > 0)) {
-    const spot = findOpenFloorSpot(startRoom, 120, 148);
-    startRoom.bootlegDrop = {
-      x: spot.x,
-      y: spot.y,
-      collected: false,
-      label: "SKILL UPGRADE!",
-      source: "skill",
-    };
+  if (dungeon.floorNum >= 1 && totalSkillRanks === 0 && !(state.skills && state.skills.points > 0)) {
+    const sideRoom = [...dungeon.rooms.values()].find((r) => r.role !== "start" && !r.specialRoom && r.mode !== "sidescroll");
+    if (sideRoom) {
+      const spot = findOpenFloorSpot(sideRoom, 120, 148);
+      sideRoom.bootlegDrop = {
+        x: spot.x,
+        y: spot.y,
+        collected: false,
+        label: "SIGNAL UPGRADE",
+        source: "skill",
+      };
+    }
   }
 
   // 2) SWEEPS WEEK RISK/REWARD CHALLENGE TERMINAL (unlocks at Floor 03+ for progressive complexity!)
@@ -620,9 +623,9 @@ export function drawAddictionRoomProps(ctx, room, state, time) {
 
 export function drawRatingsOverdriveOSD(ctx, state, time, viewX, viewY, viewW, viewH) {
   if (!state || !state.addict || state.mode !== "playing") return;
-  // Progressive complexity: keep Floor 00 ultra-clean and uncluttered; Live Ratings unlock on Floor 01+!
+  // Calm spooky opening pacing: keep Floors 00 & 01 purely atmospheric & traversal-focused; Live Ratings unlock at Floor 02+!
   const floorNum = (state.dungeon && state.dungeon.floorNum) || 0;
-  if (floorNum < 1) return;
+  if (floorNum < 2) return;
   const ad = state.addict;
   const tier = getRatingsTier(ad.viewers);
   ctx.save();

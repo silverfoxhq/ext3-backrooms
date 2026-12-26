@@ -22,6 +22,9 @@ export function createAtmosphereState() {
     chyron: null,        // { code, name, sub, timer, maxTime }
     camFlash: 0,
     pendingPhotoSnap: false,
+    lightningFlash: 0,
+    lightningTimer: 6.5,
+    thunderPending: 0,
   };
 }
 
@@ -120,9 +123,29 @@ export function updateAtmosphere(dt, state, audio, helpers) {
   const room = state.currentRoom;
   const roomKey = `${room.gx},${room.gy}`;
   const cfg = state.dungeon && state.dungeon.levelConfig;
+  const floorNum = cfg ? cfg.num : 0;
   const theme = cfg ? cfg.theme : THEME_FAMILIES.LOBBY;
+  const isRainFloor = floorNum === 1 || floorNum === 4 || theme === THEME_FAMILIES.OFFICE;
 
-  // 1) Footprints as player moves (subtle wet rings in Poolrooms, damp steps in Lobby/Hotel, dust scuffs elsewhere)
+  // Distant Thunderstorms on Rain Floors (LV01 Rainy Concrete Depot & LV04 Abandoned Office!)
+  atmo.lightningFlash = Math.max(0, (atmo.lightningFlash || 0) - dt * 2.4);
+  if (atmo.thunderPending > 0) {
+    atmo.thunderPending -= dt;
+    if (atmo.thunderPending <= 0) {
+      atmo.thunderPending = 0;
+      if (audio && audio.playDistantThunder) audio.playDistantThunder();
+    }
+  }
+  if (isRainFloor && !room.specialRoom) {
+    atmo.lightningTimer = (atmo.lightningTimer ?? 6.5) - dt;
+    if (atmo.lightningTimer <= 0) {
+      atmo.lightningTimer = 8.5 + Math.random() * 7.5;
+      atmo.lightningFlash = 1.0;
+      atmo.thunderPending = 0.45 + Math.random() * 0.45;
+    }
+  }
+
+  // 1) Footprints as player moves (subtle wet rings in Poolrooms & Rain floors, damp steps in Lobby/Hotel, dust scuffs elsewhere)
   if (atmo.lastX !== null && room.mode !== "sidescroll") {
     const moved = Math.hypot(pl.x - atmo.lastX, pl.y - atmo.lastY);
     if (moved < 45) {
@@ -131,7 +154,7 @@ export function updateAtmosphere(dt, state, audio, helpers) {
         atmo.stepDist = 0;
         atmo.stepSide = -atmo.stepSide;
         const kind =
-          theme === THEME_FAMILIES.POOLROOMS || theme === THEME_FAMILIES.COURTYARD || theme === THEME_FAMILIES.MOONLIT
+          isRainFloor || theme === THEME_FAMILIES.POOLROOMS || theme === THEME_FAMILIES.COURTYARD || theme === THEME_FAMILIES.MOONLIT
             ? "water"
             : theme === THEME_FAMILIES.PIPES || theme === THEME_FAMILIES.SUBWAY || theme === THEME_FAMILIES.ABYSS
             ? "dust"
@@ -260,7 +283,68 @@ export function drawRoomAtmosphereOverlay(ctx, room, state, time) {
     ctx.globalAlpha = 1;
   }
 
-  // 2) Living Room-Matched Ambient Floating Motes (glint brightly inside your Flashlight beam!)
+  // 2) Living Room-Matched Ambient Floating Motes + Full-Room Rain & Distant Thunderstorms (LV01 & LV04)!
+  const floorNum = cfg ? cfg.num : 0;
+  const isRainFloor = !room.specialRoom && (floorNum === 1 || floorNum === 4 || theme === THEME_FAMILIES.OFFICE);
+
+  if (isRainFloor) {
+    // Cool atmospheric rainy mist wash + slanted falling rain streaks in EVERY room!
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+    ctx.clip();
+
+    const mistG = ctx.createLinearGradient(0, ROOM_OY, 0, ROOM_OY + ROOM_H);
+    mistG.addColorStop(0, "rgba(116, 178, 232, 0.14)");
+    mistG.addColorStop(0.5, "rgba(44, 82, 128, 0.05)");
+    mistG.addColorStop(1, "rgba(24, 48, 86, 0.14)");
+    ctx.fillStyle = mistG;
+    ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+
+    // 42 Slanted Falling Rain Streaks (layered depth: fast bright streaks + softer mist streaks)
+    const lf = (state.atmo && state.atmo.lightningFlash) || 0;
+    for (let i = 0; i < 42; i++) {
+      const spd = 148 + (i % 5) * 34;
+      const len = 7 + (i % 4) * 3.5;
+      const rx = ((i * 41.7 + time * (-32 - (i % 3) * 8)) % (ROOM_W + 40) + (ROOM_W + 40)) % (ROOM_W + 40) - 20;
+      const ry = ((i * 29.3 + time * spd) % (ROOM_H + 30)) - 15;
+      const bright = lf > 0.15 ? 0.58 : (i % 3 === 0 ? 0.34 : 0.20);
+      ctx.strokeStyle = `rgba(186, 228, 255, ${bright.toFixed(2)})`;
+      ctx.lineWidth = i % 4 === 0 ? 1.15 : 0.75;
+      ctx.beginPath();
+      ctx.moveTo(ROOM_OX + rx, ROOM_OY + ry);
+      ctx.lineTo(ROOM_OX + rx - len * 0.28, ROOM_OY + ry + len);
+      ctx.stroke();
+    }
+
+    // Live raindrop splash ripples hitting damp floor puddles across the room!
+    for (let p = 0; p < 12; p++) {
+      const cycle = (time * (1.2 + (p % 3) * 0.35) + p * 0.71) % 1;
+      const sx = ROOM_OX + 22 + ((p * 73 + Math.floor(time * 0.6 + p) * 19) % (ROOM_W - 44));
+      const sy = ROOM_OY + 22 + ((p * 47 + Math.floor(time * 0.5 + p) * 23) % (ROOM_H - 44));
+      const rad = 1.2 + cycle * 6.5;
+      const a = (1 - cycle) * (lf > 0.2 ? 0.55 : 0.34);
+      ctx.strokeStyle = `rgba(176, 232, 255, ${a.toFixed(2)})`;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, rad, rad * 0.48, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Distant Thunderstorm Lightning Sheet-Flash (cinematic double-peak blue-white sky flash!)
+    if (lf > 0.02) {
+      const doublePeak = lf > 0.65 ? (lf - 0.65) * 2.4 : lf > 0.35 ? (lf - 0.35) * 1.3 : lf * 0.6;
+      const flashA = Math.min(0.46, Math.max(0, doublePeak * 0.44));
+      const lg = ctx.createLinearGradient(ROOM_OX, ROOM_OY, ROOM_OX + ROOM_W, ROOM_OY + ROOM_H);
+      lg.addColorStop(0, `rgba(205, 238, 255, ${flashA.toFixed(2)})`);
+      lg.addColorStop(0.55, `rgba(148, 204, 255, ${(flashA * 0.55).toFixed(2)})`);
+      lg.addColorStop(1, `rgba(96, 152, 240, ${(flashA * 0.22).toFixed(2)})`);
+      ctx.fillStyle = lg;
+      ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+    }
+    ctx.restore();
+  }
+
   const seed = ((room.gx + 11) * 73 + (room.gy + 7) * 131 + ((cfg && cfg.level) || 0) * 19) & 1023;
   const isWater = theme === THEME_FAMILIES.POOLROOMS || theme === THEME_FAMILIES.COURTYARD || theme === THEME_FAMILIES.MOONLIT;
   const isEmber = theme === THEME_FAMILIES.PIPES || theme === THEME_FAMILIES.BOILER;

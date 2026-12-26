@@ -168,56 +168,93 @@ export function buildHDPlayer(frameIdx = 0, dir = "down") {
 }
 
 // =========================================================================
-// 2. BISCUIT — COMPACT SHARP ANGULAR INK HOUND WITH RED BANDANA (24x20)
+// 2. RUFFLES — CURLY CHOCOLATE-AND-WHITE PARTI POODLE WITH RED STAR TAG (26x22)
 // =========================================================================
 export function buildHDPoodle(frameIdx = 0, mode = "right") {
-  const { c, ctx } = makeInk(24, 20);
-  const bob = frameIdx === 1 ? -0.8 : 0;
+  const { c, ctx } = makeInk(26, 22);
+  const bob = frameIdx === 1 ? -0.9 : 0;
+  const step = frameIdx === 1 ? -1.1 : frameIdx === 2 ? 1.1 : 0;
   const flip = mode === "left";
-  inkShadow(ctx, 12, 17.6, 7.5, 1.9);
+  inkShadow(ctx, 13, 19.6, 8.2, 2.0);
 
   ctx.save();
   if (flip) {
-    ctx.translate(24, 0);
+    ctx.translate(26, 0);
     ctx.scale(-1, 1);
   }
-  const wag = frameIdx === 1 ? -1.4 : 0.8;
-  // Sharp angular hound silhouette (pointed ears, jaunty tail, tapered legs!)
-  poly(ctx, [
-    [2.6, 8.8 + bob + wag], [5.4, 10.4 + bob], [14.2, 9.8 + bob],
-    [16.2, 5.2 + bob], [17.8, 7.4 + bob], [20.6, 7.2 + bob], [21.6, 9.4 + bob],
-    [18.8, 11.2 + bob], [17.6, 17.2], [15.4, 17.2], [15.0, 13.6 + bob],
-    [9.2, 13.6 + bob], [8.6, 17.2], [6.2, 17.2], [5.8, 12.2 + bob], [2.2, 10.6 + bob + wag],
-  ], "#ece4d4", "#06070c", 1.25);
+  const wag = frameIdx === 1 ? -1.4 : 0.9;
 
-  // Dark ink underbelly & brown saddle patch
-  poly(ctx, [[7.2, 10.4 + bob], [13.2, 10.2 + bob], [12.2, 13.2 + bob], [6.6, 12.4 + bob]], "#8c4e28");
-  poly(ctx, [[6.4, 12.8 + bob], [16.8, 12.6 + bob], [16.2, 13.8 + bob], [6.6, 13.8 + bob]], "#12131c");
-  // Blazing crimson bandana!
-  poly(ctx, [[13.8, 9.6 + bob], [17.6, 10.4 + bob], [15.4, 12.8 + bob]], "#f03848", "#06070c", 0.85);
-  // Crisp eye & nose glint
-  ctx.fillStyle = "#08090e";
-  ctx.fillRect(17.5, 8.1 + bob, 1.5, 1.5);
-  ctx.fillRect(20.6, 8.6 + bob, 1.3, 1.3);
+  // Curly fluffy white tail puff bobbing at back
+  poly(ctx, [
+    [2.0, 9.2 + bob + wag], [4.2, 6.4 + bob + wag], [6.8, 7.6 + bob], [5.8, 11.4 + bob], [2.4, 11.4 + bob + wag],
+  ], "#f4f1ea", "#08070f", 1.15);
+
+  // Curly fluffy white poodle legs (long & fluffy just like Ruffles!)
+  const drawLeg = (lx, ly) => {
+    poly(ctx, [[lx, ly], [lx + 2.8, ly], [lx + 3.0, ly + 5.8], [lx - 0.2, ly + 5.8]], "#f2efe7", "#08070f", 1.1);
+    ctx.fillStyle = "#cfc8ba";
+    ctx.fillRect(lx + 1.5, ly + 0.6, 1.1, 4.6);
+  };
+  drawLeg(6.4, 13.6 + step * 0.45);
+  drawLeg(9.4, 13.8 - step * 0.35);
+  drawLeg(14.8, 13.8 + step * 0.35);
+  drawLeg(17.4, 13.6 - step * 0.45);
+
+  // Scalloped curly white body torso
+  poly(ctx, [
+    [5.2, 9.0 + bob], [8.0, 7.8 + bob], [12.4, 7.6 + bob], [16.8, 8.4 + bob],
+    [19.2, 10.6 + bob], [18.8, 14.6 + bob], [14.8, 15.0 + bob], [9.4, 15.0 + bob],
+    [5.6, 14.4 + bob], [4.6, 11.6 + bob],
+  ], "#f5f2eb", "#08070f", 1.25);
+
+  // Signature curly CHOCOLATE-BROWN saddle patch across Ruffles's back!
+  poly(ctx, [
+    [6.4, 8.4 + bob], [10.4, 7.9 + bob], [14.2, 8.3 + bob], [15.4, 10.8 + bob],
+    [13.6, 13.4 + bob], [10.6, 12.2 + bob], [8.2, 13.8 + bob], [6.0, 11.8 + bob],
+  ], "#785540", "#3a2519", 0.75);
+  // Subtle curl shading inside saddle
+  ctx.fillStyle = "#523728";
+  ctx.fillRect(8.0, 9.6 + bob, 2.2, 1.6);
+  ctx.fillRect(11.6, 9.2 + bob, 2.0, 1.8);
+  ctx.fillRect(10.0, 11.0 + bob, 1.8, 1.4);
+
+  // Black collar + shiny tiny RED STAR tag hanging at chest!
+  poly(ctx, [[16.2, 9.4 + bob], [19.4, 10.2 + bob], [18.8, 11.8 + bob], [15.6, 11.0 + bob]], "#12131c", "#06060b", 0.7);
+  poly(ctx, [[18.6, 11.6 + bob], [19.8, 12.6 + bob], [18.6, 14.2 + bob], [17.4, 12.6 + bob]], "#e82e3e", "#08070f", 0.7);
+
+  // Curly fluffy CHOCOLATE-BROWN head & floppy curly ears (with cute WHITE snout/muzzle!)
+  poly(ctx, [
+    [16.0, 4.4 + bob], [19.6, 3.6 + bob], [22.2, 5.2 + bob], [22.0, 9.6 + bob],
+    [18.8, 10.8 + bob], [15.6, 9.4 + bob], [15.2, 6.4 + bob],
+  ], "#7c5842", "#08070f", 1.2);
+  // Dark curly shading on crown & floppy ear
+  poly(ctx, [[15.6, 5.8 + bob], [18.4, 5.4 + bob], [18.6, 10.2 + bob], [15.8, 9.6 + bob]], "#583c2b");
+  // Cute fluffy WHITE muzzle/snout!
+  poly(ctx, [[20.2, 6.8 + bob], [24.2, 7.2 + bob], [24.0, 9.8 + bob], [19.8, 9.8 + bob]], "#f7f4ed", "#08070f", 1.0);
+  // Dark bright eye + tiny nose
+  ctx.fillStyle = "#08070e";
+  ctx.fillRect(19.6, 6.0 + bob, 1.6, 1.6);
+  ctx.fillRect(23.2, 7.6 + bob, 1.3, 1.3);
   if (mode === "bark") {
-    poly(ctx, [[21.4, 7.0 + bob], [23.6, 5.4 + bob], [22.2, 8.4 + bob]], "#ffe866");
+    poly(ctx, [[24.2, 6.2 + bob], [26.0, 4.8 + bob], [24.8, 7.8 + bob]], "#ffe866");
   }
   ctx.restore();
   return c;
 }
 
 export function buildHDPoodleRunt(frameIdx = 0) {
-  const { c, ctx } = makeInk(18, 16);
+  const { c, ctx } = makeInk(20, 18);
   const bob = frameIdx === 1 ? -0.7 : 0;
-  inkShadow(ctx, 9, 13.8, 5.2, 1.5);
-  poly(ctx, [
-    [2.5, 7.8 + bob], [10.6, 7.4 + bob], [12.4, 4.0 + bob], [15.8, 6.2 + bob],
-    [14.2, 9.4 + bob], [13.4, 13.4], [11.6, 13.4], [11.2, 10.6 + bob],
-    [7.2, 10.6 + bob], [6.6, 13.4], [4.8, 13.4],
-  ], "#efe7d6", "#06070c", 1.1);
-  poly(ctx, [[10.6, 7.4 + bob], [13.4, 8.2 + bob], [11.8, 10.0 + bob]], "#44f0ff");
-  ctx.fillStyle = "#08090e";
-  ctx.fillRect(13.0, 6.2 + bob, 1.2, 1.2);
+  inkShadow(ctx, 10, 15.6, 5.8, 1.5);
+  // Tiny curly chocolate-and-white Ruffles pup!
+  poly(ctx, [[4.0, 8.2 + bob], [13.2, 8.0 + bob], [14.0, 12.6 + bob], [4.6, 12.6 + bob]], "#f5f2eb", "#08070f", 1.1);
+  poly(ctx, [[5.4, 8.4 + bob], [10.6, 8.4 + bob], [10.0, 11.4 + bob], [5.8, 11.4 + bob]], "#785540");
+  poly(ctx, [[5.6, 12.4], [7.6, 12.4], [7.6, 15.2], [5.6, 15.2]], "#f2efe7", "#08070f", 0.9);
+  poly(ctx, [[11.2, 12.4], [13.2, 12.4], [13.2, 15.2], [11.2, 15.2]], "#f2efe7", "#08070f", 0.9);
+  poly(ctx, [[11.4, 4.6 + bob], [16.2, 4.6 + bob], [16.4, 9.2 + bob], [11.4, 9.2 + bob]], "#7c5842", "#08070f", 1.1);
+  poly(ctx, [[14.8, 6.4 + bob], [17.8, 6.8 + bob], [17.4, 9.0 + bob], [14.6, 9.0 + bob]], "#f7f4ed", "#08070f", 0.9);
+  ctx.fillStyle = "#e82e3e"; ctx.fillRect(13.2, 9.4 + bob, 2.0, 2.0);
+  ctx.fillStyle = "#08070f"; ctx.fillRect(14.4, 5.8 + bob, 1.2, 1.2);
   return c;
 }
 

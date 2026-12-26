@@ -1953,6 +1953,12 @@ function damagePlayer(amount = 1, msg = null) {
   if (state.floorMetrics) state.floorMetrics.damage += amount;
   pl.invuln = 1.5;
   state.visorEmote = { mood: "hurt", timer: 1.1 };
+  // Ruffles occasionally reacts with concern when you take a hit (organic, never spammy!)
+  if (state.dog && state.dog.rescued && (!state.dog.bubbleTimer || state.dog.bubbleTimer <= 0) && Math.random() < 0.58) {
+    state.dog.bubbleText = Math.random() < 0.5 ? "ARF!?" : "!";
+    state.dog.bubbleTimer = 1.9;
+    audio.playDogBark(false);
+  }
   state.combo.count = 0;
   state.combo.timer = 0;
   state.flash = 1.0;
@@ -3786,12 +3792,12 @@ function checkDoorTransitions() {
   const doorKey = dir.dy < 0 ? "N" : dir.dy > 0 ? "S" : dir.dx < 0 ? "W" : "E";
   const oppKey = { N: "S", S: "N", E: "W", W: "E" }[doorKey];
   if (room.crawlVents && room.crawlVents[doorKey] && !(room._ventsCleared && room._ventsCleared[doorKey])) {
-    room._ventsCleared = room._ventsCleared || {};
-    nextRoom._ventsCleared = nextRoom._ventsCleared || {};
-    room._ventsCleared[doorKey] = true;
-    nextRoom._ventsCleared[oppKey] = true;
-    state.crawlVent = createCrawlVent(room, nextRoom, dir, state.dungeon ? state.dungeon.floorNum : 0);
-    state.tearBoost = Math.max(state.tearBoost, 0.55);
+    const reason = typeof room.crawlVents[doorKey] === "string" ? room.crawlVents[doorKey] : "SHORTCUT TO TAPE SECTOR";
+    state.crawlVent = createCrawlVent(room, nextRoom, dir, state.dungeon ? state.dungeon.floorNum : 0, reason);
+    state.crawlVent.doorKey = doorKey;
+    state.crawlVent.oppKey = oppKey;
+    dismissSubtitle();
+    state.tearBoost = Math.max(state.tearBoost, 0.45);
     audio.setSiloAmbience(true);
     audio.playPerspectiveWarp();
     return;
@@ -4471,15 +4477,30 @@ function update(dt) {
     if (state.crawlVent && state.crawlVent.done) {
       const cv = state.crawlVent;
       state.crawlVent = null;
-      const bonus = cv.coins + (cv.hits === 0 ? 15 : 0);
-      if (bonus > 0) state.coins = (state.coins || 0) + bonus;
-      completeRoomTransition(cv.fromRoom, cv.toRoom, cv.dir);
-      audio.setSiloAmbience(cv.toRoom && cv.toRoom.mode === "sidescroll");
-      if (cv.hits === 0) {
-        audio.playRoomClearFanfare();
-        spawnPopup(state.player.x, state.player.y - 16, `FLAWLESS VENT! +${bonus}¢`, "#58f5ff");
-      } else if (bonus > 0) {
-        spawnPopup(state.player.x, state.player.y - 14, `VENT CLEARED! +${bonus}¢`, "#ffe266");
+      if (cv.backedOut) {
+        // Player manually crawled backward out of the vent -> step safely back into starting room!
+        audio.setSiloAmbience(cv.fromRoom && cv.fromRoom.mode === "sidescroll");
+        state.player.x = Math.max(24, Math.min(ROOM_W - 24, state.player.x - cv.dir.dx * 16));
+        state.player.y = Math.max(24, Math.min(ROOM_H - 24, state.player.y - cv.dir.dy * 16));
+      } else {
+        if (cv.fromRoom && cv.doorKey) {
+          cv.fromRoom._ventsCleared = cv.fromRoom._ventsCleared || {};
+          cv.fromRoom._ventsCleared[cv.doorKey] = true;
+        }
+        if (cv.toRoom && cv.oppKey) {
+          cv.toRoom._ventsCleared = cv.toRoom._ventsCleared || {};
+          cv.toRoom._ventsCleared[cv.oppKey] = true;
+        }
+        const bonus = cv.coins + (cv.hits === 0 ? 15 : 0);
+        if (bonus > 0) state.coins = (state.coins || 0) + bonus;
+        completeRoomTransition(cv.fromRoom, cv.toRoom, cv.dir);
+        audio.setSiloAmbience(cv.toRoom && cv.toRoom.mode === "sidescroll");
+        if (cv.hits === 0) {
+          audio.playRoomClearFanfare();
+          spawnPopup(state.player.x, state.player.y - 16, `FLAWLESS VENT! +${bonus}¢`, "#7cf6ff");
+        } else if (bonus > 0) {
+          spawnPopup(state.player.x, state.player.y - 14, `VENT CLEARED! +${bonus}¢`, "#ffe266");
+        }
       }
     }
     return;
@@ -6236,9 +6257,11 @@ function render(time) {
     renderRoomLayer(bufCtx, state.currentRoom, time, sprites, state, skX, skY);
   }
 
+  // Never accidentally enter vertical portrait mode when the screen is widescreen/landscape!
   const isPortraitFull =
     touchInput.active &&
-    glCanvas.clientHeight > glCanvas.clientWidth * 1.12;
+    window.innerHeight > window.innerWidth * 1.05 &&
+    glCanvas.clientHeight > glCanvas.clientWidth * 1.08;
 
   if (isPortraitFull) {
     // True Dedicated-Deck Vertical Handheld CRT (ZERO top gap & ZERO controls covering the action!)

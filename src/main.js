@@ -2144,10 +2144,11 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
     const d = Math.hypot(dx, dy);
     if (d < maxR + 14) {
       const skm = getSkillMods(state);
-      // ★ BASEKIT PHOSPHOR CRIT SHATTER: Pulsing a flashlight-blinded monster triggers a 2-step CRIT SHATTER!
+      // ★ BASEKIT PHOSPHOR CRIT SHATTER + ANIME KATANA BLADE FOCUS!
       const isBlindedCrit = e.blindTimer > 0;
+      const bladeBonus = (state.bladeFocusCharges || 0) > 0 ? 1 : 0;
       const blindShatter = isBlindedCrit ? 1 + (skm.blindShatterDmg || 0) : 0;
-      const dmg = (overclock ? 2 : 1) + (state.upgrades.master_tape ? 1 : 0) + (skm.pulseBonusDmg || 0) + blindShatter;
+      const dmg = (overclock ? 2 : 1) + (state.upgrades.master_tape ? 1 : 0) + (skm.pulseBonusDmg || 0) + blindShatter + bladeBonus;
       e.hp -= dmg;
       e.awake = true;
       e.hitFlash = isBlindedCrit ? 0.28 : 0.18;
@@ -2297,6 +2298,11 @@ function triggerPulse() {
   const maxR = Math.round((hasSoda ? 84 : 58) * (overclock ? 1.38 : 1.0) * feverScale * (skm.pulseRadiusMul || 1.0));
 
   firePulseAt(pl.x, pl.y, maxR, false);
+  if ((state.bladeFocusCharges || 0) > 0) {
+    state.bladeFocusCharges -= 1;
+    spawnParticles(pl.x, pl.y, ["#ff68e8", "#5ceeff", "#ffffff"], 14, 96);
+    spawnPopup(pl.x, pl.y - 16, `⚔ BLADE WAVE! (${state.bladeFocusCharges} LEFT)`, "#ff78e8");
+  }
 
   // ★ PRIME TIME OVERDRIVE & PULSE LV4 MASTER AMP fire independent echo waves!
   if (state.addict && state.addict.primeTimer > 0) {
@@ -2999,57 +3005,131 @@ function triggerInteract() {
     return;
   }
 
-  // 00c. SECRET ANIME / WAIFU / EVANGELION SHRINE ROOM (connected off Bright Oaks Blvd!)
+  // 00c. SECRET ANIME / WAIFU / EVANGELION DEN (attached to every Bright Oaks Safe Hub!)
   if (room.animeShrine) {
     const sh = room.animeShrine;
-    const dCooler = sh.coolers ? Math.hypot(pl.x - sh.coolers.x, pl.y - sh.coolers.y) : 999;
-    const dShrine = Math.hypot(pl.x - sh.shrineX, pl.y - sh.shrineY);
-    if (dCooler < 44 && dCooler <= dShrine) {
-      if (!sh.coolers.drank) {
-        sh.coolers.drank = true;
-        pl.hp = Math.min(pl.maxHp, pl.hp + 1);
-        pl.sanity = Math.min(100, pl.sanity + 25);
-        audio.playPickup(true);
+    const cands = [{ k: "shrine", d: Math.hypot(pl.x - sh.shrineX, pl.y - sh.shrineY), maxD: 56 }];
+    if (sh.coolers) cands.push({ k: "cooler", d: Math.hypot(pl.x - sh.coolers.x, pl.y - sh.coolers.y), maxD: 46 });
+    if (sh.katanaRack) cands.push({ k: "katana", d: Math.hypot(pl.x - sh.katanaRack.x, pl.y - sh.katanaRack.y), maxD: 46 });
+    if (sh.gachapon) cands.push({ k: "gacha", d: Math.hypot(pl.x - sh.gachapon.x, pl.y - sh.gachapon.y), maxD: 46 });
+    if (sh.scrolls) {
+      for (const sc of sh.scrolls) {
+        cands.push({ k: `scroll_${sc.id}`, sc, d: Math.hypot(pl.x - sc.x, pl.y - sc.y), maxD: 40 });
+      }
+    }
+    const valid = cands.filter((c) => c.d < c.maxD).sort((a, b) => a.d - b.d);
+    const pick = valid[0];
+    if (pick) {
+      if (pick.k === "cooler") {
+        if (!sh.coolers.drank) {
+          sh.coolers.drank = true;
+          pl.hp = Math.min(pl.maxHp, pl.hp + 1);
+          pl.sanity = Math.min(100, pl.sanity + 25);
+          audio.playPickup(true);
+          audio.playAnimeSparkle();
+          triggerHaptic("pickup");
+          spawnParticles(sh.coolers.x, sh.coolers.y - 6, ["#ff9228", "#ffe866", "#5ceeff", "#ffffff"], 20, 74);
+          spawnPopup(sh.coolers.x, sh.coolers.y - 16, "+1 HEART // LCL!", "#ff9838");
+          showSubtitle("* Ice-cold NERV LCL tank... wait, it's just orange Fanta. (+1 Heart & +25 Sanity)", 4.4, false, "eva01");
+        } else {
+          audio.playAnimeSparkle();
+          showSubtitle("* Empty Fanta cans and a sticky note: \"GET IN THE ROBOT, KID.\"", 3.6, false, "eva01");
+        }
+        return;
+      }
+      if (pick.k === "katana") {
+        audio.playKnifeShing();
+        audio.playAnimeSparkle();
+        triggerHaptic("pulse");
+        state.flash = Math.max(state.flash || 0, 0.35);
+        spawnParticles(sh.katanaRack.x, sh.katanaRack.y, ["#ff68e8", "#5ceeff", "#ffffff", "#ffe848"], 24, 96);
+        if (!sh.katanaRack.sharpened) {
+          sh.katanaRack.sharpened = true;
+          state.bladeFocusCharges = (state.bladeFocusCharges || 0) + 3;
+          spawnPopup(sh.katanaRack.x, sh.katanaRack.y - 16, "⚔ +3 BLADE PULSES!", "#ff78e8");
+          showSubtitle("* While the monsters chased you, you studied the blade. (Next 3 Pulses deal +1 DMG!)", 4.6, false, "eva01");
+        } else {
+          spawnPopup(sh.katanaRack.x, sh.katanaRack.y - 14, "SHING!!", "#5ceeff");
+          showSubtitle("* Plastic mall-ninja katana. Surprisingly aerodynamic.", 3.2, false, "eva01");
+        }
+        return;
+      }
+      if (pick.k === "gacha") {
+        const gp = sh.gachapon;
+        const isFree = !gp.freeUsed;
+        if (!isFree && state.tokens < 2) {
+          audio.playHit(false);
+          spawnPopup(gp.x, gp.y - 16, "NEED 2¢!", "#ff6884");
+          return;
+        }
+        if (isFree) gp.freeUsed = true;
+        else state.tokens -= 2;
+        gp.spins += 1;
+        audio.playJackpot();
         audio.playAnimeSparkle();
         triggerHaptic("pickup");
-        spawnParticles(sh.coolers.x, sh.coolers.y - 6, ["#ff9228", "#ffe866", "#5ceeff", "#ffffff"], 20, 74);
-        spawnPopup(sh.coolers.x, sh.coolers.y - 16, "+1 HEART // LCL!", "#ff9838");
-        showSubtitle("* You crack open an ice-cold orange LCL tank from the NERV cooler...\n  Wait, it's just orange Fanta! (+1 Heart & +25 Sanity)", 5.6, true);
-      } else {
-        audio.playAnimeSparkle();
-        showSubtitle("* Empty orange Fanta cans and a taped note: \"GET IN THE ROBOT, WANDERER.\"", 4.4, false);
-      }
-      return;
-    }
-    if (dShrine < 56) {
-      audio.playEvaFanfare();
-      audio.setEvaChiptune(true, true);
-      audio.playAnimeSparkle();
-      triggerHaptic("rescue");
-      state.visorEmote = { mood: "overdrive", timer: 2.2 };
-      spawnParticles(sh.shrineX, sh.shrineY - 8, ["#ff68d8", "#48ff68", "#ffe848", "#5ceeff", "#ffffff"], 28, 92);
-      spawnPopup(sh.shrineX, sh.shrineY - 22, "♪ 8-BIT EVA-01!! ★", "#ff78e8");
-      if (!sh.inspected) {
-        sh.inspected = true;
-        pl.sanity = Math.min(100, pl.sanity + 15);
-        awardTokens(3, sh.shrineX - 10, sh.shrineY);
-        awardTickets(10, sh.shrineX + 10, sh.shrineY);
-        showSubtitle("* OBNOXIOUS ANIME DEN // EVA-01!\n  Wall-to-wall neon waifu scrolls, a 6-ft purple-and-lime Evangelion cutout, and 8-bit 'Cruel Angel's Thesis' blasting from nowhere! (+15 Sanity, +3¢, +10 ★!)", 6.8, true);
-      } else {
-        const quips = [
-          "* A glowing waifu scroll sparkles intensely. \"Notice me, Hazmat-senpai!! ♥\"",
-          "* The Evangelion Unit-01 cardboard cutout stares into your soul. Synchronization Rate: 400%.",
-          "* A tiny plastic katana rack says 'WHILE YOU WERE IN THE BACKROOMS, I STUDIED THE BLADE.'",
-          "* Someone left a stack of bootleg 1997 Anime VHS tapes labeled 'NOT EVEN SUBBED — GOOD LUCK.'",
+        spawnParticles(gp.x, gp.y - 8, ["#ff68d8", "#ffe848", "#48ff68", "#5ceeff"], 22, 84);
+        const prizes = [
+          () => { pl.hp = Math.min(pl.maxHp, pl.hp + 1); pl.sanity = Math.min(100, pl.sanity + 30); spawnPopup(gp.x, gp.y - 18, "★ RAMUNE SODA! +1 HP", "#5ceeff"); return "Capsule popped: Fizzing Ramune Soda! (+1 Heart & +30 Sanity)"; },
+          () => { pl.battery = 100; pl.overchargeTimer = 8; awardTokens(3, gp.x, gp.y); spawnPopup(gp.x, gp.y - 18, "★ SHURIKEN! +3¢ LITE", "#ffe848"); return "Capsule popped: Shiny Plastic Shuriken + 3¢ & Full Light!"; },
+          () => { awardTickets(8, gp.x, gp.y); spawnPopup(gp.x, gp.y - 18, "★ MECHA DECAL! +8★", "#ff78e8"); return "Capsule popped: Holographic Unit-01 Decal! (+8 Arcade Tickets!)"; },
+          () => { state.dog.treats += 2; spawnPopup(gp.x, gp.y - 18, "★ ONIGIRI! +2 TREATS", "#74ff9e"); return "Capsule popped: Tuna Rice Balls—Biscuit's favorite! (+2 Treats)"; },
         ];
-        sh.quipIdx = ((sh.quipIdx || 0) + 1) % quips.length;
-        showSubtitle(quips[sh.quipIdx], 5.6, true);
+        const msg = prizes[(gp.spins + (sh.floorNum || 0)) % prizes.length]();
+        pushHypeTicker(state, `★ ANIME GACHA: ${msg}`, "#ff88e8", 3.4);
+        return;
       }
-      return;
+      if (pick.k.startsWith("scroll_")) {
+        const sc = pick.sc;
+        sc.inspected = true;
+        audio.playAnimeSparkle();
+        spawnParticles(sc.x, sc.y + 6, ["#ff78e8", "#ffe848", "#ffffff"], 14, 64);
+        const lines = [
+          "* Wall Scroll #1: \"Notice me, Hazmat-senpai!! ♥\" (It's laminated.)",
+          "* Wall Scroll #2: \"EVA-00 // Pilot's note: Do not lose your flashlight in the dark.\"",
+          "* Wall Scroll #3: \"BAKA!!\" — Someone taped a 1997 Anime Club flyer to the corner.",
+        ];
+        spawnPopup(sc.x, sc.y + 12, sc.tag, "#ff9ce8");
+        if (!sh.otakuSynced && sh.scrolls.every((s) => s.inspected)) {
+          sh.otakuSynced = true;
+          pl.sanity = Math.min(100, pl.sanity + 20);
+          awardTickets(5, sc.x, sc.y + 10);
+          spawnConfettiBurst(18);
+          pushHypeTicker(state, "★ FULL OTAKU SYNC!! +5★ & +20 SANITY! ★", "#ff78e8", 3.2);
+        } else {
+          showSubtitle(lines[sc.id] || lines[0], 3.8, false, "eva01");
+        }
+        return;
+      }
+      if (pick.k === "shrine") {
+        audio.playEvaFanfare();
+        audio.setEvaChiptune(true, true);
+        audio.playAnimeSparkle();
+        triggerHaptic("rescue");
+        state.visorEmote = { mood: "overdrive", timer: 2.2 };
+        spawnParticles(sh.shrineX, sh.shrineY - 8, ["#ff68d8", "#48ff68", "#ffe848", "#5ceeff", "#ffffff"], 28, 92);
+        spawnPopup(sh.shrineX, sh.shrineY - 22, "♪ 8-BIT EVA-01!! ★", "#ff78e8");
+        if (!sh.inspected) {
+          sh.inspected = true;
+          pl.sanity = Math.min(100, pl.sanity + 15);
+          awardTokens(3, sh.shrineX - 10, sh.shrineY);
+          awardTickets(6, sh.shrineX + 10, sh.shrineY);
+          showSubtitle("* 6-ft EVA-01 cutout & 8-bit 'Cruel Angel's Thesis' blasting from nowhere! (+15 Sanity, +3¢, +6 ★)", 4.6, false, "eva01");
+        } else {
+          const quips = [
+            "* EVA-01 stares into your visor. Sync Rate: 400%.",
+            "* Someone left bootleg 1997 VHS tapes labeled 'RAW — NO SUBS — GOOD LUCK.'",
+            "* A tiny speaker behind the cutout refuses to stop playing 8-bit synth.",
+          ];
+          sh.quipIdx = ((sh.quipIdx || 0) + 1) % quips.length;
+          showSubtitle(quips[sh.quipIdx], 3.8, false, "eva01");
+        }
+        return;
+      }
     }
   }
 
-  // 0a. BRIGHT OAKS BOULEVARD NEIGHBORS & HOUSE FIRE (closest target wins cleanly!)
+  // 0a. BRIGHT OAKS SAFE HUB NEIGHBORS, MAILBOX, HWY 399, BIKES, JUKEBOX & FIRE!
   if (room.brightOaks) {
     const bo = room.brightOaks;
     const nb = bo.neighbors;
@@ -3076,10 +3156,82 @@ function triggerInteract() {
     }
     targets.push({ kind: "fire", d: Math.hypot(pl.x - bo.fire.x, pl.y - bo.fire.y) });
     if (bo.jukebox) targets.push({ kind: "jukebox", d: Math.hypot(pl.x - bo.jukebox.x, pl.y - bo.jukebox.y) });
+    if (bo.mailbox) targets.push({ kind: "mailbox", d: Math.hypot(pl.x - bo.mailbox.x, pl.y - bo.mailbox.y) });
+    if (bo.hwySign) targets.push({ kind: "hwySign", d: Math.hypot(pl.x - bo.hwySign.x, pl.y - bo.hwySign.y) });
+    if (bo.bikes && bo.bikes.length) {
+      let bestBike = null;
+      let bestBd = 999;
+      for (const bk of bo.bikes) {
+        const bx = bo.cx + Math.cos(bk.angle) * bk.rx;
+        const by = bo.cy + Math.sin(bk.angle) * bk.ry;
+        const bd = Math.hypot(pl.x - bx, pl.y - by);
+        if (bd < bestBd) { bestBd = bd; bestBike = { bk, bx, by }; }
+      }
+      if (bestBike && bestBd < 34) targets.push({ kind: "bike", d: bestBd, bikeInfo: bestBike });
+    }
     targets.sort((a, b) => a.d - b.d);
     const closest = targets[0];
 
-    if (closest && closest.d < 46) {
+    if (closest && closest.d < 48) {
+      if (closest.kind === "mailbox") {
+        const mb = bo.mailbox;
+        if (!mb.opened) {
+          mb.opened = true;
+          awardTokens(2, mb.x - 8, mb.y);
+          state.dog.treats += 1;
+          pl.battery = 100;
+          audio.playPickup(true);
+          triggerHaptic("pickup");
+          spawnParticles(mb.x, mb.y - 8, ["#ffe848", "#5ceeff", "#ffffff", "#ff68a8"], 20, 74);
+          spawnPopup(mb.x, mb.y - 18, "📬 +2¢ +1 TREAT +LITE!", "#ffe848");
+          const mailNotes = [
+            "BLOCKBUSTER LATE FEE: $4,812.00 — Please be kind, rewind.",
+            "POSTCARD FROM GARY: 'Boiler's still hot. Left you two quarters.'",
+            "MILO'S SCRIBBLE: 'Grab a Katana boost in the Anime Den before Exit TV!'",
+            "MARCO'S PIZZA FLYER: 'Still looking for House #4 on Bright Oaks.'",
+            "ELECTRIC BILL (1994): 'Usage: 99,999 kWh. Stop cranking that flashlight.'",
+          ];
+          const note = mailNotes[(bo.floorNum || 0) % mailNotes.length];
+          pushHypeTicker(state, `📬 ${note}`, "#ffe866", 3.6);
+        } else {
+          audio.playVhsDeckClick();
+          spawnPopup(mb.x, mb.y - 16, "EMPTY MAILBOX", "#9cb4c8");
+        }
+        return;
+      }
+      if (closest.kind === "hwySign") {
+        const hs = bo.hwySign;
+        hs.headlightTimer = 2.2;
+        audio.playDash();
+        triggerHaptic("dash");
+        spawnParticles(hs.x, hs.y, ["#ffe848", "#ffffff", "#5ceeff"], 16, 72);
+        if (!hs.honked) {
+          hs.honked = true;
+          state.espressoTimer = Math.max(state.espressoTimer || 0, 14);
+          spawnPopup(hs.x - 16, hs.y - 16, "🛣️ TAILWIND +SPEED!", "#ffe848");
+          pushHypeTicker(state, "🛣️ ROUTE 399 HEADLIGHTS FLASH! +15% HIGHWAY TAILWIND SPEED (14s)!", "#ffe866", 3.4);
+        } else {
+          spawnPopup(hs.x - 16, hs.y - 16, "HONK!! ROUTE 399", "#9cf6ff");
+        }
+        return;
+      }
+      if (closest.kind === "bike" && closest.bikeInfo) {
+        const { bk, bx, by } = closest.bikeInfo;
+        bk.speed = -bk.speed * 1.15;
+        bk.spinBoost = 1.4;
+        audio.playAnimeSparkle();
+        triggerHaptic("pickup");
+        spawnParticles(bx, by - 4, [bk.color, "#ffe848", "#ffffff"], 16, 68);
+        if (!bo.bikeRingAwarded) {
+          bo.bikeRingAwarded = true;
+          pl.sanity = Math.min(100, pl.sanity + 12);
+          awardTokens(1, bx, by);
+          spawnPopup(bx, by - 14, "🚲 RING-RING!! +1¢", "#74ff9e");
+        } else {
+          spawnPopup(bx, by - 14, "🚲 RING-RING!!", bk.color);
+        }
+        return;
+      }
       if (closest.kind === "jukebox") {
         const jb = bo.jukebox;
         const tracks = [
@@ -3724,15 +3876,20 @@ function checkDoorTransitions() {
   } else if (nextRoom.specialRoom === "bright_oaks") {
     recordArchive("secrets", "bright_oaks");
     if (state.dog && state.dog.rescued) { state.dog.bubbleText = "FRENS!! ♥"; state.dog.bubbleTimer = 3.2; }
-    if (markRoomOnce("bright_oaks")) {
-      showSubtitle("BRIGHT OAKS BLVD — Route 399 right → Exit TV.", 4.2, false);
+    // Concise 1-line non-blocking toast ONCE per floor — NEVER repeats on re-entry!
+    if (!nextRoom._bannerShown) {
+      nextRoom._bannerShown = true;
+      const fl = state.dungeon ? state.dungeon.floorNum : 0;
+      const hubTag = fl === 0 ? "BRIGHT OAKS BLVD • SAFE HUB" : `BRIGHT OAKS // LV${String(fl).padStart(2, "0")} HUB`;
+      spawnPopup(pl.x, pl.y - 18, hubTag, "#74ff9e");
     }
   } else if (nextRoom.specialRoom === "anime_shrine") {
     recordArchive("secrets", "anime_shrine");
     if (state.dog && state.dog.rescued) { state.dog.bubbleText = "KAWAII! ★"; state.dog.bubbleTimer = 3.2; }
     audio.playAnimeSparkle();
-    if (markRoomOnce("anime_shrine")) {
-      showSubtitle("SECRET ANIME DEN // EVA-01", 3.6, false, "eva01");
+    if (!nextRoom._bannerShown) {
+      nextRoom._bannerShown = true;
+      spawnPopup(pl.x, pl.y - 18, "ANIME DEN // EVA-01", "#ff78e8");
     }
   } else if (nextRoom.specialRoom === "navarre_beach") {
     recordArchive("secrets", "navarre_beach");
@@ -4676,6 +4833,9 @@ function update(dt) {
   // BRIGHT OAKS BOULEVARD LIVE ANIMATION (Jiggling Dodge Bikes + Interactive Neighbor Stunts + 7 Bible Kids + Crying Goat Herding!)
   if (room.brightOaks) {
     const bo = room.brightOaks;
+    if (bo.hwySign && bo.hwySign.headlightTimer > 0) {
+      bo.hwySign.headlightTimer = Math.max(0, bo.hwySign.headlightTimer - dt);
+    }
     // Update interactive Bright Oaks neighbor timers & stunts!
     if (bo.neighbors) {
       const { fatGuy: fg, fireBoy: fb, streakGuy: sg, blondGuy: bg } = bo.neighbors;
@@ -6363,12 +6523,15 @@ function syncTouchUI() {
       sub = "PAYPHONE";
     } else if (room.animeShrine && (() => {
       const sh = room.animeShrine;
-      if (sh.coolers && Math.hypot(pl.x - sh.coolers.x, pl.y - sh.coolers.y) < 44) {
-        ready = true; main = "DRINK!"; sub = "ORANGE LCL"; return true;
+      const cands = [{ k: "shrine", d: Math.hypot(pl.x - sh.shrineX, pl.y - sh.shrineY), maxD: 56, main: "INSPECT!", sub: "EVA-01" }];
+      if (sh.coolers) cands.push({ k: "cooler", d: Math.hypot(pl.x - sh.coolers.x, pl.y - sh.coolers.y), maxD: 46, main: "DRINK!", sub: "ORANGE LCL" });
+      if (sh.katanaRack) cands.push({ k: "katana", d: Math.hypot(pl.x - sh.katanaRack.x, pl.y - sh.katanaRack.y), maxD: 46, main: "BLADE!", sub: "KATANA RACK" });
+      if (sh.gachapon) cands.push({ k: "gacha", d: Math.hypot(pl.x - sh.gachapon.x, pl.y - sh.gachapon.y), maxD: 46, main: sh.gachapon.freeUsed ? "GACHA 2¢" : "FREE SPIN!", sub: "CAPSULE" });
+      if (sh.scrolls) {
+        for (const sc of sh.scrolls) cands.push({ k: "scroll", d: Math.hypot(pl.x - sc.x, pl.y - sc.y), maxD: 40, main: "CHECK!", sub: sc.tag });
       }
-      if (Math.hypot(pl.x - sh.shrineX, pl.y - sh.shrineY) < 56) {
-        ready = true; main = "INSPECT!"; sub = "EVA-01 SHRINE"; return true;
-      }
+      const hit = cands.filter((c) => c.d < c.maxD).sort((a, b) => a.d - b.d)[0];
+      if (hit) { ready = true; main = hit.main; sub = hit.sub; return true; }
       return false;
     })()) {
       // handled above
@@ -6376,16 +6539,22 @@ function syncTouchUI() {
       const bo = room.brightOaks;
       const nb = bo.neighbors;
       const dFire = Math.hypot(pl.x - bo.fire.x, pl.y - bo.fire.y);
+      const dMail = bo.mailbox ? Math.hypot(pl.x - bo.mailbox.x, pl.y - bo.mailbox.y) : 999;
+      const dHwy = bo.hwySign ? Math.hypot(pl.x - bo.hwySign.x, pl.y - bo.hwySign.y) : 999;
+      const dJuke = bo.jukebox ? Math.hypot(pl.x - bo.jukebox.x, pl.y - bo.jukebox.y) : 999;
       const dFat = nb?.fatGuy ? Math.hypot(pl.x - nb.fatGuy.x, pl.y - nb.fatGuy.y) : 999;
       const dBoy = nb?.fireBoy ? Math.hypot(pl.x - nb.fireBoy.x, pl.y - nb.fireBoy.y) : 999;
       const dBear = nb?.fireBoy && typeof nb.fireBoy.bearX === "number" ? Math.hypot(pl.x - nb.fireBoy.bearX, pl.y - nb.fireBoy.bearY) : 999;
       const dStr = nb?.streakGuy && nb.streakGuy.insideTimer <= 0 ? Math.hypot(pl.x - nb.streakGuy.x, pl.y - nb.streakGuy.y) : 999;
       const dStrDog = nb?.streakGuy && typeof nb.streakGuy.dogX === "number" ? Math.hypot(pl.x - nb.streakGuy.dogX, pl.y - nb.streakGuy.dogY) : 999;
       const dBl = nb?.blondGuy && nb.blondGuy.phase === "idle" ? Math.min(Math.hypot(pl.x - nb.blondGuy.x, pl.y - nb.blondGuy.y), Math.hypot(pl.x - nb.blondGuy.dogX, pl.y - nb.blondGuy.dogY)) : 999;
-      const best = Math.min(dFire, dFat, dBoy, dBear, dStr, dStrDog, dBl);
+      const best = Math.min(dFire, dMail, dHwy, dJuke, dFat, dBoy, dBear, dStr, dStrDog, dBl);
       if (best < 48) {
         ready = true;
-        if (best === dFire) { main = "FIRE!"; sub = "INSPECT"; }
+        if (best === dMail) { main = bo.mailbox.opened ? "CHECK" : "MAIL ★"; sub = "MAILBOX"; }
+        else if (best === dHwy) { main = "HONK!"; sub = "ROUTE 399"; }
+        else if (best === dJuke) { main = "MUSIC ♪"; sub = "JUKEBOX"; }
+        else if (best === dFire) { main = "FIRE!"; sub = "INSPECT"; }
         else if (best === dBear) { main = "BEAR!"; sub = "PET BEAR"; }
         else if (best === dStrDog) { main = "PET ♥"; sub = "GOOD BOY"; }
         else { main = "TALK!"; sub = "NEIGHBOR"; }

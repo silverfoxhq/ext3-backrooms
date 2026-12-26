@@ -627,7 +627,8 @@ export function drawRatingsOverdriveOSD(ctx, state, time, viewX, viewY, viewW, v
   const tier = getRatingsTier(ad.viewers);
   ctx.save();
 
-  // 1) Compact Live TV Ratings Badge (zero overlap with Boss Bar, Achievements, or Mobile portrait header!)
+  // 1) Compact Live TV Ratings Badge (hidden in calm Safe Hub sanctuaries so custom art stays 100% unobstructed!)
+  const inSafeHub = Boolean(state.currentRoom && (state.currentRoom.specialRoom === "bright_oaks" || state.currentRoom.specialRoom === "anime_shrine"));
   const bw = 96;
   const bh = 22;
   const bx = viewX + viewW - bw - 6;
@@ -639,6 +640,7 @@ export function drawRatingsOverdriveOSD(ctx, state, time, viewX, viewY, viewW, v
     : viewY + 6;
 
   const isPrime = ad.primeTimer > 0;
+  if (!inSafeHub) {
   ctx.fillStyle = isPrime ? "rgba(38, 12, 22, 0.90)" : "rgba(10, 10, 15, 0.78)";
   ctx.fillRect(bx, by, bw, bh);
   ctx.strokeStyle = isPrime ? (Math.sin(time * 20) > 0 ? "#ffe848" : "#ff5c92") : tier.color;
@@ -666,6 +668,7 @@ export function drawRatingsOverdriveOSD(ctx, state, time, viewX, viewY, viewW, v
   const fillPct = isPrime ? Math.min(1, ad.primeTimer / 9.0) : Math.min(1, ad.primeMeter / 100);
   ctx.fillStyle = isPrime ? "#ff5ce8" : tier.color;
   ctx.fillRect(bx + 2, by + 17, Math.round((bw - 4) * fillPct), 3);
+  }
 
   // 2) Active Sweeps Week 10s Countdown Bar (top-left opposite the Ratings badge — zero overlap on mobile!)
   if (ad.sweepsActive) {

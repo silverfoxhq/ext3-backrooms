@@ -255,28 +255,40 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
   let mandatoryExitDir = null;
   let animeSecretRoom = null;
 
-  if (levelConfig.num === 0) {
-    // LEVEL 00 DETERMINISTIC TOPOLOGY:
-    // 1. Pick Bright Oaks Boulevard as a non-start room whose SOUTH cell (gx, gy+1) is empty.
+  if (levelConfig.num !== 7) {
+    // RECURRING BRIGHT OAKS SAFE HUB TOPOLOGY (Every Floor except LV07 Navarre Beach!):
+    // 1. Pick a non-start room whose SOUTH cell (gx, gy+1) is EMPTY so placing Exit Room south NEVER breaks connectivity!
     // 2. Place the Exit CRT TV Room directly SOUTH down Route 399 (sole door: N <-> Bright Oaks S)!
-    // 3. Attach a Secret Anime / Waifu / Evangelion Shrine Room to a free side of Bright Oaks Blvd!
+    // 3. Attach the Secret Anime / Evangelion Den to a free side of Bright Oaks Hub!
     const opp = { N: "S", S: "N", E: "W", W: "E" };
     const gateCandidates = sorted.filter((r) => !(r.gx === 0 && r.gy === 0) && !rooms.has(keyOf(r.gx, r.gy + 1)));
-    mandatoryGateRoom = gateCandidates[0] || sorted.find((r) => !(r.gx === 0 && r.gy === 0)) || sorted[0];
-    // If south cell was somehow occupied, shift south until empty (max 1 step) — guaranteed clean!
+    if (gateCandidates.length > 0) {
+      mandatoryGateRoom = gateCandidates[0];
+    } else {
+      // Fallback (rare vertical stack): sprout a fresh Bright Oaks hub room off the furthest room with an empty south cell!
+      const anchor = sorted.find((r) => !(r.gx === 0 && r.gy === 0)) || sorted[0];
+      let created = null;
+      for (const d of [DIRS[2], DIRS[3], DIRS[0]]) {
+        const hx = anchor.gx + d.dx;
+        const hy = anchor.gy + d.dy;
+        const hk = keyOf(hx, hy);
+        if (!rooms.has(hk) && !rooms.has(keyOf(hx, hy + 1))) {
+          created = { gx: hx, gy: hy, dist: anchor.dist + 1, doors: { N: false, S: false, E: false, W: false } };
+          created.doors[opp[d.key]] = true;
+          anchor.doors[d.key] = true;
+          rooms.set(hk, created);
+          coords.push(created);
+          break;
+        }
+      }
+      mandatoryGateRoom = created || anchor;
+    }
+
     const exGx = mandatoryGateRoom.gx;
     const exGy = mandatoryGateRoom.gy + 1;
     const exKey = keyOf(exGx, exGy);
     if (rooms.has(exKey)) {
       exitRoom = rooms.get(exKey);
-      // Sever every other door on exitRoom so Bright Oaks S is the SOLE entrance!
-      for (const d of DIRS) {
-        const nb = rooms.get(keyOf(exGx + d.dx, exGy + d.dy));
-        if (nb && nb !== mandatoryGateRoom) {
-          exitRoom.doors[d.key] = false;
-          nb.doors[opp[d.key]] = false;
-        }
-      }
     } else {
       exitRoom = { gx: exGx, gy: exGy, dist: mandatoryGateRoom.dist + 1, doors: { N: true, S: false, E: false, W: false } };
       rooms.set(exKey, exitRoom);
@@ -287,7 +299,7 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     exitRoom.role = "exit";
     mandatoryExitDir = "S";
 
-    // Attach Secret Anime / Waifu / Evangelion Room to an empty neighbor of Bright Oaks Blvd (prefer W, N, E)!
+    // Attach Secret Anime / Waifu / Evangelion Den to an empty neighbor of Bright Oaks Hub (prefer W, N, E)!
     const secretDirs = [
       { k: "W", dx: -1, dy: 0 },
       { k: "N", dx: 0, dy: -1 },
@@ -312,7 +324,7 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
       }
     }
   } else {
-    // Guarantee exitRoom is never directly adjacent to Start (0,0) on LV07 Navarre Beach
+    // LV07 keeps its iconic Navarre Beach coastal sanctuary right before the Exit CRT TV!
     exitRoom =
       levelConfig.num === 7
         ? (sorted.find((r) => r.dist >= 2) || sorted[0])
@@ -428,19 +440,21 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
           (r.hazardTag === ROOM_HAZARDS.MIXED && rng() < 0.4));
     }
 
-    if (r === mandatoryGateRoom && levelConfig.num === 0) {
+    if (r === mandatoryGateRoom && levelConfig.num !== 7) {
       r.mode = "topdown";
       r.isDark = false;
       r.specialRoom = "bright_oaks";
       r.exitDoorDir = mandatoryExitDir;
-      r.hazardTag = "BRIGHT OAKS BOULEVARD";
-      buildBrightOaksRoom(r, rng);
-    } else if (r === animeSecretRoom && levelConfig.num === 0) {
+      r.hazardTag = levelConfig.num === 0
+        ? "BRIGHT OAKS BOULEVARD"
+        : `BRIGHT OAKS // ${levelConfig.code} SAFE HUB`;
+      buildBrightOaksRoom(r, rng, levelConfig);
+    } else if (r === animeSecretRoom && levelConfig.num !== 7) {
       r.mode = "topdown";
       r.isDark = false;
       r.specialRoom = "anime_shrine";
       r.hazardTag = "ANIME DEN // EVA-01";
-      buildAnimeShrineRoom(r, rng);
+      buildAnimeShrineRoom(r, rng, levelConfig);
     } else if (r === mandatoryGateRoom && levelConfig.num === 7) {
       r.mode = "topdown";
       r.isDark = false;
@@ -456,8 +470,8 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     }
   }
 
-  // Place 2 hidden whimsical Easter Eggs per level in scenic corners/alcoves!
-  const eggRooms = [...rooms.values()].filter((r) => r.mode === "topdown" && r.role !== "exit");
+  // Place 2 hidden whimsical Easter Eggs per level in scenic corners/alcoves (never overlapping Safe Hub rooms!)
+  const eggRooms = [...rooms.values()].filter((r) => r.mode === "topdown" && r.role !== "exit" && !r.specialRoom);
   for (let i = 0; i < Math.min(2, eggRooms.length); i++) {
     const pickRoom = eggRooms[(levelConfig.num * 3 + i * 5) % eggRooms.length];
     if (!pickRoom || pickRoom.easterEgg) continue;
@@ -2078,7 +2092,7 @@ function buildRoomDecor(room, rng, levelConfig) {
 // A quiet suburban cul-de-sac filled with empty houses, riderless bicycles cruising in circles,
 // a house fire at the far end, 7 Bible-holding kids running across the street to bump into you,
 // and a herd of goats arriving 10 seconds later to haul all the kids away!
-function buildBrightOaksRoom(room, rng) {
+function buildBrightOaksRoom(room, rng, levelConfig = null) {
   const grid = Array.from({ length: ROOM_ROWS }, () => Array(ROOM_COLS).fill(TILE.FLOOR));
   room.grid = grid;
   room.cracks = new Map();
@@ -2105,13 +2119,18 @@ function buildBrightOaksRoom(room, rng) {
       rx: 46 + (i % 2) * 12,
       ry: 30 + (i % 3) * 6,
       color: bikeCols[i % bikeCols.length],
+      spinBoost: 0,
     });
   }
 
   room.brightOaks = {
+    floorNum: levelConfig ? levelConfig.num : 0,
     cx: 132,
     cy: 116,
     jukebox: { x: 132, y: 186, trackIdx: 0 },
+    mailbox: { x: 132, y: 116, opened: false },
+    hwySign: { x: W - 21, y: Math.round(H / 2), honked: false, headlightTimer: 0 },
+    bikeRingAwarded: false,
     fire: { x: 186, y: 68, triggered: false }, // Right on the corner of the cul-de-sac, slightly left of the upper-right house!
     oppositeHouse: { x: 56, y: 162 },
     bikes,
@@ -2183,7 +2202,7 @@ function buildBrightOaksRoom(room, rng) {
 }
 
 // SECRET ANIME / WAIFU / EVANGELION SHRINE ROOM connected directly off Bright Oaks Boulevard!
-function buildAnimeShrineRoom(room, rng) {
+function buildAnimeShrineRoom(room, rng, levelConfig = null) {
   const grid = Array.from({ length: ROOM_ROWS }, () => Array(ROOM_COLS).fill(TILE.FLOOR));
   room.grid = grid;
   room.cracks = new Map();
@@ -2209,10 +2228,19 @@ function buildAnimeShrineRoom(room, rng) {
   room.phantomMural = null;
   room.decor = { rugs: [], wallProps: [], details: [], seed: 2015 };
   room.animeShrine = {
+    floorNum: levelConfig ? levelConfig.num : 0,
     shrineX: Math.floor(ROOM_COLS / 2) * TILE_SIZE + TILE_SIZE / 2,
     shrineY: 102,
     inspected: false,
     coolers: { x: 254, y: 88, drank: false },
+    katanaRack: { x: 30, y: 96, sharpened: false },
+    gachapon: { x: 54, y: 170, freeUsed: false, spins: 0 },
+    scrolls: [
+      { id: 0, x: 58, y: 34, tag: "SENPAI ♥", inspected: false },
+      { id: 1, x: 156, y: 34, tag: "EVA-00", inspected: false },
+      { id: 2, x: 254, y: 34, tag: "BAKA!!", inspected: false },
+    ],
+    otakuSynced: false,
     petals: Array.from({ length: 18 }, (_, i) => ({
       x: (i * 43) % (ROOM_COLS * TILE_SIZE),
       y: (i * 29) % (ROOM_ROWS * TILE_SIZE),

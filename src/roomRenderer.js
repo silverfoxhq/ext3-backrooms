@@ -4175,13 +4175,47 @@ function drawSavePointCRT(ctx, sx, sy, spPos, state, time) {
 // ============================================================================
 // LEVEL 00 MANDATORY EASTER EGG: BRIGHT OAKS BOULEVARD CUL-DE-SAC!
 // ============================================================================
+function getBrightOaksSkin(room) {
+  const fl = (room.brightOaks && typeof room.brightOaks.floorNum === "number") ? room.brightOaks.floorNum : 0;
+  const pal = room.palette || {};
+  const skins = {
+    0: { lawn: "#2b4d2e", tuft: "#345e36", island: "#3b6b3e", sidewalk: "#c8c4b8", asphalt: "#363842", hwy: "#242730", divider: "#ffd648", signBg: "#0e7a3b", signTxt: "BRIGHT OAKS BLVD", houseWall: "#d4cbb8", roofA: "#5a3d36", roofB: "#3a495c", weather: "fireflies" },
+    1: { lawn: "#3c424a", tuft: "#4d5560", island: "#4b525c", sidewalk: "#9ca2aa", asphalt: "#2b2f36", hwy: "#1e2228", divider: "#ffe248", signBg: "#344658", signTxt: "BAY 01 // BRIGHT OAKS", houseWall: "#b4bac2", roofA: "#464d56", roofB: "#2f3640", weather: "dust" },
+    2: { lawn: "#4c261c", tuft: "#683524", island: "#5e2d1e", sidewalk: "#8e7b6a", asphalt: "#2c1e1a", hwy: "#1e1412", divider: "#ff8c38", signBg: "#8a3216", signTxt: "PIPE 02 // BRIGHT OAKS", houseWall: "#c6a488", roofA: "#6e2c1c", roofB: "#4c2418", weather: "embers" },
+    3: { lawn: "#162642", tuft: "#223b62", island: "#1d3254", sidewalk: "#84a4c4", asphalt: "#141c2c", hwy: "#0d1320", divider: "#5ceeff", signBg: "#125078", signTxt: "GRID 03 // BRIGHT OAKS", houseWall: "#9cb6cc", roofA: "#1e3a5c", roofB: "#24304c", weather: "sparks" },
+    4: { lawn: "#263644", tuft: "#34485a", island: "#2d4050", sidewalk: "#aeb8c2", asphalt: "#252c36", hwy: "#1a2028", divider: "#9cd8ff", signBg: "#224664", signTxt: "RAIN 04 // BRIGHT OAKS", houseWall: "#c2ccd4", roofA: "#364454", roofB: "#283644", weather: "rain" },
+    5: { lawn: "#441422", tuft: "#5c1c2e", island: "#561a2b", sidewalk: "#d4bc96", asphalt: "#28141c", hwy: "#5c1424", divider: "#ffe266", signBg: "#78142a", signTxt: "SUITE 05 // BRIGHT OAKS", houseWall: "#dfd0b6", roofA: "#581a24", roofB: "#3e1622", weather: "gold_dust" },
+    6: { lawn: "#101520", tuft: "#1b2436", island: "#161d2c", sidewalk: "#687082", asphalt: "#0c0f16", hwy: "#080a10", divider: "#74ff9e", signBg: "#183c2c", signTxt: "DARK 06 // BRIGHT OAKS", houseWall: "#848c9e", roofA: "#1f2432", roofB: "#181d2a", weather: "fireflies" },
+    8: { lawn: "#1c382c", tuft: "#28503e", island: "#234636", sidewalk: "#728c7e", asphalt: "#1c2622", hwy: "#141c18", divider: "#4cffb2", signBg: "#125c42", signTxt: "CAVE 08 // BRIGHT OAKS", houseWall: "#94a89c", roofA: "#2a4438", roofB: "#1e342c", weather: "spores" },
+    9: { lawn: "#181e32", tuft: "#222a44", island: "#1f263e", sidewalk: "#8e96a8", asphalt: "#161924", hwy: "#10121c", divider: "#ffe266", signBg: "#242c54", signTxt: "3AM // BRIGHT OAKS", houseWall: "#aeb4c4", roofA: "#2c3248", roofB: "#1e2236", weather: "fog" },
+    10: { lawn: "#7a6224", tuft: "#967a2e", island: "#8a6e28", sidewalk: "#d8caa2", asphalt: "#3a3428", hwy: "#28241c", divider: "#ffe866", signBg: "#8a5a18", signTxt: "HARVEST // BRIGHT OAKS", houseWall: "#e4d6b4", roofA: "#7c3224", roofB: "#5a3e24", weather: "sunbeams" },
+  };
+  if (skins[fl]) return skins[fl];
+  return {
+    lawn: pal.floorA || "#2b4d2e",
+    tuft: pal.floorB || "#345e36",
+    island: pal.wallTop || "#3b6b3e",
+    sidewalk: pal.wallTrim || "#c8c4b8",
+    asphalt: pal.wallDark || "#2d303c",
+    hwy: pal.outerBg || "#1c1f28",
+    divider: pal.doorGlow || "#ffd648",
+    signBg: pal.wallFace || "#0e7a3b",
+    signTxt: `LV${String(fl).padStart(2, "0")} // BRIGHT OAKS`,
+    houseWall: pal.wallTop || "#d4cbb8",
+    roofA: pal.wallDark || "#4c3834",
+    roofB: pal.wallFace || "#3a495c",
+    weather: fl % 3 === 0 ? "rain" : fl % 2 === 0 ? "embers" : "fireflies",
+  };
+}
+
 function drawBrightOaksFloor(ctx, room, time) {
   const ox = ROOM_OX;
   const oy = ROOM_OY;
-  // Evening suburban green grass lawns
-  ctx.fillStyle = "#2b4d2e";
+  const skin = getBrightOaksSkin(room);
+  // Floor-reskinned Bright Oaks lawns!
+  ctx.fillStyle = skin.lawn;
   ctx.fillRect(ox, oy, ROOM_W, ROOM_H);
-  ctx.fillStyle = "#345e36";
+  ctx.fillStyle = skin.tuft;
   for (let i = 0; i < 24; i++) {
     ctx.fillRect(ox + ((i * 41) % (ROOM_W - 8)), oy + ((i * 29) % (ROOM_H - 8)), 6, 3);
   }
@@ -4192,7 +4226,7 @@ function drawBrightOaksFloor(ctx, room, time) {
   const cy = oy + (bo ? bo.cy : 112);
 
   // Concrete sidewalk apron & cul-de-sac street connecting straight into Route 399 on the right!
-  ctx.fillStyle = "#c8c4b8";
+  ctx.fillStyle = skin.sidewalk;
   ctx.beginPath();
   ctx.ellipse(cx, cy, 92, 62, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -4202,18 +4236,30 @@ function drawBrightOaksFloor(ctx, room, time) {
   const hwyX = ox + ROOM_W - 44;
   const hwyW = 44;
   const hwyCx = hwyX + hwyW / 2;
-  ctx.fillStyle = "#b8b4a8"; // highway concrete shoulder curb
+  ctx.fillStyle = skin.sidewalk; // highway concrete shoulder curb
   ctx.fillRect(hwyX - 4, oy, hwyW + 4, ROOM_H);
-  ctx.fillStyle = "#242730"; // dark empty highway asphalt
+  ctx.fillStyle = skin.hwy; // dark empty highway asphalt (or crimson hotel runner on LV05!)
   ctx.fillRect(hwyX, oy, hwyW, ROOM_H);
   // Crisp white highway shoulder lines
   ctx.fillStyle = "rgba(244, 246, 250, 0.78)";
   ctx.fillRect(hwyX + 2.5, oy, 1.5, ROOM_H);
   ctx.fillRect(ox + ROOM_W - 4, oy, 1.5, ROOM_H);
-  // Solid double-yellow highway divider lines down empty Route 399 (no duplicate "399" stencils — only the single ROUTE 399 sign!)
-  ctx.fillStyle = "#ffd648";
+  // Solid double highway divider lines down empty Route 399
+  ctx.fillStyle = skin.divider;
   ctx.fillRect(hwyCx - 2, oy, 1.4, ROOM_H);
   ctx.fillRect(hwyCx + 0.8, oy, 1.4, ROOM_H);
+
+  // Sweeping ghostly 1994 headlight beams racing down Route 399 when honked!
+  if (bo && bo.hwySign && bo.hwySign.headlightTimer > 0) {
+    const p = 1 - bo.hwySign.headlightTimer / 2.2;
+    const beamY = oy + p * (ROOM_H + 60) - 30;
+    const hg = ctx.createLinearGradient(0, beamY - 28, 0, beamY + 46);
+    hg.addColorStop(0, "rgba(255, 246, 178, 0)");
+    hg.addColorStop(0.5, "rgba(255, 246, 178, 0.45)");
+    hg.addColorStop(1, "rgba(255, 246, 178, 0)");
+    ctx.fillStyle = hg;
+    ctx.fillRect(hwyX + 4, beamY - 28, hwyW - 8, 74);
+  }
 
   // Clean south-bound highway road cue leading straight DOWN Route 399 into the Exit CRT TV Room!
   if (room.doors && room.doors.S) {
@@ -4238,37 +4284,72 @@ function drawBrightOaksFloor(ctx, room, time) {
     const ax = ad === "W" ? ox + 10 : ad === "E" ? ox + ROOM_W - 10 : ox + ROOM_W / 2;
     const ay = ad === "N" ? oy + 10 : ad === "S" ? oy + ROOM_H - 10 : oy + ROOM_H / 2;
     const g = ctx.createRadialGradient(ax, ay, 2, ax, ay, 22);
-    g.addColorStop(0, "rgba(255, 88, 224, 0.42)");
-    g.addColorStop(0.6, "rgba(72, 255, 104, 0.16)");
+    g.addColorStop(0, "rgba(255, 88, 224, 0.48)");
+    g.addColorStop(0.6, "rgba(72, 255, 104, 0.18)");
     g.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = g;
     ctx.fillRect(ax - 22, ay - 22, 44, 44);
   }
 
-  // Cul-de-sac dark suburban asphalt & T-junction feeding into Route 399
-  ctx.fillStyle = "#363842";
+  // Cul-de-sac asphalt & T-junction feeding into Route 399
+  ctx.fillStyle = skin.asphalt;
   ctx.beginPath();
   ctx.ellipse(cx, cy, 84, 54, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillRect(ox, cy - 14, ROOM_W - 42, 28);
 
   // Inner grassy cul-de-sac island
-  ctx.fillStyle = "#3b6b3e";
+  ctx.fillStyle = skin.island;
   ctx.beginPath();
   ctx.ellipse(cx, cy, 29, 18, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = "#d8d4c8";
+  ctx.strokeStyle = skin.sidewalk;
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Dashed yellow centerline ring around the cul-de-sac
+  // Dashed centerline ring around the cul-de-sac
   ctx.save();
-  ctx.strokeStyle = "rgba(255, 216, 86, 0.55)";
+  ctx.strokeStyle = skin.divider;
+  ctx.globalAlpha = 0.58;
   ctx.lineWidth = 1.2;
   ctx.setLineDash([6, 6]);
   ctx.beginPath();
   ctx.ellipse(cx, cy, 56, 36, 0, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.restore();
+
+  // Per-floor atmospheric weather overlay on Bright Oaks Hub!
+  ctx.save();
+  if (skin.weather === "rain") {
+    ctx.strokeStyle = "rgba(170, 220, 255, 0.36)";
+    ctx.lineWidth = 0.9;
+    for (let i = 0; i < 18; i++) {
+      const rx = ox + ((i * 53 + time * 44) % ROOM_W);
+      const ry = oy + ((i * 37 + time * 135) % ROOM_H);
+      ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 4, ry + 10); ctx.stroke();
+    }
+  } else if (skin.weather === "embers" || skin.weather === "spores" || skin.weather === "sparks") {
+    const col = skin.weather === "embers" ? "#ff9238" : skin.weather === "spores" ? "#4cffb2" : "#62f4ff";
+    ctx.fillStyle = col;
+    for (let i = 0; i < 14; i++) {
+      const px = ox + ((i * 61 + Math.sin(time * 2 + i) * 14 + ROOM_W) % ROOM_W);
+      const py = oy + ((ROOM_H - ((i * 31 + time * 24) % ROOM_H)) % ROOM_H);
+      ctx.globalAlpha = 0.45 + 0.4 * Math.sin(time * 6 + i);
+      ctx.fillRect(px, py, 2, 2);
+    }
+  } else if (skin.weather === "sunbeams") {
+    ctx.fillStyle = "rgba(255, 232, 128, 0.14)";
+    for (let r = 0; r < 3; r++) {
+      const rx = ox + 36 + r * 92;
+      ctx.beginPath(); ctx.moveTo(rx, oy); ctx.lineTo(rx + 42, oy); ctx.lineTo(rx - 18, oy + ROOM_H); ctx.lineTo(rx - 58, oy + ROOM_H); ctx.closePath(); ctx.fill();
+    }
+  } else if (skin.weather === "fog") {
+    ctx.fillStyle = "rgba(186, 206, 240, 0.08)";
+    for (let f = 0; f < 3; f++) {
+      const fy = oy + 26 + f * 66 + Math.sin(time * 0.8 + f) * 8;
+      ctx.fillRect(ox, fy, ROOM_W, 24);
+    }
+  }
   ctx.restore();
 }
 
@@ -4375,6 +4456,8 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
     const nbTmp = bo.neighbors || {};
     const cands = [{ k: "fire", d: Math.hypot(px - bo.fire.x, py - bo.fire.y) }];
     if (bo.jukebox) cands.push({ k: "jukebox", d: Math.hypot(px - bo.jukebox.x, py - bo.jukebox.y) });
+    if (bo.mailbox) cands.push({ k: "mailbox", d: Math.hypot(px - bo.mailbox.x, py - bo.mailbox.y) });
+    if (bo.hwySign) cands.push({ k: "hwySign", d: Math.hypot(px - bo.hwySign.x, py - bo.hwySign.y) });
     if (nbTmp.fatGuy) cands.push({ k: "fatGuy", d: Math.hypot(px - nbTmp.fatGuy.x, py - nbTmp.fatGuy.y) });
     if (nbTmp.fireBoy) cands.push({ k: "fireBoy", d: Math.hypot(px - nbTmp.fireBoy.x, py - nbTmp.fireBoy.y) });
     if (nbTmp.fireBoy && typeof nbTmp.fireBoy.bearX === "number") {
@@ -4431,46 +4514,87 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
     },
   });
 
-  // 4 Suburban Houses ringing Bright Oaks Boulevard (cleanly left of Route 399!)
+  const boSkin = getBrightOaksSkin({ brightOaks: bo, palette: state && state.currentRoom ? state.currentRoom.palette : null });
+  // 4 Suburban Houses ringing Bright Oaks Boulevard (reskinned per floor!)
   const houses = [
-    { x: 42, y: 42, roof: "#5a3d36", wall: "#d4cbb8", burn: false },  // Upper-left: Big Black Guy + peeking lady behind roof
-    { x: 218, y: 42, roof: "#423230", wall: "#c9bba4", burn: true },  // Upper-right: Fire House + Hoodie Boy + Mom with Parrot on side!
-    { x: 46, y: 176, roof: "#3a495c", wall: "#cfd6dc", burn: false }, // Lower-left: White-Streak Guy (Cereal / PhD / Rooftop Guitar!)
-    { x: 214, y: 176, roof: "#52463a", wall: "#d8cdb8", burn: false },// Lower-right: Blond Guy + Golden Retriever
+    { x: 42, y: 42, roof: boSkin.roofA, wall: boSkin.houseWall, burn: false },
+    { x: 218, y: 42, roof: boSkin.roofA, wall: boSkin.houseWall, burn: true },
+    { x: 46, y: 176, roof: boSkin.roofB, wall: boSkin.houseWall, burn: false },
+    { x: 214, y: 176, roof: boSkin.roofB, wall: boSkin.houseWall, burn: false },
   ];
   for (const h of houses) {
     drawList.push({ y: ROOM_OY + h.y + 10, fn: () => drawHouse(h.x, h.y, h.roof, h.wall, h.burn) });
+  }
+
+  // MILO'S #1994 CUL-DE-SAC MAILBOX (Center Island Care Package!)
+  if (bo.mailbox) {
+    const mb = bo.mailbox;
+    drawList.push({
+      y: ROOM_OY + mb.y + 6,
+      fn: () => {
+        const mx = ROOM_OX + mb.x;
+        const my = ROOM_OY + mb.y;
+        const close = closestInteract === "mailbox";
+        if (!mb.opened) {
+          const mg = ctx.createRadialGradient(mx, my - 4, 2, mx, my - 4, 20);
+          mg.addColorStop(0, "rgba(255, 232, 92, 0.42)");
+          mg.addColorStop(1, "rgba(255, 232, 92, 0)");
+          ctx.fillStyle = mg;
+          ctx.fillRect(mx - 20, my - 24, 40, 40);
+        }
+        ctx.fillStyle = "rgba(0,0,0,0.38)";
+        ctx.beginPath(); ctx.ellipse(mx, my + 5, 7, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+        // Wooden post + rounded 1994 mailbox + red mail flag!
+        ctx.fillStyle = "#6e4c2e";
+        ctx.fillRect(mx - 1.5, my - 4, 3, 9);
+        ctx.fillStyle = "#2b4268";
+        ctx.strokeStyle = close ? "#ffe848" : "#dce6f4";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(mx - 6, my - 11, 12, 7.5, [4, 4, 1, 1]);
+        ctx.fill();
+        ctx.stroke();
+        // Little red flag (UP when care package ready, DOWN when collected!)
+        ctx.fillStyle = mb.opened ? "#6c7484" : "#ff3b52";
+        if (mb.opened) ctx.fillRect(mx + 6, my - 8, 4, 1.5);
+        else ctx.fillRect(mx + 6, my - 14, 2, 6);
+        if (close || !mb.opened) {
+          drawBubble(mx, my - 16, close ? (mb.opened ? "[E] MAILBOX" : "[E] OPEN MAIL!") : "MAIL ★", close ? "#ffe848" : "#9cf6ff");
+        }
+      },
+    });
   }
 
   // WALL-MOUNTED SIGNS (drawn cleanly on top so NOTHING clips them!)
   drawList.push({
     y: ROOM_OY + 999,
     fn: () => {
-      // 1. "BRIGHT OAKS BLVD" mounted cleanly flush against the BACK-LEFT WALL, 100% below HUD & unobstructed!
+      // 1. Floor-Reskinned "BRIGHT OAKS BLVD" mounted flush against the BACK-LEFT WALL!
       const sx = ROOM_OX + 114;
       const sy = ROOM_OY + 9;
       ctx.fillStyle = "rgba(4, 10, 6, 0.88)";
-      ctx.fillRect(sx - 60, sy - 7, 122, 16);
-      ctx.fillStyle = "#0e7a3b";
-      ctx.fillRect(sx - 61, sy - 8, 122, 15);
+      ctx.fillRect(sx - 64, sy - 7, 130, 16);
+      ctx.fillStyle = boSkin.signBg;
+      ctx.fillRect(sx - 65, sy - 8, 130, 15);
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 1.4;
-      ctx.strokeRect(sx - 60, sy - 7, 120, 13);
-      ctx.font = "bold 8.5px monospace";
+      ctx.strokeRect(sx - 64, sy - 7, 128, 13);
+      ctx.font = "bold 7.6px monospace";
       ctx.textAlign = "center";
       ctx.fillStyle = "#ffffff";
-      ctx.fillText("BRIGHT OAKS BLVD", sx, sy + 2.2);
+      ctx.fillText(boSkin.signTxt, sx, sy + 2.2);
 
-      // 2. "ROUTE 399" highway shield sign on the RIGHT-MIDDLE right next to the RIGHT WALL!
+      // 2. Interactive "ROUTE 399" highway shield sign on the RIGHT-MIDDLE!
       const hx = ROOM_OX + ROOM_W - 21;
       const hy = ROOM_OY + ROOM_H / 2;
+      const closeHwy = closestInteract === "hwySign";
       ctx.fillStyle = "#adb6c4";
       ctx.fillRect(hx - 1.2, hy + 8, 2.4, 14);
       ctx.fillStyle = "rgba(4, 6, 10, 0.78)";
       ctx.fillRect(hx - 18, hy - 11, 37, 21);
-      ctx.fillStyle = "#f8fafc";
+      ctx.fillStyle = closeHwy ? "#fff8c4" : "#f8fafc";
       ctx.fillRect(hx - 19, hy - 12, 37, 20);
-      ctx.strokeStyle = "#161a22";
+      ctx.strokeStyle = closeHwy ? "#ffaa24" : "#161a22";
       ctx.lineWidth = 1.4;
       ctx.strokeRect(hx - 18, hy - 11, 35, 18);
       ctx.fillStyle = "#161a22";
@@ -4479,6 +4603,9 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
       ctx.fillText("ROUTE", hx, hy - 4.5);
       ctx.font = "bold 9.2px monospace";
       ctx.fillText("399", hx, hy + 5);
+      if (closeHwy) {
+        drawBubble(hx - 14, hy - 15, "[E] CHECK HWY 399", "#ffe848");
+      }
     },
   });
 
@@ -5223,18 +5350,23 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
 function drawAnimeShrineFloor(ctx, room, time) {
   const ox = ROOM_OX;
   const oy = ROOM_OY;
-  // Eva-01 deep neon violet floor tiles + lime/orange hazard stripes!
+  const fl = (room.animeShrine && typeof room.animeShrine.floorNum === "number") ? room.animeShrine.floorNum : 0;
+  // Floor-themed Eva Unit color accent (Unit-01 Violet/Lime, Unit-02 Crimson/Gold, Unit-00 Ice-Blue/Cyan!)
+  const unitMode = fl % 3;
+  const tileA = unitMode === 1 ? "#122038" : unitMode === 2 ? "#32101a" : "#201036";
+  const tileB = unitMode === 1 ? "#182a48" : unitMode === 2 ? "#421422" : "#291445";
+  const borderA = unitMode === 1 ? "#5ceeff" : unitMode === 2 ? "#ff4e68" : "#48ff68";
+  const borderB = unitMode === 1 ? "#ffe866" : unitMode === 2 ? "#ffe248" : "#ff8828";
   for (let r = 0; r < ROOM_ROWS; r++) {
     for (let c = 0; c < ROOM_COLS; c++) {
-      ctx.fillStyle = (r + c) % 2 === 0 ? "#201036" : "#291445";
+      ctx.fillStyle = (r + c) % 2 === 0 ? tileA : tileB;
       ctx.fillRect(ox + c * TILE_SIZE, oy + r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
     }
   }
-  // Neon Eva-01 lime & hazard orange border accent tracks
-  ctx.strokeStyle = "#48ff68";
+  ctx.strokeStyle = borderA;
   ctx.lineWidth = 2;
   ctx.strokeRect(ox + 6, oy + 6, ROOM_W - 12, ROOM_H - 12);
-  ctx.strokeStyle = "#ff8828";
+  ctx.strokeStyle = borderB;
   ctx.lineWidth = 1;
   ctx.strokeRect(ox + 10, oy + 10, ROOM_W - 20, ROOM_H - 20);
 
@@ -5461,6 +5593,98 @@ function pushAnimeShrineDrawables(drawList, ctx, sh, state, time) {
         ctx.fillText(tag, Math.round(x), Math.round(y - 19.8));
       },
     });
+  }
+
+  // 2b. INTERACTIVE MALL-NINJA KATANA RACK ("STUDY THE BLADE" -> +3 Empowered Pulses!)
+  if (sh.katanaRack) {
+    const kr = sh.katanaRack;
+    drawList.push({
+      y: ROOM_OY + kr.y + 8,
+      fn: () => {
+        const x = ROOM_OX + kr.x;
+        const y = ROOM_OY + kr.y;
+        const close = state && Math.hypot(state.player.x - kr.x, state.player.y - kr.y) < 42;
+        if (!kr.sharpened) {
+          const kg = ctx.createRadialGradient(x, y, 2, x, y, 22);
+          kg.addColorStop(0, "rgba(255, 104, 232, 0.36)");
+          kg.addColorStop(1, "rgba(255, 104, 232, 0)");
+          ctx.fillStyle = kg;
+          ctx.fillRect(x - 22, y - 22, 44, 44);
+        }
+        if (close || !kr.sharpened) {
+          const tag = close ? (kr.sharpened ? "[E] BLADE READY" : "[E] STUDY BLADE!") : "BLADE ★";
+          ctx.font = "bold 5.2px monospace";
+          ctx.textAlign = "center";
+          const tw = Math.ceil(ctx.measureText(tag).width) + 6;
+          ctx.fillStyle = "rgba(8, 4, 20, 0.88)";
+          ctx.fillRect(Math.round(x - tw / 2), Math.round(y - 22), tw, 8.5);
+          ctx.fillStyle = close ? "#ffe848" : "#ff88e8";
+          ctx.fillText(tag, Math.round(x), Math.round(y - 16));
+        }
+      },
+    });
+  }
+
+  // 2c. NEON ANIME GACHAPON CAPSULE MACHINE (1st Spin FREE per floor, then 2¢!)
+  if (sh.gachapon) {
+    const gp = sh.gachapon;
+    drawList.push({
+      y: ROOM_OY + gp.y + 8,
+      fn: () => {
+        const x = ROOM_OX + gp.x;
+        const y = ROOM_OY + gp.y;
+        const close = state && Math.hypot(state.player.x - gp.x, state.player.y - gp.y) < 44;
+        ctx.fillStyle = "rgba(8, 4, 18, 0.45)";
+        ctx.fillRect(x - 9, y + 4, 18, 4);
+        // Pastel pink base + glowing glass dome full of colorful anime capsules!
+        ctx.fillStyle = "#ff4ca8";
+        ctx.strokeStyle = close ? "#ffe848" : "#fff4fa";
+        ctx.lineWidth = 1;
+        ctx.fillRect(x - 8, y - 5, 16, 11);
+        ctx.strokeRect(x - 8, y - 5, 16, 11);
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(x, y + 1, 2.2, 0, Math.PI * 2); ctx.fill(); // crank knob
+        ctx.fillStyle = "rgba(180, 248, 255, 0.35)";
+        ctx.beginPath(); ctx.arc(x, y - 11, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Tiny colorful capsules inside dome!
+        for (const [ox2, oy2, col] of [[-3, -10, "#ffe848"], [2, -9, "#48ff68"], [0, -14, "#ff68d8"], [-2, -13, "#5ceeff"], [3, -13, "#ff9238"]]) {
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(x + ox2, y + oy2, 2.1, 0, Math.PI * 2); ctx.fill();
+        }
+        const tag = close ? (gp.freeUsed ? "[E] GACHA 2¢" : "[E] FREE GACHA!") : (gp.freeUsed ? "GACHA 2¢" : "FREE GACHA ★");
+        ctx.font = "bold 5.2px monospace";
+        ctx.textAlign = "center";
+        const tw = Math.ceil(ctx.measureText(tag).width) + 6;
+        ctx.fillStyle = "rgba(8, 4, 20, 0.90)";
+        ctx.fillRect(Math.round(x - tw / 2), Math.round(y - 28), tw, 8.5);
+        ctx.fillStyle = close ? "#ffe848" : "#74ff9e";
+        ctx.fillText(tag, Math.round(x), Math.round(y - 22));
+      },
+    });
+  }
+
+  // 2d. Interactive Waifu Scroll hover indicator when player walks up to top-wall scrolls!
+  if (sh.scrolls && state && state.player) {
+    for (const sc of sh.scrolls) {
+      if (Math.hypot(state.player.x - sc.x, state.player.y - sc.y) < 38) {
+        drawList.push({
+          y: ROOM_OY + 995,
+          fn: () => {
+            const x = ROOM_OX + sc.x;
+            const y = ROOM_OY + sc.y + 8;
+            const tag = `[E] ${sc.tag}`;
+            ctx.font = "bold 5.2px monospace";
+            ctx.textAlign = "center";
+            const tw = Math.ceil(ctx.measureText(tag).width) + 6;
+            ctx.fillStyle = "rgba(8, 4, 20, 0.90)";
+            ctx.fillRect(Math.round(x - tw / 2), Math.round(y), tw, 8.5);
+            ctx.fillStyle = "#ffe848";
+            ctx.fillText(tag, Math.round(x), Math.round(y + 6.2));
+          },
+        });
+        break;
+      }
+    }
   }
 
   // 3. Drifting Pink Cherry Blossom (Sakura) Petals floating across the entire Anime Den!

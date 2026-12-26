@@ -1,276 +1,300 @@
-// Cinematic Procedural Backrooms Audio Engine (100% Offline Web Audio DSP)
-// Features:
-// - Stereo Convolver Reverb bus tailored per architectural space
-// - Continuous Theme-Matched Ambient Soundscapes (fluorescent 60Hz hum, lapping
-//   pool water & echoing droplets, industrial steam vents, swaying wheat wind,
-//   vinyl crackle, and abyssal room tone)
-// - Multi-Voice Layered Procedural Music (3-voice detuned pad chords + warm bass +
-//   expressive melody with VHS tape wobble + dynamic Bacteria heartbeat + Level 94 Motion silence!)
-// - Rich Multi-Layered Foley SFX (textured footsteps, mechanical crank ratchet,
-//   VHS cassette deck clunk/motor, liquid glug, rubber duck squeak, gramophone, and roar!)
+// EXT3 // BACKROOMS 99 — "GRIMY JOHN WILLIAMS PUNK × HAUNTED 1994 VHS" AUDIO ENGINE (100% Offline Web Audio DSP)
+// Signature Sonic Identity:
+// - Analog VHS Tape Saturation & Fuzz Amp Bus (WaveShaper asymmetric warmth + horn-bell brass formant!)
+// - Heroic-Eerie John Williams Chromatic-Mediant Brass Leitmotifs married to driving Grimy Garage-Punk Power Chords!
+// - Unheard-Before Backrooms Percussion: Timpani + Snare Crack + VCR Solenoid Click-Hats + Hollow Pipe Clangs + Bowed-Glass Ghost Tails!
+// - Dynamic Theme-Matched Floor Remixes (3/4 Hotel Punk-Waltz, Surf-Brass Poolrooms, Half-Time Blackout Stealth, Imperial-Punk Boss Overdrive!)
+// - Cohesive Orchestral-Punk × VHS Hardware SFX Suite across every combat hit, tape pickup, dash, and fanfare!
 
 import { THEME_FAMILIES } from "./levels.js";
 
-// Lush per-theme musical profiles:
-// chords: 4-bar harmonic progression (Hz), bass: roots, scale: melody notes,
-// stepMs: tempo, padWave, leadWave, filterHz, reverbWet, ambientType
+// Per-theme "Grimy John Williams Punk" musical profiles:
+// Each floor remixes the EXT3 signature leitmotif with its own tempo, meter, fuzz grit, brass melody & Backrooms percussion!
 const MUSIC_PROFILES = {
   [THEME_FAMILIES.LOBBY]: {
-    // Classic warm detuned electric Rhodes piano + 60Hz fluorescent ballast buzz
+    // Signature EXT3 Theme: Urgent 132 BPM Grimy John Williams Punk March (Am -> Fm -> G -> E7) + 60Hz fluorescent buzz!
     chords: [
-      [220.0, 261.63, 329.63, 392.0],   // Am7
-      [174.61, 220.0, 261.63, 329.63],  // Fmaj7
-      [196.0, 246.94, 293.66, 392.0],   // G6
-      [164.81, 196.0, 246.94, 329.63],  // Em7
+      [110.0, 164.81, 220.0, 261.63],   // Am (power + m3)
+      [87.31, 130.81, 174.61, 207.65],  // Fm (iconic John Williams chromatic mediant!)
+      [98.0, 146.83, 196.0, 246.94],    // G5
+      [82.41, 123.47, 164.81, 207.65],  // E7 (heroic turnaround)
     ],
-    scale: [440.0, 493.88, 523.25, 587.33, 659.25, 783.99],
-    pattern: [0, -1, 2, -1, 4, 3, -1, 1, 0, -1, 5, -1, 4, -1, 2, -1],
-    leadWave: "triangle",
-    padWave: "sine",
-    stepMs: 520,
-    filterHz: 960,
-    detune: 8,
-    leadGain: 0.075,
-    padGain: 0.075,
-    reverbWet: 0.42,
+    // Heroic-weird 5th + b6 Williams brass scale (A4, B4, C5, D5, E5, F5, G#5, A5)
+    scale: [440.0, 493.88, 523.25, 587.33, 659.25, 698.46, 830.61, 880.0],
+    // 16-step iconic EXT3 brass leitmotif (leaping 5th A->E->F->E->C->B->A!)
+    pattern: [0, -1, 4, -1, 5, 4, 2, -1, 0, -1, 7, -1, 6, 4, 1, -1],
+    punkGroove: "march",
+    leadWave: "sawtooth",
+    padWave: "sawtooth",
+    stepMs: 228,
+    filterHz: 1450,
+    detune: 12,
+    grit: 0.72,
+    leadGain: 0.088,
+    padGain: 0.068,
+    reverbWet: 0.38,
     ambientType: "fluorescent",
   },
   [THEME_FAMILIES.POOLROOMS]: {
-    // Sublimity: shimmering cavernous harp/celesta bells over warm Lydian water pads
+    // Cavernous Surf-Brass Punk: Lush wet reverb heroic brass + driving surf bass + dripping water sonar!
     chords: [
-      [220.0, 277.18, 329.63, 415.30],  // Amaj7
-      [196.0, 246.94, 293.66, 369.99],  // Gmaj7
-      [146.83, 220.0, 293.66, 369.99],  // Dmaj7
-      [164.81, 246.94, 329.63, 415.30], // Emaj7
+      [110.0, 164.81, 220.0, 277.18],   // A maj
+      [98.0, 146.83, 196.0, 246.94],    // G maj
+      [73.42, 110.0, 146.83, 185.0],    // D maj
+      [82.41, 123.47, 164.81, 207.65],  // E maj
     ],
-    scale: [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66],
-    pattern: [0, -1, 3, -1, 4, -1, 2, 5, -1, 4, -1, 1, 3, -1, 0, -1],
-    leadWave: "sine",
+    scale: [440.0, 493.88, 554.37, 659.25, 739.99, 880.0, 987.77],
+    pattern: [0, -1, 3, -1, 4, 3, 2, -1, 5, -1, 3, -1, 4, 2, 0, -1],
+    punkGroove: "surf",
+    leadWave: "triangle",
     padWave: "sine",
-    stepMs: 480,
-    filterHz: 1500,
-    detune: 5,
-    leadGain: 0.08,
-    padGain: 0.085,
-    reverbWet: 0.68,
+    stepMs: 242,
+    filterHz: 1750,
+    detune: 8,
+    grit: 0.42,
+    leadGain: 0.082,
+    padGain: 0.075,
+    reverbWet: 0.64,
     ambientType: "water_pools",
   },
   [THEME_FAMILIES.COURTYARD]: {
-    // Nostalgic sunlit vaporwave synth chords + breezy glass chimes
+    // Sunlit 1994 Spielberg-Punk Anthem: Bright brass fanfares + bouncy surf-punk chug!
     chords: [
-      [196.0, 246.94, 293.66, 369.99],
-      [164.81, 196.0, 246.94, 329.63],
-      [130.81, 164.81, 196.0, 246.94],
-      [146.83, 185.0, 220.0, 293.66],
+      [98.0, 146.83, 196.0, 246.94],    // G
+      [82.41, 123.47, 164.81, 196.0],   // Em
+      [130.81, 196.0, 261.63, 329.63],  // C
+      [73.42, 110.0, 146.83, 185.0],    // D
     ],
     scale: [392.0, 440.0, 493.88, 587.33, 659.25, 783.99],
-    pattern: [0, 2, 4, -1, 3, 1, 5, -1, 2, 4, 3, -1, 1, 0, -1, -1],
-    leadWave: "triangle",
+    pattern: [0, 3, 5, -1, 4, 3, 2, -1, 0, 2, 4, -1, 3, 1, 0, -1],
+    punkGroove: "surf",
+    leadWave: "sawtooth",
     padWave: "triangle",
-    stepMs: 420,
-    filterHz: 1150,
+    stepMs: 222,
+    filterHz: 1620,
     detune: 11,
-    leadGain: 0.072,
-    padGain: 0.075,
-    reverbWet: 0.55,
+    grit: 0.56,
+    leadGain: 0.08,
+    padGain: 0.07,
+    reverbWet: 0.50,
     ambientType: "water_pools",
   },
   [THEME_FAMILIES.MOONLIT]: {
-    // Deep oceanic sub-pads + luminous glass sonar chimes
+    // Deep Oceanic Post-Punk Brass: Cavernous low horns + sonar chimes + surging tide bass!
     chords: [
-      [130.81, 155.56, 196.0, 233.08],  // Cm7
-      [103.83, 130.81, 155.56, 196.0],  // Abmaj7
-      [116.54, 146.83, 174.61, 233.08], // Bb6
-      [98.0, 116.54, 146.83, 196.0],    // Gm7
+      [65.41, 98.0, 130.81, 155.56],    // Cm
+      [103.83, 155.56, 207.65, 246.94], // Ab
+      [116.54, 174.61, 233.08, 293.66], // Bb
+      [98.0, 146.83, 196.0, 233.08],    // Gm
     ],
     scale: [392.0, 466.16, 523.25, 587.33, 698.46, 783.99],
-    pattern: [0, -1, -1, 4, -1, 2, -1, 5, -1, -1, 3, -1, 4, -1, 1, -1],
-    leadWave: "sine",
+    pattern: [0, -1, -1, 2, 3, -1, 5, -1, 4, -1, 2, -1, 1, 0, -1, -1],
+    punkGroove: "halftime",
+    leadWave: "triangle",
     padWave: "sine",
-    stepMs: 580,
-    filterHz: 1200,
-    detune: 6,
-    leadGain: 0.078,
-    padGain: 0.088,
-    reverbWet: 0.65,
+    stepMs: 268,
+    filterHz: 1320,
+    detune: 9,
+    grit: 0.48,
+    leadGain: 0.08,
+    padGain: 0.08,
+    reverbWet: 0.62,
     ambientType: "ocean",
   },
   [THEME_FAMILIES.PIPES]: {
-    // Industrial boiler drone + metallic marimba/pipe resonance + hissing steam
+    // Drop-D Industrial Brass-Punk: Grinding fuzz bass + copper pipe clangs + Imperial brass stabs!
     chords: [
-      [110.0, 130.81, 164.81, 207.65],
-      [98.0, 123.47, 146.83, 196.0],
-      [110.0, 146.83, 164.81, 220.0],
-      [82.41, 123.47, 155.56, 196.0],
+      [73.42, 110.0, 146.83, 174.61],   // Dm
+      [65.41, 98.0, 130.81, 155.56],    // Cm
+      [77.78, 116.54, 155.56, 185.0],   // Ebm (grimy tritone tension!)
+      [69.30, 103.83, 138.59, 174.61],  // C#dim / A7 feel
     ],
-    scale: [220.0, 246.94, 261.63, 311.13, 329.63, 440.0],
-    pattern: [0, -1, 2, -1, -1, 4, 3, -1, 0, -1, 5, -1, 1, -1, -1, 3],
+    scale: [293.66, 329.63, 349.23, 415.30, 440.0, 523.25, 587.33],
+    pattern: [0, 0, 4, -1, 3, 2, 0, -1, 0, 4, 6, -1, 5, 3, 2, -1],
+    punkGroove: "industrial",
     leadWave: "sawtooth",
-    padWave: "triangle",
-    stepMs: 490,
-    filterHz: 620,
-    detune: 14,
-    leadGain: 0.058,
-    padGain: 0.072,
-    reverbWet: 0.52,
+    padWave: "sawtooth",
+    stepMs: 214,
+    filterHz: 1220,
+    detune: 16,
+    grit: 0.92,
+    leadGain: 0.086,
+    padGain: 0.068,
+    reverbWet: 0.46,
     ambientType: "industrial",
   },
   [THEME_FAMILIES.HOTEL]: {
-    // Haunting 1920s ballroom gramophone waltz (3/4 sway!) + warm vinyl crackle
+    // 1929 Haunted Punk-Waltz (3/4 Imperial Ballroom!): BOOM-CHACK-CHACK timpani + warped brass + vinyl crackle!
     chords: [
-      [174.61, 207.65, 261.63, 311.13], // Fm7
-      [155.56, 196.0, 233.08, 293.66],  // Ebmaj7
-      [138.59, 174.61, 207.65, 261.63], // Dbmaj7
-      [130.81, 164.81, 196.0, 233.08],  // C7
+      [87.31, 130.81, 174.61, 207.65],  // Fm
+      [77.78, 116.54, 155.56, 196.0],   // Eb
+      [69.30, 103.83, 138.59, 174.61],  // Db
+      [65.41, 98.0, 130.81, 164.81],    // C7
     ],
-    scale: [349.23, 392.0, 415.30, 466.16, 523.25, 622.25],
-    pattern: [0, 3, 2, 1, 4, 2, 0, 5, 4, 3, 2, -1],
-    leadWave: "triangle",
+    scale: [349.23, 392.0, 415.30, 466.16, 523.25, 622.25, 698.46],
+    pattern: [0, -1, 4, 3, 2, -1, 0, -1, 6, 5, 4, -1],
+    punkGroove: "waltz",
+    leadWave: "sawtooth",
     padWave: "triangle",
-    stepMs: 440,
-    filterHz: 900,
-    detune: 20,
-    leadGain: 0.075,
+    stepMs: 224,
+    filterHz: 1280,
+    detune: 22,
+    grit: 0.68,
+    leadGain: 0.084,
     padGain: 0.072,
-    reverbWet: 0.58,
+    reverbWet: 0.56,
     ambientType: "vinyl",
   },
   [THEME_FAMILIES.LIGHTS_OUT]: {
-    // Sparse abyssal low pulses & distant sonar pings
+    // Half-Time Blackout Stealth: Deep timpani pulse + eerie bowed-glass theremin + muted punk chugs!
     chords: [
-      [73.42, 110.0, 130.81, 164.81],
-      [65.41, 98.0, 123.47, 146.83],
+      [73.42, 110.0, 146.83, 174.61],
+      [69.30, 103.83, 138.59, 164.81],
     ],
-    scale: [220.0, 233.08, 293.66, 329.63, 440.0],
-    pattern: [0, -1, -1, -1, 1, -1, -1, -1, 3, -1, -1, 2, -1, -1, -1, -1],
+    scale: [220.0, 233.08, 293.66, 329.63, 440.0, 466.16],
+    pattern: [0, -1, -1, 1, -1, -1, 4, -1, 3, -1, -1, 2, -1, -1, 5, -1],
+    punkGroove: "stealth",
     leadWave: "sine",
-    padWave: "sine",
-    stepMs: 650,
-    filterHz: 540,
-    detune: 12,
-    leadGain: 0.068,
-    padGain: 0.075,
-    reverbWet: 0.72,
+    padWave: "triangle",
+    stepMs: 278,
+    filterHz: 860,
+    detune: 14,
+    grit: 0.54,
+    leadGain: 0.076,
+    padGain: 0.072,
+    reverbWet: 0.68,
     ambientType: "void",
   },
   [THEME_FAMILIES.OFFICE]: {
-    // Rain-on-glass quiet lo-fi chords + soft fluorescent office hum
+    // Rainy Midnight Post-Punk Brass: Moody driving 8ths + wistful French horn melody + window rain!
     chords: [
-      [196.0, 246.94, 293.66, 369.99],
-      [146.83, 185.0, 220.0, 293.66],
-      [164.81, 196.0, 246.94, 329.63],
-      [130.81, 164.81, 196.0, 246.94],
+      [98.0, 146.83, 196.0, 246.94],
+      [73.42, 110.0, 146.83, 185.0],
+      [82.41, 123.47, 164.81, 196.0],
+      [65.41, 98.0, 130.81, 164.81],
     ],
-    scale: [392.0, 440.0, 493.88, 587.33, 659.25],
-    pattern: [0, -1, 2, -1, 3, -1, 1, -1, 4, -1, 2, -1, 0, -1, -1, -1],
-    leadWave: "sine",
+    scale: [392.0, 440.0, 493.88, 587.33, 659.25, 783.99],
+    pattern: [0, -1, 3, -1, 2, -1, 4, 3, 1, -1, 2, -1, 0, -1, 5, -1],
+    punkGroove: "march",
+    leadWave: "triangle",
     padWave: "sine",
-    stepMs: 540,
-    filterHz: 880,
-    detune: 7,
-    leadGain: 0.068,
-    padGain: 0.072,
+    stepMs: 246,
+    filterHz: 1320,
+    detune: 10,
+    grit: 0.58,
+    leadGain: 0.078,
+    padGain: 0.068,
     reverbWet: 0.44,
     ambientType: "rain_office",
   },
   [THEME_FAMILIES.PLAYPLACE]: {
-    // Whimsical childhood celesta music-box melody + dreamy crayon warmth!
+    // Warped Toy-Orchestra Pop-Punk: Glockenspiel + bouncy fuzz brass + playful off-kilter VHS wobble!
     chords: [
-      [261.63, 329.63, 392.0, 493.88],  // Cmaj7
-      [220.0, 261.63, 329.63, 392.0],   // Am7
-      [174.61, 220.0, 261.63, 329.63],  // Fmaj7
-      [196.0, 246.94, 293.66, 392.0],   // G6
+      [130.81, 196.0, 261.63, 329.63],
+      [110.0, 164.81, 220.0, 261.63],
+      [87.31, 130.81, 174.61, 220.0],
+      [98.0, 146.83, 196.0, 246.94],
     ],
     scale: [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5],
-    pattern: [0, 2, 4, 3, 2, -1, 5, 4, 3, 1, 2, -1, 0, 3, 2, -1],
-    leadWave: "sine",
+    pattern: [0, 2, 4, -1, 5, 4, 3, -1, 2, 3, 4, -1, 3, 1, 0, -1],
+    punkGroove: "surf",
+    leadWave: "triangle",
     padWave: "triangle",
-    stepMs: 390,
-    filterHz: 1700,
-    detune: 12,
+    stepMs: 212,
+    filterHz: 1850,
+    detune: 14,
+    grit: 0.52,
     leadGain: 0.082,
-    padGain: 0.068,
-    reverbWet: 0.50,
+    padGain: 0.066,
+    reverbWet: 0.46,
     ambientType: "wind_meadow",
   },
   [THEME_FAMILIES.ARCADE]: {
-    // Upbeat eerie 80s neon synthwave arp + warm chorus pads!
+    // Hyper 1994 Synth-Punk Brass Overdrive!
     chords: [
-      [146.83, 174.61, 220.0, 261.63],  // Dm7
-      [116.54, 146.83, 174.61, 220.0],  // Bbmaj7
-      [130.81, 164.81, 196.0, 246.94],  // Cmaj7
-      [110.0, 130.81, 164.81, 196.0],   // Am7
+      [73.42, 110.0, 146.83, 174.61],
+      [116.54, 174.61, 233.08, 293.66],
+      [130.81, 196.0, 261.63, 329.63],
+      [110.0, 164.81, 220.0, 261.63],
     ],
-    scale: [293.66, 349.23, 392.0, 440.0, 523.25, 587.33],
-    pattern: [0, 2, 3, 5, 4, 2, 3, 1, 0, 4, 5, 3, 2, 4, 1, -1],
+    scale: [293.66, 349.23, 392.0, 440.0, 523.25, 587.33, 698.46],
+    pattern: [0, 3, 5, -1, 4, 3, 6, -1, 5, 4, 3, 1, 2, 4, 0, -1],
+    punkGroove: "march",
     leadWave: "sawtooth",
-    padWave: "triangle",
-    stepMs: 280,
-    filterHz: 1180,
-    detune: 9,
-    leadGain: 0.056,
-    padGain: 0.072,
-    reverbWet: 0.44,
+    padWave: "sawtooth",
+    stepMs: 192,
+    filterHz: 1680,
+    detune: 12,
+    grit: 0.85,
+    leadGain: 0.082,
+    padGain: 0.068,
+    reverbWet: 0.40,
     ambientType: "arcade",
   },
   [THEME_FAMILIES.SUBURBS]: {
-    // Midnight suburban lo-fi synth & lonely crickets/breeze
+    // Midnight Suburban Nostalgic Punk-Brass (1994 cul-de-sac streetlights + warm overdrive!)
     chords: [
-      [164.81, 196.0, 246.94, 293.66],
-      [130.81, 164.81, 196.0, 246.94],
-      [146.83, 174.61, 220.0, 261.63],
-      [123.47, 146.83, 185.0, 220.0],
+      [82.41, 123.47, 164.81, 196.0],
+      [130.81, 196.0, 261.63, 329.63],
+      [73.42, 110.0, 146.83, 185.0],
+      [123.47, 185.0, 246.94, 293.66],
     ],
-    scale: [329.63, 392.0, 440.0, 493.88, 587.33],
-    pattern: [0, -1, 3, -1, 2, -1, 4, -1, 1, -1, 2, -1, 0, -1, -1, -1],
+    scale: [329.63, 392.0, 440.0, 493.88, 587.33, 659.25],
+    pattern: [0, -1, 3, -1, 4, 3, 1, -1, 5, -1, 3, -1, 2, 0, -1, -1],
+    punkGroove: "halftime",
     leadWave: "triangle",
     padWave: "sine",
-    stepMs: 520,
-    filterHz: 860,
-    detune: 10,
-    leadGain: 0.07,
-    padGain: 0.075,
-    reverbWet: 0.54,
+    stepMs: 248,
+    filterHz: 1320,
+    detune: 11,
+    grit: 0.54,
+    leadGain: 0.078,
+    padGain: 0.072,
+    reverbWet: 0.50,
     ambientType: "wind_meadow",
   },
   [THEME_FAMILIES.MEADOW]: {
-    // Level 10 Bumper Crop: warm golden sunlit acoustic harp & pastoral breeze!
+    // Golden Sunset Spielberg-Punk Finale (soaring French horns + sunlit surf-punk rhythm!)
     chords: [
-      [196.0, 246.94, 293.66, 369.99],  // Gmaj7
-      [130.81, 164.81, 196.0, 246.94],  // Cmaj7
-      [164.81, 196.0, 246.94, 293.66],  // Em7
-      [146.83, 185.0, 220.0, 293.66],   // Dadd9
+      [98.0, 146.83, 196.0, 246.94],
+      [130.81, 196.0, 261.63, 329.63],
+      [82.41, 123.47, 164.81, 196.0],
+      [73.42, 110.0, 146.83, 185.0],
     ],
     scale: [392.0, 440.0, 493.88, 587.33, 659.25, 783.99],
-    pattern: [0, 2, 3, -1, 5, 3, 2, -1, 1, 3, 4, -1, 2, 0, -1, -1],
-    leadWave: "triangle",
-    padWave: "sine",
-    stepMs: 430,
-    filterHz: 1450,
-    detune: 5,
-    leadGain: 0.082,
-    padGain: 0.078,
+    pattern: [0, -1, 3, 5, -1, 4, 3, -1, 2, 3, 5, -1, 4, 2, 0, -1],
+    punkGroove: "surf",
+    leadWave: "sawtooth",
+    padWave: "triangle",
+    stepMs: 224,
+    filterHz: 1720,
+    detune: 8,
+    grit: 0.55,
+    leadGain: 0.086,
+    padGain: 0.074,
     reverbWet: 0.48,
     ambientType: "wind_meadow",
   },
   [THEME_FAMILIES.GLITCH_VOID]: {
-    // Final Threshold: haunting warped tape-synth chords + chromatic static swells
+    // Final Threshold: Screaming Grimy Imperial-Punk Brass + Chromatic Tape Meltdown!
     chords: [
-      [123.47, 146.83, 185.0, 233.08],
-      [110.0, 130.81, 164.81, 207.65],
-      [98.0, 116.54, 146.83, 185.0],
-      [103.83, 123.47, 155.56, 196.0],
+      [61.74, 92.50, 123.47, 146.83],
+      [55.0, 82.41, 110.0, 130.81],
+      [49.0, 73.42, 98.0, 116.54],
+      [51.91, 77.78, 103.83, 123.47],
     ],
     scale: [246.94, 277.18, 329.63, 369.99, 466.16, 523.25],
-    pattern: [0, 3, -1, 1, 4, -1, 2, 5, -1, 1, 4, 0, -1, 3, 2, -1],
+    pattern: [0, 3, -1, 1, 4, 3, 2, -1, 5, 4, 1, -1, 3, 2, 0, -1],
+    punkGroove: "industrial",
     leadWave: "sawtooth",
-    padWave: "triangle",
-    stepMs: 360,
-    filterHz: 880,
+    padWave: "sawtooth",
+    stepMs: 196,
+    filterHz: 1380,
     detune: 26,
-    leadGain: 0.062,
-    padGain: 0.078,
-    reverbWet: 0.62,
+    grit: 0.96,
+    leadGain: 0.088,
+    padGain: 0.074,
+    reverbWet: 0.56,
     ambientType: "void",
   },
 };
@@ -362,12 +386,15 @@ export class LiminalAudio {
       }
     };
 
-    // Build shared Stereo Convolver Reverb & reusable Pink/Brown noise buffers
+    // Build shared Stereo Convolver Reverb, Grimy Garage Fuzz-Amp Bus, Orchestral Horn-Bell Brass Bus & Noise Buffers!
     this.reverb = this._createReverb(2.5, 2.4);
     this.reverbGain = this.ctx.createGain();
-    this.reverbGain.gain.value = 0.48;
+    this.reverbGain.gain.value = 0.44;
     this.reverb.connect(this.reverbGain);
     this.reverbGain.connect(this.master);
+
+    this.fuzzBus = this._createFuzzAmpBus();
+    this.brassBus = this._createBrassHornBus();
 
     this.pinkBuf = this._createNoiseBuffer("pink", 3.0);
     this.brownBuf = this._createNoiseBuffer("brown", 3.0);
@@ -375,6 +402,73 @@ export class LiminalAudio {
     this.started = true;
     this._startAmbientEngine();
     this._restartSequencer();
+  }
+
+  _makeSaturationCurve(amount = 28) {
+    const n = 2048;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      // Asymmetric warm 1994 tube/tape fuzz curve (rich even + odd harmonics, never harsh digital buzz!)
+      const shaped = Math.tanh((x + 0.08 * x * x) * amount * 0.14);
+      curve[i] = shaped;
+    }
+    return curve;
+  }
+
+  _createFuzzAmpBus() {
+    // Grimy punk guitar/bass cabinet: asymmetric tape-fuzz WaveShaper -> warm cab lowpass -> mid punch -> master + reverb!
+    const input = this.ctx.createGain();
+    input.gain.value = 1.0;
+    const shaper = this.ctx.createWaveShaper();
+    shaper.curve = this._makeSaturationCurve(34);
+    shaper.oversample = "2x";
+    const cabLP = this.ctx.createBiquadFilter();
+    cabLP.type = "lowpass";
+    cabLP.frequency.value = 2150;
+    cabLP.Q.value = 1.3;
+    const midBump = this.ctx.createBiquadFilter();
+    midBump.type = "peaking";
+    midBump.frequency.value = 640;
+    midBump.Q.value = 1.1;
+    midBump.gain.value = 4.5;
+    const out = this.ctx.createGain();
+    out.gain.value = 0.72;
+    const revSend = this.ctx.createGain();
+    revSend.gain.value = 0.24;
+    input.connect(shaper);
+    shaper.connect(cabLP);
+    cabLP.connect(midBump);
+    midBump.connect(out);
+    out.connect(this.master);
+    out.connect(revSend);
+    revSend.connect(this.reverb);
+    return input;
+  }
+
+  _createBrassHornBus() {
+    // Grimy John Williams cinematic brass section: subtle tape warmth + French horn formant peak + lush hall reverb!
+    const input = this.ctx.createGain();
+    input.gain.value = 1.0;
+    const warm = this.ctx.createWaveShaper();
+    warm.curve = this._makeSaturationCurve(14);
+    const formant = this.ctx.createBiquadFilter();
+    formant.type = "peaking";
+    formant.frequency.value = 820;
+    formant.Q.value = 1.4;
+    formant.gain.value = 5.0;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 2900;
+    const out = this.ctx.createGain();
+    out.gain.value = 0.85;
+    input.connect(warm);
+    warm.connect(formant);
+    formant.connect(lp);
+    lp.connect(out);
+    out.connect(this.master);
+    out.connect(this.reverb);
+    return input;
   }
 
   _createReverb(duration = 2.4, decay = 2.2) {
@@ -725,7 +819,7 @@ export class LiminalAudio {
       return;
     }
     const chaseStepMs = this.apexDanger
-      ? (this.activeBigBad === "partyhost" ? 210 : this.activeBigBad === "voidwarden" ? 260 : 225)
+      ? (this.activeBigBad === "partyhost" ? 172 : this.activeBigBad === "voidwarden" ? 196 : 165)
       : prof.stepMs;
     this._playPadChord();
     this.musicTimer = setInterval(() => this._playMusicStep(), chaseStepMs);
@@ -889,96 +983,177 @@ export class LiminalAudio {
     });
   }
 
+  // --- GRIMY JOHN WILLIAMS PUNK × HAUNTED VHS INSTRUMENT VOICES ---
+  _playWilliamsBrass(freq, now, dur = 0.45, vol = 0.085, grit = 0.65) {
+    if (!this.ctx || !this.brassBus) return;
+    const flutter = (Math.random() - 0.5) * 14; // organic 1994 VHS tape wobble
+    const o1 = this.ctx.createOscillator();
+    const o2 = this.ctx.createOscillator();
+    const flt = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    o1.type = "sawtooth";
+    o2.type = "sawtooth";
+    o1.frequency.setValueAtTime(freq, now);
+    o2.frequency.setValueAtTime(freq * 0.5, now); // low trombone octave reinforcement!
+    o1.detune.setValueAtTime(6 + flutter, now);
+    o2.detune.setValueAtTime(-7 - flutter, now);
+
+    // Classic John Williams brass bell flare (quick bloom from muffled -> blazing -> warm sustain!)
+    flt.type = "lowpass";
+    flt.Q.value = 2.2;
+    flt.frequency.setValueAtTime(Math.max(320, freq * 0.8), now);
+    flt.frequency.exponentialRampToValueAtTime(Math.min(3400, freq * (3.2 + grit * 1.4)), now + 0.055);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(460, freq * 1.6), now + dur);
+
+    g.gain.setValueAtTime(0.0008, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.032);
+    g.gain.setValueAtTime(vol * 0.82, now + dur * 0.62);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+    const subG = this.ctx.createGain();
+    subG.gain.value = 0.45;
+    o1.connect(flt);
+    o2.connect(subG);
+    subG.connect(flt);
+    flt.connect(g);
+    g.connect(this.brassBus);
+
+    o1.start(now); o2.start(now);
+    o1.stop(now + dur + 0.04); o2.stop(now + dur + 0.04);
+  }
+
+  _playPunkPowerChord(rootHz, now, dur = 0.19, vol = 0.085, palmMute = false) {
+    if (!this.ctx || !this.fuzzBus) return;
+    // Grimy root + power 5th + sub bass through asymmetric garage-tape Fuzz Amp!
+    const freqs = [rootHz, rootHz * 1.498, rootHz * 2.0];
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = "lowpass";
+    flt.frequency.setValueAtTime(palmMute ? 680 : 1850, now);
+    flt.frequency.exponentialRampToValueAtTime(palmMute ? 280 : 620, now + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(vol, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    flt.connect(g);
+    g.connect(this.fuzzBus);
+    freqs.forEach((hz, idx) => {
+      const o = this.ctx.createOscillator();
+      o.type = idx === 0 ? "sawtooth" : "square";
+      o.frequency.setValueAtTime(hz, now);
+      o.detune.setValueAtTime((idx - 1) * 9 + (Math.random() - 0.5) * 6, now);
+      const og = this.ctx.createGain();
+      og.gain.value = idx === 0 ? 0.52 : idx === 1 ? 0.34 : 0.20;
+      o.connect(og); og.connect(flt);
+      o.start(now); o.stop(now + dur + 0.03);
+    });
+  }
+
+  _playPunkBackroomsDrum(kind, now, accent = 1.0) {
+    if (!this.ctx) return;
+    if (kind === "kick" || kind === "timpani") {
+      // Orchestral Timpani × Garage Punk Kick hybrid!
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(kind === "timpani" ? 132 : 118, now);
+      o.frequency.exponentialRampToValueAtTime(kind === "timpani" ? 56 : 42, now + (kind === "timpani" ? 0.16 : 0.09));
+      g.gain.setValueAtTime(0.18 * accent, now);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + (kind === "timpani" ? 0.24 : 0.12));
+      o.connect(g); g.connect(this.master);
+      if (kind === "timpani") g.connect(this.reverb);
+      o.start(now); o.stop(now + 0.26);
+    } else if (kind === "snare" && this.pinkBuf) {
+      // Grimy lo-fi garage punk snare crack (overdriven pink burst + 190Hz woody shell!)
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.pinkBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass"; bp.frequency.value = 1850; bp.Q.value = 0.8;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.13 * accent, now);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.13);
+      src.connect(bp); bp.connect(g);
+      g.connect(this.fuzzBus || this.master);
+      src.start(now, Math.random() * 1.5, 0.14);
+
+      const body = this.ctx.createOscillator();
+      const bg = this.ctx.createGain();
+      body.type = "triangle";
+      body.frequency.setValueAtTime(195, now);
+      body.frequency.exponentialRampToValueAtTime(115, now + 0.06);
+      bg.gain.setValueAtTime(0.08 * accent, now);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      body.connect(bg); bg.connect(this.master);
+      body.start(now); body.stop(now + 0.08);
+    } else if (kind === "solenoid_hat" && this.pinkBuf) {
+      // Unique EXT3 signature: crisp VCR Solenoid Click × Trashy Punk Hi-Hat!
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.pinkBuf;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = "highpass"; hp.frequency.value = 5400;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.042 * accent, now);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.045);
+      src.connect(hp); hp.connect(g); g.connect(this.master);
+      src.start(now, Math.random() * 1.8, 0.05);
+    } else if (kind === "pipe_clang") {
+      // Unheard-before Backrooms metallic boiler-pipe percussion accent!
+      [412, 628, 1086].forEach((hz, i) => {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = i === 0 ? "triangle" : "sine";
+        o.frequency.setValueAtTime(hz, now);
+        g.gain.setValueAtTime((i === 0 ? 0.045 : 0.022) * accent, now);
+        g.gain.exponentialRampToValueAtTime(0.0006, now + 0.22);
+        o.connect(g); g.connect(this.reverb);
+        o.start(now); o.stop(now + 0.24);
+      });
+    } else if (kind === "ghost_glass") {
+      // Haunted VHS bowed-glass / theremin overtone floating behind the punk brass!
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sine";
+      const base = 987.77 * this.pitchShift;
+      o.frequency.setValueAtTime(base, now);
+      o.frequency.linearRampToValueAtTime(base * 1.03, now + 0.55);
+      g.gain.setValueAtTime(0.0006, now);
+      g.gain.linearRampToValueAtTime(0.022 * accent, now + 0.18);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.72);
+      o.connect(g); g.connect(this.reverb);
+      o.start(now); o.stop(now + 0.75);
+    }
+  }
+
   _playMusicStep() {
     if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
     const prof = MUSIC_PROFILES[this.currentTheme] || MUSIC_PROFILES[THEME_FAMILIES.LOBBY];
     const now = this.ctx.currentTime;
 
-    // DYNAMIC BIG BAD CHASE MUSIC LAYER! Each Big Bad morphs the room's music into its own horror motif!
+    // IMPERIAL PUNK OVERDRIVE CHASE! When a Big Bad or Boss Lockdown hits: double-time punk drums + screaming Williams brass tritone stabs!
     if (this.apexDanger) {
       const kind = this.activeBigBad || "bacteria";
-      // Driving double-time horror heartbeat on every other beat
-      if (this.stepIdx % 2 === 0) {
-        const hb = this.ctx.createOscillator();
-        const hbg = this.ctx.createGain();
-        hb.type = "sine";
-        hb.frequency.setValueAtTime(kind === "voidwarden" ? 62 : 84, now);
-        hb.frequency.exponentialRampToValueAtTime(32, now + 0.16);
-        hbg.gain.setValueAtTime(0.24, now);
-        hbg.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
-        hb.connect(hbg);
-        hbg.connect(this.master);
-        hb.start(now);
-        hb.stop(now + 0.21);
-      }
-      // Signature Big Bad chase riff!
+      const s = this.stepIdx;
+      // Driving punk-timpani double-time rhythm!
+      if (s % 4 === 0) this._playPunkBackroomsDrum("timpani", now, 1.15);
+      else if (s % 4 === 2) this._playPunkBackroomsDrum("snare", now, 1.1);
+      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.9);
+      if (s % 8 === 6) this._playPunkBackroomsDrum("pipe_clang", now, 0.85);
+
+      const bossRoots = kind === "voidwarden" ? [55.0, 51.91, 61.74, 51.91] : [73.42, 77.78, 103.83, 69.30];
+      this._playPunkPowerChord(bossRoots[Math.floor(s / 4) % bossRoots.length], now, 0.14, 0.088, s % 2 === 1);
+
       if (kind === "partyhost") {
-        // Haunted detuned circus calliope chase waltz!
+        // Warped Circus-Punk Brass!
         const circus = [523.25, 493.88, 466.16, 392.0, 523.25, 369.99, 440.0, 349.23];
-        const f = circus[this.stepIdx % circus.length];
-        const o = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        o.type = "triangle";
-        o.frequency.setValueAtTime(f, now);
-        o.detune.setValueAtTime((this.stepIdx % 2 === 0 ? 34 : -28), now);
-        g.gain.setValueAtTime(0.085, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-        o.connect(g); g.connect(this.master); g.connect(this.reverb);
-        o.start(now); o.stop(now + 0.24);
+        if (s % 2 === 0) this._playWilliamsBrass(circus[(s / 2) % circus.length], now, 0.24, 0.082, 0.85);
       } else if (kind === "mimic") {
-        // Uncanny radio-warble dissonant half-step synth stabs!
         const mimicNotes = [233.08, 220.0, -1, 311.13, 293.66, -1, 185.0, 174.61];
-        const f = mimicNotes[this.stepIdx % mimicNotes.length];
-        if (f > 0) {
-          const o = this.ctx.createOscillator();
-          const bp = this.ctx.createBiquadFilter();
-          const g = this.ctx.createGain();
-          o.type = "sawtooth";
-          o.frequency.setValueAtTime(f, now);
-          o.frequency.linearRampToValueAtTime(f * 0.94, now + 0.18);
-          bp.type = "bandpass"; bp.frequency.value = 920; bp.Q.value = 2.6;
-          g.gain.setValueAtTime(0.095, now);
-          g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-          o.connect(bp); bp.connect(g); g.connect(this.master); g.connect(this.reverb);
-          o.start(now); o.stop(now + 0.22);
-        }
-      } else if (kind === "voidwarden") {
-        // Subterranean foghorn bass + eerie sonar alarm!
-        if (this.stepIdx % 4 === 0) {
-          const o = this.ctx.createOscillator();
-          const lp = this.ctx.createBiquadFilter();
-          const g = this.ctx.createGain();
-          o.type = "sawtooth";
-          o.frequency.setValueAtTime(this.stepIdx % 8 === 0 ? 55 : 51.9, now);
-          lp.type = "lowpass"; lp.frequency.value = 180;
-          g.gain.setValueAtTime(0.16, now);
-          g.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
-          o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.reverb);
-          o.start(now); o.stop(now + 0.68);
-        } else if (this.stepIdx % 4 === 2) {
-          const ping = this.ctx.createOscillator();
-          const pg = this.ctx.createGain();
-          ping.type = "sine";
-          ping.frequency.setValueAtTime(1180, now);
-          pg.gain.setValueAtTime(0.055, now);
-          pg.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
-          ping.connect(pg); pg.connect(this.reverb);
-          ping.start(now); ping.stop(now + 0.18);
-        }
+        const f = mimicNotes[s % mimicNotes.length];
+        if (f > 0) this._playWilliamsBrass(f * 1.5, now, 0.22, 0.08, 0.9);
       } else {
-        // The Bacteria: grinding tritone sub-sawtooth industrial chase pulse!
-        const tritone = [73.42, 103.83, 73.42, 77.78];
-        const f = tritone[this.stepIdx % tritone.length];
-        const o = this.ctx.createOscillator();
-        const lp = this.ctx.createBiquadFilter();
-        const g = this.ctx.createGain();
-        o.type = "sawtooth";
-        o.frequency.setValueAtTime(f, now);
-        lp.type = "lowpass"; lp.frequency.value = 340;
-        g.gain.setValueAtTime(0.11, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
-        o.connect(lp); lp.connect(g); g.connect(this.master);
-        o.start(now); o.stop(now + 0.21);
+        // The Bacteria / Boss Lockdown: Screaming John Williams Imperial-March chromatic brass stabs!
+        const impBrass = [293.66, -1, 293.66, -1, 293.66, -1, 233.08, 349.23, 293.66, -1, 233.08, 349.23, 293.66, -1, 440.0, 415.30];
+        const bf = impBrass[s % impBrass.length];
+        if (bf > 0) this._playWilliamsBrass(bf, now, 0.26, 0.095, 0.95);
       }
       this.stepIdx++;
       return;
@@ -990,56 +1165,75 @@ export class LiminalAudio {
       return;
     }
 
-    // Trigger next lush pad chord every 8 steps
-    if (this.stepIdx > 0 && this.stepIdx % 8 === 0) {
+    const groove = prof.punkGroove || "march";
+    const barLen = groove === "waltz" ? 12 : 8;
+    const stepInBar = this.stepIdx % barLen;
+
+    // Trigger warm orchestral pad chord at start of every bar
+    if (this.stepIdx > 0 && stepInBar === 0) {
       this.chordIdx++;
       this._playPadChord();
     }
 
+    const chord = prof.chords[this.chordIdx % prof.chords.length];
+    const rootHz = chord[0] * this.pitchShift;
+
+    // 1) GRIMY PUNK POWER-CHORD OSTINATO + GARAGE-BACKROOMS DRUMS!
+    if (groove === "waltz") {
+      // 3/4 Haunted Terror Hotel Punk-Waltz (BOOM - CHACK - CHACK!)
+      if (stepInBar % 6 === 0) {
+        this._playPunkBackroomsDrum("timpani", now, 0.95);
+        this._playPunkPowerChord(rootHz, now, 0.22, 0.072, false);
+      } else if (stepInBar % 6 === 2 || stepInBar % 6 === 4) {
+        this._playPunkBackroomsDrum("snare", now, 0.62);
+        this._playPunkPowerChord(rootHz * 1.5, now, 0.14, 0.048, true);
+      } else {
+        this._playPunkBackroomsDrum("solenoid_hat", now, 0.55);
+      }
+    } else if (groove === "stealth") {
+      // Half-Time Lights-Out Stealth Tension + Haunted Bowed-Glass Tail!
+      if (stepInBar === 0) {
+        this._playPunkBackroomsDrum("timpani", now, 0.85);
+        this._playPunkPowerChord(rootHz, now, 0.26, 0.056, true);
+      } else if (stepInBar === 4) {
+        this._playPunkBackroomsDrum("snare", now, 0.45);
+        this._playPunkBackroomsDrum("ghost_glass", now, 0.9);
+      } else if (stepInBar % 2 === 0) {
+        this._playPunkBackroomsDrum("solenoid_hat", now, 0.48);
+      }
+    } else if (groove === "industrial") {
+      // Drop-D Boiler Punk + Metallic Pipe Clangs!
+      this._playPunkPowerChord(rootHz, now, 0.17, stepInBar % 2 === 0 ? 0.082 : 0.052, stepInBar % 2 === 1);
+      if (stepInBar === 0 || stepInBar === 3) this._playPunkBackroomsDrum("kick", now, 1.0);
+      if (stepInBar === 2 || stepInBar === 6) this._playPunkBackroomsDrum("snare", now, 0.92);
+      if (stepInBar === 5) this._playPunkBackroomsDrum("pipe_clang", now, 0.85);
+      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.72);
+    } else if (groove === "surf") {
+      // Upbeat Surf-Punk Brass (Poolrooms / Bright Oaks / Meadow!)
+      if (stepInBar % 2 === 0) {
+        this._playPunkPowerChord(stepInBar === 4 ? rootHz * 1.25 : rootHz, now, 0.18, 0.062, stepInBar % 4 === 2);
+      }
+      if (stepInBar === 0 || stepInBar === 5) this._playPunkBackroomsDrum("kick", now, 0.82);
+      if (stepInBar === 2 || stepInBar === 6) this._playPunkBackroomsDrum("snare", now, 0.72);
+      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.65);
+    } else {
+      // Signature EXT3 "John Williams Punk March" (Lobby / Office / Arcade!)
+      this._playPunkPowerChord(rootHz, now, 0.18, stepInBar % 2 === 0 ? 0.072 : 0.044, stepInBar % 2 === 1);
+      if (stepInBar === 0 || stepInBar === 4) this._playPunkBackroomsDrum(stepInBar === 0 ? "timpani" : "kick", now, 0.92);
+      if (stepInBar === 2 || stepInBar === 6) this._playPunkBackroomsDrum("snare", now, 0.82);
+      else this._playPunkBackroomsDrum("solenoid_hat", now, 0.68);
+      if (this.stepIdx % 16 === 14) this._playPunkBackroomsDrum("ghost_glass", now, 0.75);
+    }
+
+    // 2) HEROIC-EERIE JOHN WILLIAMS BRASS LEITMOTIF!
     const patVal = prof.pattern[this.stepIdx % prof.pattern.length];
     this.stepIdx++;
     if (patVal < 0) return;
 
     const baseFreq = prof.scale[patVal % prof.scale.length] * this.pitchShift;
-    const flutter = (Math.random() - 0.5) * (this.apexDanger ? 32 : prof.detune);
-
-    // Expressive dual-voice lead (warm body + harmonic shimmer sent to Convolver Reverb)
-    const osc = this.ctx.createOscillator();
-    const harm = this.ctx.createOscillator();
-    const filter = this.ctx.createBiquadFilter();
-    const gain = this.ctx.createGain();
-
-    osc.type = prof.leadWave;
-    osc.frequency.setValueAtTime(baseFreq, now);
-    osc.detune.setValueAtTime(flutter, now);
-
-    harm.type = "sine";
-    harm.frequency.setValueAtTime(baseFreq * 2.0, now);
-    harm.detune.setValueAtTime(-flutter, now);
-    const harmGain = this.ctx.createGain();
-    harmGain.gain.value = 0.18;
-
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(prof.filterHz * 1.35, now);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(240, prof.filterHz * 0.45), now + 0.9);
-
-    const dur = Math.min(1.6, (prof.stepMs / 1000) * 2.4);
-    const vel = 0.78 + Math.random() * 0.34;
-    gain.gain.setValueAtTime(0.0008, now);
-    gain.gain.linearRampToValueAtTime(prof.leadGain * vel, now + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-
-    osc.connect(filter);
-    harm.connect(harmGain);
-    harmGain.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.master);
-    gain.connect(this.reverb);
-
-    osc.start(now);
-    harm.start(now);
-    osc.stop(now + dur + 0.06);
-    harm.stop(now + dur + 0.06);
+    const dur = Math.min(0.85, (prof.stepMs / 1000) * 2.15);
+    const vel = 0.82 + Math.random() * 0.24;
+    this._playWilliamsBrass(baseFreq, now, dur, prof.leadGain * vel, prof.grit ?? 0.65);
   }
 
   // --- Rich Layered Foley SFX ---
@@ -1174,54 +1368,53 @@ export class LiminalAudio {
   playPulse() {
     if (!this.started || this.muted) return;
     const now = this.ctx.currentTime;
-    // Deep punchy sub-bass shockwave + shimmering chromatic chord wash
-    const sub = this.ctx.createOscillator();
-    const subG = this.ctx.createGain();
-    sub.type = "sine";
-    sub.frequency.setValueAtTime(160, now);
-    sub.frequency.exponentialRampToValueAtTime(42, now + 0.22);
-    subG.gain.setValueAtTime(0.24, now);
-    subG.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-    sub.connect(subG);
-    subG.connect(this.master);
-    sub.start(now);
-    sub.stop(now + 0.26);
+    // Grimy Punk Power-Chord CHUG + Orchestral Timpani Thump + CRT Magnetic Zap!
+    this._playPunkBackroomsDrum("timpani", now, 1.15);
+    this._playPunkPowerChord(110.0 * this.pitchShift, now, 0.20, 0.11, false);
 
     [330, 495, 660].forEach((f, i) => {
       const o = this.ctx.createOscillator();
       const g = this.ctx.createGain();
-      o.type = i === 0 ? "triangle" : "sine";
+      o.type = i === 0 ? "sawtooth" : "triangle";
       o.frequency.setValueAtTime(f, now);
-      o.frequency.exponentialRampToValueAtTime(f * 1.45, now + 0.07);
-      o.frequency.exponentialRampToValueAtTime(f * 0.72, now + 0.26);
-      g.gain.setValueAtTime(0.065, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      o.frequency.exponentialRampToValueAtTime(f * 1.48, now + 0.055);
+      o.frequency.exponentialRampToValueAtTime(f * 0.72, now + 0.24);
+      g.gain.setValueAtTime(0.055, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
       o.connect(g);
-      g.connect(this.master);
-      g.connect(this.reverb);
+      g.connect(this.fuzzBus || this.master);
       o.start(now);
-      o.stop(now + 0.3);
+      o.stop(now + 0.28);
     });
   }
 
   playDash() {
     if (!this.started || this.muted) return;
     const now = this.ctx.currentTime;
+    // VHS Fast-Forward ZWWIP + Grimy Punk Guitar Pick-Slide!
     const src = this.ctx.createBufferSource();
     src.buffer = this.pinkBuf;
     const bp = this.ctx.createBiquadFilter();
     bp.type = "bandpass";
-    bp.frequency.setValueAtTime(1800, now);
-    bp.frequency.exponentialRampToValueAtTime(380, now + 0.16);
-    bp.Q.value = 1.4;
+    bp.frequency.setValueAtTime(2200, now);
+    bp.frequency.exponentialRampToValueAtTime(420, now + 0.15);
+    bp.Q.value = 1.8;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.18, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
-    src.connect(bp);
-    bp.connect(g);
-    g.connect(this.master);
-    g.connect(this.reverb);
-    src.start(now, Math.random() * 2, 0.18);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    src.connect(bp); bp.connect(g); g.connect(this.fuzzBus || this.master);
+    src.start(now, Math.random() * 2, 0.17);
+
+    // Quick fuzz guitar pick-slide downstroke
+    const ps = this.ctx.createOscillator();
+    const pg = this.ctx.createGain();
+    ps.type = "sawtooth";
+    ps.frequency.setValueAtTime(640, now);
+    ps.frequency.exponentialRampToValueAtTime(140, now + 0.12);
+    pg.gain.setValueAtTime(0.065, now);
+    pg.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    ps.connect(pg); pg.connect(this.fuzzBus || this.master);
+    ps.start(now); ps.stop(now + 0.14);
   }
 
   playDrink() {
@@ -1478,19 +1671,29 @@ export class LiminalAudio {
   playPickup(isTape = false) {
     if (!this.started || this.muted) return;
     const now = this.ctx.currentTime;
-    const notes = isTape ? [392, 493.88, 587.33, 783.99, 987.77] : [440, 554.37, 659.25];
+    if (isTape) {
+      // Heroic 4-note John Williams Brass Fanfare + tactile VCR cassette KA-CHUNK!
+      this._playPunkBackroomsDrum("snare", now, 0.65);
+      const fanfare = [392.0, 587.33, 659.25, 783.99];
+      fanfare.forEach((f, idx) => {
+        this._playWilliamsBrass(f, now + idx * 0.072, idx === 3 ? 0.58 : 0.20, idx === 3 ? 0.11 : 0.085, 0.75);
+      });
+      return;
+    }
+    // Crisp electric-guitar harmonic + brass sparkle for coins/items!
+    const notes = [440, 554.37, 659.25];
     notes.forEach((f, idx) => {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      osc.type = isTape ? "triangle" : "sine";
-      osc.frequency.setValueAtTime(f, now + idx * 0.065);
-      gain.gain.setValueAtTime(0.095, now + idx * 0.065);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.42);
+      osc.type = idx === 0 ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(f, now + idx * 0.05);
+      gain.gain.setValueAtTime(0.088, now + idx * 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.34);
       osc.connect(gain);
       gain.connect(this.master);
       gain.connect(this.reverb);
-      osc.start(now + idx * 0.065);
-      osc.stop(now + idx * 0.065 + 0.45);
+      osc.start(now + idx * 0.05);
+      osc.stop(now + idx * 0.05 + 0.36);
     });
   }
 
@@ -1845,30 +2048,25 @@ export class LiminalAudio {
   playHit(isEnemy = true) {
     if (!this.started || this.muted) return;
     const now = this.ctx.currentTime;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.brownBuf;
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = isEnemy ? 1200 : 520;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.24, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-    src.connect(lp);
-    lp.connect(g);
-    g.connect(this.master);
-    src.start(now, 0.1, 0.18);
-
-    const osc = this.ctx.createOscillator();
-    const og = this.ctx.createGain();
-    osc.type = isEnemy ? "triangle" : "sawtooth";
-    osc.frequency.setValueAtTime(isEnemy ? 210 : 120, now);
-    osc.frequency.exponentialRampToValueAtTime(isEnemy ? 70 : 40, now + 0.16);
-    og.gain.setValueAtTime(0.16, now);
-    og.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-    osc.connect(og);
-    og.connect(this.master);
-    osc.start(now);
-    osc.stop(now + 0.2);
+    if (isEnemy) {
+      // Grimy Punk Snare Rimshot + Short Muted Brass Power-Hit!
+      this._playPunkBackroomsDrum("snare", now, 1.15);
+      this._playWilliamsBrass(220.0, now, 0.14, 0.08, 0.9);
+    } else {
+      // Heavy VHS Tape-Drag Sub Drop + Distorted Low Brass Growl on Player Damage!
+      this._playPunkBackroomsDrum("timpani", now, 1.3);
+      const osc = this.ctx.createOscillator();
+      const og = this.ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(135, now);
+      osc.frequency.exponentialRampToValueAtTime(38, now + 0.22);
+      og.gain.setValueAtTime(0.18, now);
+      og.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(og);
+      og.connect(this.fuzzBus || this.master);
+      osc.start(now);
+      osc.stop(now + 0.26);
+    }
   }
 
   playDogBark(happy = true) {
@@ -2941,30 +3139,23 @@ export class LiminalAudio {
   }
 
   playIntroChord(slideIdx = 0) {
-    // Warm nostalgic music-box arpeggio (Undertale "Once Upon a Time" vibe!)
+    // Sweeping Grimy John Williams Punk × Haunted VHS Cinematic Chapter Swells!
     if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
-    const progressions = [
-      [261.63, 392.0, 523.25, 493.88, 392.0],
-      [220.0, 329.63, 440.0, 392.0, 329.63],
-      [196.0, 293.66, 392.0, 349.23, 293.66],
-      [261.63, 329.63, 392.0, 523.25, 659.25],
-      [293.66, 349.23, 440.0, 523.25, 587.33],
-      [261.63, 392.0, 523.25, 659.25, 783.99],
+    const motifs = [
+      [220.0, 329.63, 440.0, 392.0],       // Ch I: Twilight Bright Oaks (Am heroic 5th)
+      [174.61, 207.65, 261.63, 246.94],    // Ch II: The Broadcaster Rises (ominous chromatic mediant!)
+      [146.83, 220.0, 293.66, 329.63],     // Ch III: 99 Floors Below
+      [261.63, 392.0, 523.25, 659.25],     // Ch IV: Stay In The Light
+      [220.0, 329.63, 440.0, 659.25],      // Ch V: Title Slam!
     ];
-    const notes = progressions[slideIdx % progressions.length];
+    const notes = motifs[slideIdx % motifs.length];
+    this._playPunkBackroomsDrum("timpani", now, 1.0);
+    this._playPunkPowerChord(notes[0] * 0.5, now, 0.65, 0.08, false);
     notes.forEach((hz, i) => {
-      const off = i * 0.16;
-      const o = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      o.type = i === 0 ? "triangle" : "sine";
-      o.frequency.setValueAtTime(hz, now + off);
-      g.gain.setValueAtTime(0.001, now + off);
-      g.gain.linearRampToValueAtTime(0.11, now + off + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + off + 0.95);
-      o.connect(g); g.connect(this.master); g.connect(this.reverb);
-      o.start(now + off); o.stop(now + off + 1.0);
+      this._playWilliamsBrass(hz, now + i * 0.14, 0.72, 0.09, slideIdx === 1 ? 0.92 : 0.68);
     });
+    this._playPunkBackroomsDrum("ghost_glass", now + 0.25, 0.85);
   }
 
   // --- GOLDEN FIVE (LV00–LV05) CUSTOM FOLEY SFX ---
@@ -3354,69 +3545,52 @@ export class LiminalAudio {
   playChainChime(step = 1) {
     if (!this.started || this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
-    // Ascending pentatonic arcade dopamine chime (scales up cleanly across 16 chain steps!)
-    const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5, 1567.98, 1760.0];
+    // Ascending heroic brass-bell × punk harmonic streak chime!
+    const scale = [440.0, 493.88, 523.25, 587.33, 659.25, 783.99, 880.0, 987.77, 1046.5, 1318.5];
     const hz = scale[Math.min(scale.length - 1, Math.max(0, step - 1))];
+    this._playWilliamsBrass(hz, now, 0.16, 0.068, 0.55);
     const o = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     o.type = "triangle";
-    o.frequency.setValueAtTime(hz, now);
-    o.frequency.exponentialRampToValueAtTime(hz * 1.06, now + 0.09);
-    g.gain.setValueAtTime(0.085, now);
-    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.14);
-    o.connect(g); g.connect(this.master); g.connect(this.reverb);
-    o.start(now); o.stop(now + 0.15);
+    o.frequency.setValueAtTime(hz * 2, now);
+    g.gain.setValueAtTime(0.045, now);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.12);
+    o.connect(g); g.connect(this.reverb);
+    o.start(now); o.stop(now + 0.13);
   }
 
   playDominoCrunch(isStrike = false) {
     if (!this.started || this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
-    // Heavy bowling-pin CRUNCH + sparkling ricochet ping!
-    this._plasticTick(0, isStrike ? 280 : 380, isStrike ? 0.28 : 0.20, 0.065);
-    const notes = isStrike ? [659.25, 987.77, 1318.5] : [440, 659.25];
-    notes.forEach((hz, idx) => {
-      const o = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      o.type = "square";
-      o.frequency.setValueAtTime(hz, now + idx * 0.03);
-      g.gain.setValueAtTime(0.075, now + idx * 0.03);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.03 + 0.16);
-      o.connect(g); g.connect(this.master); g.connect(this.reverb);
-      o.start(now + idx * 0.03); o.stop(now + idx * 0.03 + 0.17);
-    });
+    // Heavy Garage Punk Snare-Timpani Slam + Grimy Brass Power Hit!
+    this._playPunkBackroomsDrum("snare", now, isStrike ? 1.35 : 1.0);
+    this._playPunkBackroomsDrum("pipe_clang", now, isStrike ? 1.2 : 0.75);
+    this._playPunkPowerChord(isStrike ? 146.83 : 110.0, now, 0.22, 0.10, false);
+    if (isStrike) {
+      this._playWilliamsBrass(587.33, now + 0.03, 0.28, 0.095, 0.85);
+    }
   }
 
   playRoomClearFanfare() {
     if (!this.started || this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
-    // Snappy 4-note 1994 arcade stage-clear synth fanfare!
-    [523.25, 659.25, 783.99, 1046.5].forEach((hz, idx) => {
-      const t = now + idx * 0.065;
-      const o = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      o.type = "triangle";
-      o.frequency.setValueAtTime(hz, t);
-      g.gain.setValueAtTime(0.11, t);
-      g.gain.exponentialRampToValueAtTime(0.0008, t + (idx === 3 ? 0.36 : 0.14));
-      o.connect(g); g.connect(this.master); g.connect(this.reverb);
-      o.start(t); o.stop(t + 0.38);
+    // Triumphant 4-note Grimy John Williams Punk Victory Fanfare!
+    this._playPunkBackroomsDrum("timpani", now, 1.1);
+    this._playPunkPowerChord(110.0, now + 0.19, 0.42, 0.10, false);
+    [440.0, 523.25, 659.25, 880.0].forEach((hz, idx) => {
+      this._playWilliamsBrass(hz, now + idx * 0.068, idx === 3 ? 0.52 : 0.16, idx === 3 ? 0.11 : 0.085, 0.78);
     });
   }
 
   playPrimeTimeHype() {
     if (!this.started || this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
-    // Explosive 1994 TV Broadcast "SWEEPS WEEK!" brass/synth power chord!
-    [261.63, 329.63, 392.0, 523.25, 659.25, 783.99].forEach((hz, idx) => {
-      const t = now + idx * 0.035;
-      const o = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      o.type = idx < 3 ? "sawtooth" : "triangle";
-      o.frequency.setValueAtTime(hz, t);
-      g.gain.setValueAtTime(idx < 3 ? 0.06 : 0.085, t);
-      g.gain.exponentialRampToValueAtTime(0.0008, t + 0.55);
-      o.connect(g); g.connect(this.master); g.connect(this.reverb);
-      o.start(t); o.stop(t + 0.58);
+    // Explosive IMPERIAL-PUNK OVERDRIVE Brass & Fuzz Power-Chord Blast!
+    this._playPunkBackroomsDrum("timpani", now, 1.3);
+    this._playPunkBackroomsDrum("snare", now + 0.06, 1.2);
+    this._playPunkPowerChord(130.81, now, 0.55, 0.12, false);
+    [261.63, 392.0, 523.25, 659.25, 783.99].forEach((hz, idx) => {
+      this._playWilliamsBrass(hz, now + idx * 0.04, 0.58, 0.09, 0.92);
     });
   }
 

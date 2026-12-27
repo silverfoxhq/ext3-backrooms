@@ -4632,12 +4632,14 @@ function update(dt) {
     if (state.combo && state.combo.count > state.floorMetrics.maxCombo) {
       state.floorMetrics.maxCombo = state.combo.count;
     }
-    // Snappy Golden VHS Signal Compass across ALL floors (LV00–99) — quicker (5s) when only 1 tape remains so players never wander!
-    const compassDelay = (state.totalTapes - state.tapesCollected) <= 1 ? 5 : 10;
-    if (state.tapesCollected < state.totalTapes && state.floorMetrics.sinceTape >= compassDelay) {
-      state.tapeWayfinderDir = computeNearestTapeDir();
+    // INSTANT Live Wayfinder Compass (0s delay!) so first-time players ALWAYS know which door leads to the next VHS Tape or Exit TV!
+    if (state.tapesCollected < state.totalTapes) {
+      const hasTapeHere = state.currentRoom && (state.currentRoom.pickups || []).some((p) => !p.collected && p.type === "tape");
+      state.tapeWayfinderDir = hasTapeHere ? null : computeNearestTapeDir();
+      state.exitWayfinderDir = null;
     } else {
       state.tapeWayfinderDir = null;
+      state.exitWayfinderDir = state.currentRoom && state.currentRoom.exitPortal ? null : computeExitWayfinderDir();
     }
   }
   if (state.currentRoom) {
@@ -5870,9 +5872,14 @@ function update(dt) {
         boostVcrRewindCharge(state, 0.45);
         addViewers(state, 1200, "VHS TAPE", p.x, p.y, audio, getAddictionHelpers());
         if (state.floorMetrics) state.floorMetrics.sinceTape = 0;
-        state.tapeWayfinderDir = null;
         state.runStats.tapes = (state.runStats.tapes || 0) + 1;
-        state.exitWayfinderDir = computeExitWayfinderDir();
+        if (state.tapesCollected >= state.totalTapes) {
+          state.tapeWayfinderDir = null;
+          state.exitWayfinderDir = computeExitWayfinderDir();
+        } else {
+          state.tapeWayfinderDir = computeNearestTapeDir();
+          state.exitWayfinderDir = null;
+        }
         if (state.upgrades.chrono_coil) {
           state.chronoSlowTimer = Math.max(state.chronoSlowTimer, 2.5);
           pl.battery = Math.min(100, pl.battery + 18);

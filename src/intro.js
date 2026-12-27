@@ -21,14 +21,14 @@ export const INTRO_SLIDES = [
   },
   {
     id: "into_the_light",
-    img: "./assets/intro/slide3.jpg?v=ruffles2",
+    img: "./assets/intro/slide3.jpg?v=ruffles3",
     tag: "CHAPTER III // YOU DOVE IN AFTER THEM",
     text: "YOU didn't call the cops. Who'd believe a hungry TV? You pulled on your yellow rain parka & goggles, taped a hand-crank flashlight to your wrist, and jumped in after Milo and Ruffles.",
     pan: { sx: -16, sy: 4, ex: 14, ey: -4, z0: 1.03, z1: 1.11 },
   },
   {
     id: "title_slam",
-    img: "./assets/intro/slide4.jpg?v=ruffles2",
+    img: "./assets/intro/slide4.jpg?v=ruffles3",
     tag: "CH-EXT3 // 99 FLOORS OF RERUNS",
     text: "Find Ruffles. Rescue your best friend Milo. Plug 3 stolen VHS Reels into every Exit TV until Channel EXT3 bleeds out.\n\nWELCOME TO BACKROOMED.",
     pan: { sx: 0, sy: 8, ex: 0, ey: -8, z0: 1.02, z1: 1.10 },

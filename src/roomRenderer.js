@@ -29,12 +29,12 @@ darkCanvas.width = BASE_W * DARK_HD;
 darkCanvas.height = BASE_H * DARK_HD;
 const darkCtx = darkCanvas.getContext("2d");
 
-// Logical-size helpers for 3x supersampled Bold Angular Ink & Cel-Shaded sprites!
+// Crisp Octopath Traveler HD-2D 1:1 hard-pixel sprite blitter (ZERO blurry/Flash anti-aliasing!)
 function spW(sp) { return sp.logicalW || sp.width; }
 function spH(sp) { return sp.logicalH || sp.height; }
 function drawSp(ctx, sp, x, y) {
   const prevSmooth = ctx.imageSmoothingEnabled;
-  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(sp, Math.round(x), Math.round(y), sp.logicalW || sp.width, sp.logicalH || sp.height);
   ctx.imageSmoothingEnabled = prevSmooth;
 }
@@ -87,8 +87,8 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     drawFloorNoveltyProps(ctx, room, cfg, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
   }
 
-  // 3. Recessed Glowing Doorways
-  drawDoors(ctx, room, pal, theme, time);
+  // 3. Recessed Glowing Doorways (with crisp Octopath doorway wayfinder beacons!)
+  drawDoors(ctx, room, pal, theme, time, state);
 
   // 4. Water Ripples & Interactive Perspective Prism Pad (Isometric 3D / Mini / Giant!)
   if (room.prismPad) {
@@ -1022,6 +1022,99 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
 
   // 8. Ambient Lighting + Dynamic Darkness & Crank Flashlight Cone!
   drawLightingAndFlashlight(ctx, room, pal, theme, state, time);
+
+  // 8b. OCTOPATH TRAVELER HD-2D VOLUMETRIC LIGHT SHAFTS + CRISP TOP/BOTTOM TILT-SHIFT DEPTH FRAMING!
+  if (!room.specialRoom && room.mode === "topdown") {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H); ctx.clip();
+    const beamA = room.isDark ? 0.035 : 0.065;
+    const bx1 = ROOM_OX + 52 + Math.sin(time * 0.25) * 6;
+    const bx2 = ROOM_OX + 196 + Math.cos(time * 0.22) * 6;
+    const beamG = ctx.createLinearGradient(0, ROOM_OY, 0, ROOM_OY + ROOM_H);
+    beamG.addColorStop(0, `rgba(255, 244, 206, ${(beamA * 1.4).toFixed(3)})`);
+    beamG.addColorStop(0.6, `rgba(182, 232, 255, ${(beamA * 0.55).toFixed(3)})`);
+    beamG.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = beamG;
+    ctx.beginPath(); ctx.moveTo(bx1, ROOM_OY); ctx.lineTo(bx1 + 42, ROOM_OY); ctx.lineTo(bx1 + 78, ROOM_OY + ROOM_H); ctx.lineTo(bx1 + 18, ROOM_OY + ROOM_H); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(bx2, ROOM_OY); ctx.lineTo(bx2 + 38, ROOM_OY); ctx.lineTo(bx2 + 72, ROOM_OY + ROOM_H); ctx.lineTo(bx2 + 16, ROOM_OY + ROOM_H); ctx.closePath(); ctx.fill();
+    const topBand = ctx.createLinearGradient(0, ROOM_OY, 0, ROOM_OY + 22);
+    topBand.addColorStop(0, "rgba(6, 5, 14, 0.34)"); topBand.addColorStop(1, "rgba(6, 5, 14, 0)");
+    ctx.fillStyle = topBand; ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, 22);
+    const botBand = ctx.createLinearGradient(0, ROOM_OY + ROOM_H, 0, ROOM_OY + ROOM_H - 22);
+    botBand.addColorStop(0, "rgba(6, 5, 14, 0.40)"); botBand.addColorStop(1, "rgba(6, 5, 14, 0)");
+    ctx.fillStyle = botBand; ctx.fillRect(ROOM_OX, ROOM_OY + ROOM_H - 22, ROOM_W, 22);
+    ctx.restore();
+  }
+
+  // 8c. CRYSTAL-CLEAR 1-LINE OBJECTIVE BAR + IN-ROOM VHS TAPE BEACON (So new players NEVER wonder what to do!)
+  if (state && state.mode === "playing" && state.drawPlayerInThisRoom && !state.paused && !state.dialogPaused) {
+    for (const pk of room.pickups || []) {
+      if (!pk.collected && pk.type === "tape") {
+        const tx = Math.round(ROOM_OX + pk.x);
+        const ty = Math.round(ROOM_OY + pk.y - 20 + Math.sin(time * 7.5) * 2.5);
+        ctx.save();
+        ctx.font = "bold 6.2px monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(10, 8, 18, 0.90)";
+        ctx.fillRect(tx - 24, ty - 7, 48, 9);
+        ctx.strokeStyle = "#ffe848"; ctx.lineWidth = 0.9;
+        ctx.strokeRect(tx - 23.5, ty - 6.5, 47, 8);
+        ctx.fillStyle = "#ffe848";
+        ctx.fillText("▼ VHS TAPE!", tx, ty - 0.5);
+        ctx.restore();
+      }
+    }
+
+    const hasTapeHere = (room.pickups || []).some((p) => !p.collected && p.type === "tape");
+    const needTapes = (state.totalTapes || 3) - (state.tapesCollected || 0);
+    const fl = state.dungeon ? state.dungeon.floorNum : 0;
+    const isTremors = fl === 4 && state.dungeon && !state.dungeon.tremorsNestBlown;
+    const tntGot = (state.dungeon && state.dungeon.tremorsBombsCollected) || 0;
+    const tntNeed = (state.dungeon && state.dungeon.tremorsBombsNeeded) || 3;
+
+    let goalTxt = "";
+    let goalCol = "#ffe848";
+    if (room.exitPortal && needTapes <= 0) {
+      goalTxt = isTremors && tntGot < tntNeed
+        ? `GOAL: FIND ${tntNeed - tntGot} MORE TNT TO BLOW EXIT NEST!`
+        : isTremors
+        ? "GOAL: TAP EXIT NEST TO PLANT 3 TNT!"
+        : `GOAL: WALK TO EXIT TV & PLUG VHS (${room.exitPortal.insertedTapes || 0}/${state.totalTapes || 3})`;
+      goalCol = "#7cf6ff";
+    } else if (hasTapeHere) {
+      goalTxt = `GOAL: GRAB THE VHS TAPE IN THIS ROOM! (${state.tapesCollected}/${state.totalTapes})`;
+      goalCol = "#ffe848";
+    } else if (needTapes > 0) {
+      const dirArrow = state.tapeWayfinderDir === "N" ? "▲ UP" : state.tapeWayfinderDir === "S" ? "▼ DOWN" : state.tapeWayfinderDir === "W" ? "◄ LEFT" : state.tapeWayfinderDir === "E" ? "► RIGHT" : "";
+      goalTxt = dirArrow
+        ? `GOAL: FIND VHS (${state.tapesCollected}/${state.totalTapes}) • GO ${dirArrow}`
+        : `GOAL: FIND ${needTapes} VHS TAPE${needTapes > 1 ? "S" : ""} → EXIT TV`;
+      goalCol = "#ffe848";
+    } else {
+      const dirArrow = state.exitWayfinderDir === "N" ? "▲ UP" : state.exitWayfinderDir === "S" ? "▼ DOWN" : state.exitWayfinderDir === "W" ? "◄ LEFT" : state.exitWayfinderDir === "E" ? "► RIGHT" : "";
+      goalTxt = dirArrow
+        ? `GOAL: PLUG 3 TAPES INTO EXIT TV • GO ${dirArrow}`
+        : "GOAL: HEAD TO THE EXIT TV & PLUG IN 3 TAPES!";
+      goalCol = "#7cf6ff";
+    }
+
+    if (goalTxt) {
+      ctx.save();
+      ctx.font = "bold 6.1px monospace";
+      ctx.textAlign = "center";
+      const gw = Math.min(ROOM_W - 16, Math.ceil(ctx.measureText(goalTxt).width) + 12);
+      const gx = Math.round(ROOM_OX + ROOM_W * 0.5);
+      const gy = ROOM_OY + 3;
+      ctx.fillStyle = "rgba(8, 7, 16, 0.86)";
+      ctx.fillRect(Math.round(gx - gw / 2), gy, gw, 10.5);
+      ctx.strokeStyle = goalCol;
+      ctx.lineWidth = 0.9;
+      ctx.strokeRect(Math.round(gx - gw / 2) + 0.5, gy + 0.5, gw - 1, 9.5);
+      ctx.fillStyle = goalCol;
+      ctx.fillText(goalTxt, gx, gy + 7.4);
+      ctx.restore();
+    }
+  }
 
   // 9. Crisp Floating Comic Pop-Up Text (STRIKE!, BONK!, +3¢, ♥ PET!, PHANTOM CACHE!!) above lighting!
   if (state && state.popups && state.popups.length > 0) {
@@ -2703,10 +2796,12 @@ function drawFloorAndHazards(ctx, room, pal, theme, time, floorStyle = "carpet",
   ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
 }
 
-function drawDoors(ctx, room, pal, theme, time) {
+function drawDoors(ctx, room, pal, theme, time, state = null) {
   const midX = ROOM_OX + ROOM_W / 2;
   const midY = ROOM_OY + ROOM_H / 2;
   const pulse = 0.82 + 0.18 * Math.sin(time * 3.1);
+  const wayDir = state ? (state.exitWayfinderDir || state.tapeWayfinderDir) : null;
+  const wayIsExit = Boolean(state && state.exitWayfinderDir);
 
   const drawArch = (x, y, w, h, glowX, glowY, glowR, orientation) => {
     const lockedLabel = room.lockedDoors && room.lockedDoors[orientation];
@@ -2807,6 +2902,35 @@ function drawDoors(ctx, room, pal, theme, time) {
     else if (orientation === "W") ctx.fillRect(x + w - 4, y + 4, 4, h - 8);
     else ctx.fillRect(x, y + 4, 4, h - 8);
     ctx.globalAlpha = 1;
+
+    // UNMISTAKABLE BOUNCING DOORWAY WAYFINDER BADGE pointing straight to the next VHS Tape or Exit TV!
+    if (wayDir && orientation === wayDir && !lockedLabel) {
+      const bounce = Math.sin(time * 7.2) * 2.2;
+      const badgeCol = wayIsExit ? "#7cf6ff" : "#ffe848";
+      const badgeTxt =
+        orientation === "N" ? (wayIsExit ? "▲ EXIT TV" : "▲ VHS TAPE") :
+        orientation === "S" ? (wayIsExit ? "▼ EXIT TV" : "▼ VHS TAPE") :
+        orientation === "W" ? (wayIsExit ? "◄ EXIT" : "◄ TAPE") :
+        (wayIsExit ? "EXIT ►" : "TAPE ►");
+      ctx.save();
+      ctx.font = "bold 6.2px monospace";
+      ctx.textAlign = "center";
+      const tw = Math.ceil(ctx.measureText(badgeTxt).width) + 8;
+      let bx = x + w * 0.5;
+      let by = y + h * 0.5;
+      if (orientation === "N") { by = ROOM_OY + 22 + bounce; }
+      else if (orientation === "S") { by = ROOM_OY + ROOM_H - 22 - bounce; }
+      else if (orientation === "W") { bx = ROOM_OX + tw * 0.5 + 4 + bounce; }
+      else { bx = ROOM_OX + ROOM_W - tw * 0.5 - 4 - bounce; }
+      ctx.fillStyle = "rgba(8, 7, 16, 0.92)";
+      ctx.fillRect(Math.round(bx - tw / 2), Math.round(by - 5.5), tw, 10);
+      ctx.strokeStyle = badgeCol;
+      ctx.lineWidth = 1.0;
+      ctx.strokeRect(Math.round(bx - tw / 2) + 0.5, Math.round(by - 5) + 0.5, tw - 1, 9);
+      ctx.fillStyle = badgeCol;
+      ctx.fillText(badgeTxt, Math.round(bx), Math.round(by + 1.8));
+      ctx.restore();
+    }
   };
 
   if (room.doors.N) drawArch(midX - 18, 16, 36, 24, midX, ROOM_OY + 8, 44, "N");

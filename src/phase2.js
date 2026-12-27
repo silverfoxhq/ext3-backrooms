@@ -91,45 +91,133 @@ export const HAZMAT_SKINS = [
     color: "#ffd62e",
     filter: "none",
     cost: 0,
-    unlockHint: "Classic standard-issue Backrooms hazmat suit.",
+    unlockHint: "Classic yellow rain parka.",
+  },
+  {
+    id: "crimson",
+    name: "CRIMSON RESCUE",
+    color: "#ff4458",
+    filter: "hue-rotate(-42deg) saturate(1.45)",
+    cost: 12,
+    unlockHint: "Emergency red rescue coat.",
+  },
+  {
+    id: "ranger",
+    name: "FOREST RANGER",
+    color: "#52d878",
+    filter: "hue-rotate(68deg) saturate(1.25)",
+    cost: 15,
+    unlockHint: "Deep pine survival parka.",
   },
   {
     id: "eva01",
-    name: "EVA-01 UNIT",
+    name: "EVA-01 VIOLET",
     color: "#a85cff",
     filter: "hue-rotate(225deg) saturate(1.45)",
     cost: 20,
     secretKey: "anime_shrine",
-    unlockHint: "Discover the Secret Anime Den off Brighton Oaks Blvd (or unlock for 20★).",
+    unlockHint: "Find the Anime Den or buy with ★.",
   },
   {
     id: "vaporwave",
-    name: "EXT3 VAPORWAVE",
+    name: "VAPORWAVE CYAN",
     color: "#5ceeff",
     filter: "hue-rotate(155deg) saturate(1.55)",
     cost: 25,
     achKey: "fever_ignite",
-    unlockHint: "Ignite Channel 99 FEVER OVERDRIVE (or unlock for 25★).",
+    unlockHint: "Trigger Fever Overdrive or buy with ★.",
+  },
+  {
+    id: "sakura",
+    name: "SAKURA BLUSH",
+    color: "#ff8cc8",
+    filter: "hue-rotate(278deg) saturate(1.35) brightness(1.08)",
+    cost: 28,
+    unlockHint: "Pastel neon rose jacket.",
   },
   {
     id: "gold777",
     name: "GOLDEN 777 VIP",
     color: "#ffe848",
-    filter: "saturate(1.75) brightness(1.18) contrast(1.12)",
-    cost: 30,
+    filter: "saturate(1.8) brightness(1.18) contrast(1.12)",
+    cost: 32,
     achKey: "floor_05",
-    unlockHint: "Reach Floor 05 Terror Hotel (or unlock for 30★).",
+    unlockHint: "Reach Floor 05 or buy with ★.",
   },
   {
     id: "stealth",
-    name: "VOID STEALTH",
+    name: "MIDNIGHT STEALTH",
     color: "#8ea8c8",
     filter: "saturate(0.16) brightness(0.56) contrast(1.45)",
-    cost: 35,
+    cost: 40,
     achKey: "floor_10",
-    unlockHint: "Reach Floor 10 Bumper Crop (or unlock for 35★).",
+    unlockHint: "Reach Floor 10 or buy with ★.",
   },
 ];
+
+// Purchasable Colored Aura Upgrades for Ruffles (gives clear visual color + simple perk!)
+export const RUFFLES_AURAS = [
+  {
+    id: "warm",
+    name: "WARM LANTERN",
+    color: "#ffe49e",
+    ring: "rgba(255, 232, 168, 0.45)",
+    cost: 0,
+    perk: "Default soft golden glow around Ruffles.",
+  },
+  {
+    id: "cobalt",
+    name: "COBALT WARD",
+    color: "#52e4ff",
+    ring: "rgba(82, 228, 255, 0.58)",
+    cost: 15,
+    perk: "Electric blue aura • 20% faster Zoomies recharge.",
+  },
+  {
+    id: "emerald",
+    name: "EMERALD CALM",
+    color: "#58ff9c",
+    ring: "rgba(88, 255, 156, 0.56)",
+    cost: 20,
+    perk: "Mint green aura • Slowly restores Sanity near Ruffles.",
+  },
+  {
+    id: "solar",
+    name: "SOLAR GOLD",
+    color: "#ffe248",
+    ring: "rgba(255, 226, 72, 0.62)",
+    cost: 25,
+    perk: "Bright gold aura • +40% wider glow in dark rooms.",
+  },
+  {
+    id: "sakura",
+    name: "SAKURA HEART",
+    color: "#ff78be",
+    ring: "rgba(255, 120, 190, 0.62)",
+    cost: 30,
+    perk: "Pink heart aura • Petting Ruffles heals +12 Sanity & +1¢.",
+  },
+  {
+    id: "prism",
+    name: "PRISM STAR",
+    color: "#ff9ce8",
+    ring: "rgba(124, 246, 255, 0.68)",
+    cost: 45,
+    rainbow: true,
+    perk: "Rainbow aura • Combines every Ruffles aura perk!",
+  },
+];
+
+export function isAuraUnlocked(aura, meta) {
+  if (!aura || aura.id === "warm") return true;
+  if (!meta) return false;
+  return Boolean(meta.unlockedAuras && meta.unlockedAuras[aura.id]);
+}
+
+export function getEquippedAura(meta) {
+  const id = (meta && meta.equippedAura) || "warm";
+  return RUFFLES_AURAS.find((a) => a.id === id) || RUFFLES_AURAS[0];
+}
 
 export function isSkinUnlocked(skin, meta) {
   if (!skin || skin.id === "classic") return true;

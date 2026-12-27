@@ -8,11 +8,13 @@ import {
   getActiveFusions,
   getComboRank,
   getMetaCost,
+  getNextMilestone,
   loadMeta,
   META_UPGRADES,
   pickDraftMods,
   pickFloorDare,
   rollSlotOutcome,
+  RUN_MILESTONES,
   saveMeta,
   VENDING_OUTCOMES,
   VHS_MODS,
@@ -74,10 +76,13 @@ import { drawIntroScene, INTRO_SEEN_KEY, INTRO_SLIDES } from "./intro.js";
 import {
   drawFlashbackScene,
   FLASHBACK_TAPES,
+  getEquippedAura,
   getEvolvingLobbyNote,
   getGaryGreeting,
   HAZMAT_SKINS,
+  isAuraUnlocked,
   isSkinUnlocked,
+  RUFFLES_AURAS,
   updateDailyStreak,
 } from "./phase2.js";
 import { isUpgradeGateSatisfied } from "./phase3.js";
@@ -790,6 +795,25 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
     state.feverTimer = Math.max(state.feverTimer, 4.5);
   }
 
+  // Automatic Open-Loop Milestone Payouts (LV03, LV04, LV07, LV10, LV20, LV40, LV70, LV99!)
+  if (state.meta) {
+    state.meta.claimedMilestones = state.meta.claimedMilestones || {};
+    for (const ms of RUN_MILESTONES) {
+      if (clamped >= ms.floor && !state.meta.claimedMilestones[ms.floor]) {
+        state.meta.claimedMilestones[ms.floor] = true;
+        state.meta.tickets = (state.meta.tickets || 0) + ms.reward;
+        if (state.runStats) state.runStats.ticketsEarned = (state.runStats.ticketsEarned || 0) + ms.reward;
+        saveMeta(state.meta);
+        state.achievementToast = {
+          name: `MILESTONE ${ms.tag}: ${ms.title}`,
+          desc: `${ms.hint} (+${ms.reward} ★!)`,
+          tickets: ms.reward,
+          timer: 4.5,
+          maxTimer: 4.5,
+        };
+      }
+    }
+  }
   syncLevelDialUI(clamped);
   state.crawlVent = null;
   state.espressoTimer = 0;
@@ -1802,11 +1826,12 @@ function syncRunSummaryUI() {
   if (titleEl) titleEl.textContent = isWin ? "EXT3 // TAPE ESCAPED!" : "EXT3 // SIGNAL LOST";
   if (subEl) subEl.textContent = soCloseHook;
   if (statsEl) {
+    const nextMs = getNextMilestone(Math.max(curFloor, state.meta.bestFloor || 0));
     statsEl.innerHTML = `
-      <div class="sum-stat"><span>FLOOR / BEST</span><strong>LV${String(state.dungeon ? state.dungeon.floorNum : 0).padStart(2, "0")} / LV${String(state.meta.bestFloor || 0).padStart(2, "0")}</strong></div>
-      <div class="sum-stat"><span>SCORE / BEST</span><strong>${(state.runStats.score || 0).toLocaleString()}</strong></div>
-      <div class="sum-stat"><span>PEAK COMBO</span><strong>x${getComboRank(state.runStats.maxCombo || 0).mult} (${state.runStats.maxCombo || 0})</strong></div>
-      <div class="sum-stat"><span>STRIKES / STREAK</span><strong>${state.runStats.strikes || 0} / 🔥${state.meta.dailyStreak || 0}d</strong></div>
+      <div class="sum-stat"><span>FLOOR / BEST</span><strong>LV${String(curFloor).padStart(2, "0")} / LV${String(state.meta.bestFloor || 0).padStart(2, "0")}</strong></div>
+      <div class="sum-stat"><span>NEXT MILESTONE</span><strong style="color:#ffe866">${nextMs.tag}: ${nextMs.title} (+${nextMs.reward}★)</strong></div>
+      <div class="sum-stat"><span>TICKETS EARNED</span><strong>+${state.runStats.ticketsEarned || 0} ★ (BANK: ${state.meta.tickets || 0}★)</strong></div>
+      <div class="sum-stat"><span>PEAK COMBO / STREAK</span><strong>x${getComboRank(state.runStats.maxCombo || 0).mult} / 🔥${state.meta.dailyStreak || 0}d</strong></div>
     `;
   }
   if (retryBtn) {
@@ -2175,7 +2200,7 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
       e.hp -= dmg;
       e.awake = true;
       e.hitFlash = isBlindedCrit ? 0.28 : 0.18;
-      e.stunTimer = hasSoda || pinball || isBlindedCrit ? 0.85 : 0.44;
+      e.stunTimer = hasSoda || pinball || isBlindedCrit ? 0.72 : 0.30;
       e.pinball = pinball || isBlindedCrit;
       const nx = dx / (d || 1);
       const ny = dy / (d || 1);
@@ -2309,9 +2334,10 @@ function triggerPulse() {
   const pl = state.player;
   if (pl.pulseCd > 0) return;
   const turboRank = (state.meta.ranks && state.meta.ranks.turbo_cap) || 0;
-  const chromaCd = state.dungeon && state.dungeon.anomaly && state.dungeon.anomaly.id === "neon_overdrive" ? 0.82 : 1.0;
-  const cdMul = Math.max(0.45, 1 - turboRank * 0.16) * (state.feverTimer > 0 ? 0.55 : 1.0) * chromaCd;
-  pl.pulseCd = 0.4 * cdMul;
+  const chromaCd = state.dungeon && state.dungeon.anomaly && state.dungeon.anomaly.id === "neon_overdrive" ? 0.84 : 1.0;
+  const cdMul = Math.max(0.48, 1 - turboRank * 0.14) * (state.feverTimer > 0 ? 0.62 : 1.0) * chromaCd;
+  // Balanced early-game cadence (0.76s base CD, 46px base reach) so monsters stay genuinely scary until you upgrade!
+  pl.pulseCd = 0.76 * cdMul;
   state.pulseCounter = (state.pulseCounter || 0) + 1;
   audio.playPulse();
   triggerHaptic("pulse");
@@ -2320,9 +2346,9 @@ function triggerPulse() {
 
   const hasSoda = Boolean(state.upgrades && state.upgrades.sonic_soda);
   const overclock = Boolean(state.vhsMods.sanity_overclock && pl.sanity >= 70);
-  const feverScale = state.feverTimer > 0 ? 1.25 : 1.0;
+  const feverScale = state.feverTimer > 0 ? 1.22 : 1.0;
   const skm = getSkillMods(state);
-  const maxR = Math.round((hasSoda ? 84 : 58) * (overclock ? 1.38 : 1.0) * feverScale * (skm.pulseRadiusMul || 1.0));
+  const maxR = Math.round((hasSoda ? 74 : 46) * (overclock ? 1.32 : 1.0) * feverScale * (skm.pulseRadiusMul || 1.0));
 
   firePulseAt(pl.x, pl.y, maxR, false);
   if ((state.bladeFocusCharges || 0) > 0) {
@@ -2339,9 +2365,10 @@ function triggerPulse() {
     state.delayedEchoes.push({ x: pl.x, y: pl.y, maxR: Math.round(maxR * 1.08), timer: 0.28 });
   }
 
-  // TRINITRON OVERCHARGE: Pulsing at high Crank Light (or within 0.65s release grace for 1-thumb mobile!) fires a FREE DEGAUSS WAVE!
+  // TRINITRON OVERCHARGE: Unlocks at LIGHT LV2+ (keeps LV00-LV01 grounded & scary!) — manual [G] still works anytime!
   const degThresh = skm.degaussThreshold || 95;
-  if ((pl.battery >= degThresh || (pl.maxLightGrace || 0) > 0) && (!state.vcr || (state.vcr.degaussCd || 0) <= 0)) {
+  const lightRank = (state.skills && state.skills.ranks && state.skills.ranks.light) || 0;
+  if (lightRank >= 2 && (pl.battery >= degThresh || (pl.maxLightGrace || 0) > 0) && (!state.vcr || (state.vcr.degaussCd || 0) <= 0)) {
     pl.maxLightGrace = 0;
     doDegaussWave(true);
   }
@@ -4361,6 +4388,14 @@ function updateDogCompanion(dt, room, pl) {
   dog.bubbleTimer = Math.max(0, dog.bubbleTimer - dt);
   dog.growlCd = Math.max(0, dog.growlCd - dt);
   dog.barkCd = Math.max(0, (dog.barkCd || 0) - dt);
+  // Active Ruffles Aura Perks (Cobalt faster cooldown, Emerald passive sanity calm!)
+  const eqAura = getEquippedAura(state.meta);
+  if ((eqAura.id === "cobalt" || eqAura.id === "prism") && dog.cooldown > 0) {
+    dog.cooldown = Math.max(0, dog.cooldown - dt * 0.25);
+  }
+  if ((eqAura.id === "emerald" || eqAura.id === "prism") && Math.hypot(pl.x - dog.x, pl.y - dog.y) < 68) {
+    pl.sanity = Math.min(100, pl.sanity + dt * 1.8);
+  }
   if (!room.customFeat || room.customFeat.kind !== "tremors_gulch" || !room.customFeat.graboid) {
     dog.scared = false;
   }
@@ -6922,6 +6957,13 @@ function syncPauseMeta() {
   const mSub = document.getElementById("pause-mobile-sub");
   if (dSub) dSub.textContent = subTxt;
   if (mSub) mSub.textContent = subTxt;
+  const bestFl = Math.max((state.dungeon && state.dungeon.floorNum) || 0, (state.meta && state.meta.bestFloor) || 0);
+  const nextMs = getNextMilestone(bestFl);
+  const msTxt = `BEST LV${String(bestFl).padStart(2, "0")} → NEXT GOAL: ${nextMs.tag} ${nextMs.title} (+${nextMs.reward}★)`;
+  const dMs = document.getElementById("pause-milestone-desktop");
+  const mMs = document.getElementById("pause-milestone-mobile");
+  if (dMs) dMs.textContent = msTxt;
+  if (mMs) mMs.textContent = msTxt;
 }
 
 function setPaused(val, silent = false) {
@@ -7364,14 +7406,73 @@ function advanceOpeningIntro() {
   }
 }
 
+let activeWardrobeTab = "suits";
+
 function renderWardrobeUI() {
   if (!wardrobeGridEl) return;
-  if (wardrobeSubEl) wardrobeSubEl.textContent = `EQUIPPED SUIT • TICKET BANK: ★ ${state.meta.tickets || 0}`;
+  const curSuit = (state.meta && state.meta.equippedSkin) || "classic";
+  const curAura = (state.meta && state.meta.equippedAura) || "warm";
+  if (wardrobeSubEl) {
+    wardrobeSubEl.textContent = activeWardrobeTab === "suits"
+      ? `SUIT COLORS • TICKET BANK: ★ ${state.meta.tickets || 0}`
+      : `RUFFLES AURA UPGRADES • TICKET BANK: ★ ${state.meta.tickets || 0}`;
+  }
+  document.querySelectorAll("[data-ward-tab]").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-ward-tab") === activeWardrobeTab);
+    if (!btn._wardBound) {
+      btn._wardBound = true;
+      btn.addEventListener("click", () => {
+        activeWardrobeTab = btn.getAttribute("data-ward-tab") || "suits";
+        audio.playVhsDeckClick();
+        renderWardrobeUI();
+      });
+    }
+  });
   wardrobeGridEl.innerHTML = "";
-  const curId = (state.meta && state.meta.equippedSkin) || "classic";
+
+  if (activeWardrobeTab === "auras") {
+    for (const aura of RUFFLES_AURAS) {
+      const unlocked = isAuraUnlocked(aura, state.meta);
+      const equipped = curAura === aura.id;
+      const canBuy = !unlocked && (state.meta.tickets || 0) >= aura.cost;
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = `shop-item ${equipped ? "maxed" : (unlocked || canBuy) ? "affordable" : "locked"}`;
+      card.style.setProperty("--shop-color", aura.color);
+      card.innerHTML = `
+        <div class="shop-item-top">
+          <span class="shop-icon">🐾 ${aura.name}</span>
+          <span class="shop-pips">${equipped ? "ACTIVE ★" : unlocked ? "OWNED" : `★ ${aura.cost}`}</span>
+        </div>
+        <div class="shop-desc">${aura.perk}</div>
+        <div class="shop-cost">${equipped ? "EQUIPPED ★" : unlocked ? "TAP TO EQUIP" : canBuy ? `UNLOCK — ★ ${aura.cost}` : `NEED ★ ${aura.cost}`}</div>
+      `;
+      card.addEventListener("click", () => {
+        if (unlocked) {
+          state.meta.equippedAura = aura.id;
+          saveMeta(state.meta);
+          audio.playDogBark(true);
+          renderWardrobeUI();
+        } else if (canBuy) {
+          state.meta.tickets -= aura.cost;
+          state.meta.unlockedAuras = state.meta.unlockedAuras || {};
+          state.meta.unlockedAuras[aura.id] = true;
+          state.meta.equippedAura = aura.id;
+          saveMeta(state.meta);
+          audio.playShopBuy();
+          renderWardrobeUI();
+        } else {
+          audio.playUiDenied();
+        }
+      });
+      wardrobeGridEl.appendChild(card);
+    }
+    return;
+  }
+
   for (const skin of HAZMAT_SKINS) {
     const unlocked = isSkinUnlocked(skin, state.meta);
-    const equipped = curId === skin.id;
+    const equipped = curSuit === skin.id;
     const canBuy = !unlocked && (state.meta.tickets || 0) >= skin.cost;
     const card = document.createElement("button");
     card.type = "button";
@@ -7379,11 +7480,11 @@ function renderWardrobeUI() {
     card.style.setProperty("--shop-color", skin.color);
     card.innerHTML = `
       <div class="shop-item-top">
-        <span class="shop-icon">🦺 ${skin.name}</span>
+        <span class="shop-icon">🧥 ${skin.name}</span>
         <span class="shop-pips">${equipped ? "ACTIVE ★" : unlocked ? "OWNED" : `★ ${skin.cost}`}</span>
       </div>
       <div class="shop-desc">${skin.unlockHint}</div>
-      <div class="shop-cost">${equipped ? "EQUIPPED ★" : unlocked ? "CLICK TO EQUIP" : canBuy ? `UNLOCK NOW — ★ ${skin.cost}` : `NEED ★ ${skin.cost} OR SECRET`}</div>
+      <div class="shop-cost">${equipped ? "EQUIPPED ★" : unlocked ? "TAP TO EQUIP" : canBuy ? `UNLOCK — ★ ${skin.cost}` : `NEED ★ ${skin.cost}`}</div>
     `;
     card.addEventListener("click", () => {
       if (unlocked) {
@@ -7400,7 +7501,7 @@ function renderWardrobeUI() {
         audio.playShopBuy();
         renderWardrobeUI();
       } else {
-        audio.playHit(false);
+        audio.playUiDenied();
       }
     });
     wardrobeGridEl.appendChild(card);
@@ -7813,13 +7914,19 @@ function tryClickPropAtClientPoint(clientX, clientY) {
         return true;
       }
       if (Math.hypot(pl.x - state.dog.x, pl.y - state.dog.y) < 62) {
-        pl.sanity = Math.min(100, pl.sanity + 6);
+        const eqAuraPet = getEquippedAura(state.meta);
+        const sakuraBoost = eqAuraPet.id === "sakura" || eqAuraPet.id === "prism";
+        pl.sanity = Math.min(100, pl.sanity + (sakuraBoost ? 12 : 6));
+        if (sakuraBoost && !state.dog._auraCoinRoom) {
+          state.dog._auraCoinRoom = `${room.gx},${room.gy}`;
+          awardTokens(1, state.dog.x, state.dog.y);
+        }
         state.dog.bubbleText = "♥ RUFF!!";
         state.dog.bubbleTimer = 2.4;
         audio.playDogBark(true);
         triggerHaptic("pickup");
-        spawnParticles(state.dog.x, state.dog.y - 8, ["#ff689c", "#ffe866", "#ffffff"], 14, 58);
-        spawnPopup(state.dog.x, state.dog.y - 16, "♥ GOOD BOY RUFFLES!", "#ff9cc4");
+        spawnParticles(state.dog.x, state.dog.y - 8, [eqAuraPet.color || "#ff689c", "#ffe866", "#ffffff"], 14, 58);
+        spawnPopup(state.dog.x, state.dog.y - 16, sakuraBoost ? "♥ SAKURA PET! +12 SAN" : "♥ GOOD BOY RUFFLES!", "#ff9cc4");
       } else {
         audio.playDogBark(false);
         spawnPopup(state.dog.x, state.dog.y - 16, "RUFF! (COME PET ME!)", "#ffe89e");

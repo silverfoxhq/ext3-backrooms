@@ -1838,14 +1838,14 @@ function buildRoomInterior(room, rng, levelConfig) {
     }
   }
 
-  // Generous Almond Water & Battery spawns (extra supply drops on Level 01 / 11 / 20!)
+  // Balanced survival resource drops (scarce enough that Almond Water & Batteries genuinely matter!)
   if (room.role !== "start") {
-    const supplyBoost = levelConfig.rule?.id === "supply" ? 0.25 : 0;
-    if (rng() < 0.56 + supplyBoost) {
+    const supplyBoost = levelConfig.rule?.id === "supply" ? 0.16 : 0;
+    if (rng() < 0.34 + supplyBoost) {
       const pos = findOpenSpot();
       room.pickups.push({ type: "almond", x: pos.x, y: pos.y, collected: false });
     }
-    if (room.isDark || rng() < 0.48 + supplyBoost) {
+    if (room.isDark || rng() < 0.34 + supplyBoost) {
       const pos = findOpenSpot();
       room.pickups.push({ type: "battery", x: pos.x, y: pos.y, collected: false });
     }
@@ -1896,7 +1896,9 @@ function buildRoomInterior(room, rng, levelConfig) {
       if (grid[r][c] > TILE.WATER) continue;
       const pos = tileCenter(c, r);
       const type = pool[(placed + Math.floor(rng() * pool.length)) % pool.length];
-      const hp = (type === "smudge" || type === "watcher" || type === "smiler" || type === "wretch") ? 3 : 2;
+      // Escalating roguelike threat: monsters stay genuinely scary from LV00 onward & toughen on LV04+ and LV08+!
+      const depthHp = levelConfig.num >= 8 ? 2 : levelConfig.num >= 4 ? 1 : 0;
+      const hp = ((type === "smudge" || type === "watcher" || type === "smiler" || type === "wretch") ? 3 : 2) + depthHp;
       room.enemies.push({
         type,
         x: pos.x,

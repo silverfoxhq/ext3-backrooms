@@ -6,7 +6,7 @@
 import { ROOM_COLS, ROOM_ROWS, TILE, TILE_SIZE } from "./dungeon.js";
 import { THEME_FAMILIES } from "./levels.js";
 import { getComboRank, VHS_MODS } from "./overdrive.js";
-import { getEquippedSkin } from "./phase2.js";
+import { getEquippedAura, getEquippedSkin } from "./phase2.js";
 import { drawArchitecturalShading, drawFloorNoveltyProps } from "./floorCharacter.js";
 import { drawVcrRoomFX } from "./vcrDeck.js";
 import { drawRoomAtmosphereOverlay, drawRoomFootprints } from "./atmosphere.js";
@@ -717,9 +717,10 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
   if (state && state.drawPlayerInThisRoom && state.dog && state.dog.rescued && !state.dog.carried) {
     const dog = state.dog;
     const floorNum = state.dungeon ? state.dungeon.floorNum : 0;
+    const aura = getEquippedAura(state.meta);
     drawList.push({
       y: ROOM_OY + dog.y + 7,
-      fn: () => drawPoodleCompanion(ctx, ROOM_OX + dog.x, ROOM_OY + dog.y, dog, sprites, time, room, floorNum),
+      fn: () => drawPoodleCompanion(ctx, ROOM_OX + dog.x, ROOM_OY + dog.y, dog, sprites, time, room, floorNum, aura),
     });
   }
 
@@ -1431,7 +1432,7 @@ function drawLightingAndFlashlight(ctx, room, pal, theme, state, time) {
   }
 }
 
-function drawPoodleCompanion(ctx, dx, dy, dog, sprites, time, room = null, floorNum = 0) {
+function drawPoodleCompanion(ctx, dx, dy, dog, sprites, time, room = null, floorNum = 0, aura = null) {
   const holding = dog.assistTimer > 0;
   const key = holding
     ? (dog.dir === "left" ? "poodleLightLeft" : "poodleLightRight")
@@ -1441,13 +1442,39 @@ function drawPoodleCompanion(ctx, dx, dy, dog, sprites, time, room = null, floor
     ? Math.sin(time * 9) * 1.4
     : (dog.moving ? Math.abs(Math.sin(time * 15)) * -2.6 : Math.sin(time * 4) * 0.5);
 
-  // Soft warm glow halo around the poodle (brighter when holding light or in dark rooms!)
-  const gR = holding ? 28 : 18;
+  // Colored Ruffles Aura Upgrade Halo + Crisp Orbiting Pixel Sparkles!
+  const auraId = aura ? aura.id : "warm";
+  const isSolar = auraId === "solar" || auraId === "prism";
+  const gR = (holding ? 30 : 20) * (isSolar ? 1.38 : 1.0);
+  const hue = (time * 95) % 360;
+  const auraCol = aura && aura.rainbow
+    ? `hsla(${hue.toFixed(0)}, 95%, 72%, 0.56)`
+    : (aura && aura.ring) || "rgba(255, 232, 168, 0.34)";
   const g = ctx.createRadialGradient(dx, dy - 6, 2, dx, dy - 6, gR);
-  g.addColorStop(0, holding ? "rgba(255, 244, 170, 0.42)" : "rgba(255, 232, 168, 0.24)");
-  g.addColorStop(1, "rgba(255, 244, 170, 0)");
+  g.addColorStop(0, auraCol);
+  g.addColorStop(1, "rgba(0, 0, 0, 0)");
   ctx.fillStyle = g;
   ctx.fillRect(dx - gR, dy - 6 - gR, gR * 2, gR * 2);
+
+  if (auraId !== "warm") {
+    const ringCol = aura && aura.rainbow ? `hsl(${hue.toFixed(0)}, 95%, 74%)` : aura.color;
+    ctx.save();
+    ctx.strokeStyle = ringCol;
+    ctx.globalAlpha = 0.62 + 0.25 * Math.sin(time * 5);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(dx, dy + 4, 11 + Math.sin(time * 4) * 1.2, 4.2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // 3 crisp pixel aura sparkles orbiting Ruffles!
+    ctx.fillStyle = ringCol;
+    for (let k = 0; k < 3; k++) {
+      const a = time * 2.6 + k * 2.094;
+      const sx = Math.round(dx + Math.cos(a) * 12);
+      const sy = Math.round(dy - 5 + Math.sin(a * 1.4) * 5);
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    ctx.restore();
+  }
 
   if (dog.inWater) {
     // Adorable doggy-paddle swimming pose: clip lower body under animated water ripples + paddling white paws!

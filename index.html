@@ -138,14 +138,18 @@
             <div id="archive-grid" class="archive-grid"></div>
           </div>
         </div>
-        <div id="wardrobe-overlay" class="hidden" role="dialog" aria-label="Hazmat Suit Wardrobe">
+        <div id="wardrobe-overlay" class="hidden" role="dialog" aria-label="Suits and Ruffles Auras">
           <div class="shop-box">
             <div class="shop-head">
               <div>
-                <div class="shop-title">EXT3 // HAZMAT WARDROBE</div>
-                <div id="wardrobe-sub" class="shop-sub">UNLOCK SUIT PALETTES VIA SECRETS OR ARCADE TICKETS!</div>
+                <div class="shop-title">SUITS &amp; RUFFLES</div>
+                <div id="wardrobe-sub" class="shop-sub">SPEND ★ TICKETS ON SUIT COLORS &amp; RUFFLES AURAS</div>
               </div>
               <button id="btn-wardrobe-close" type="button" class="primary-btn">BACK</button>
+            </div>
+            <div class="archive-tabs" style="margin-bottom:8px;">
+              <button type="button" class="arch-tab active" data-ward-tab="suits">SUIT COLORS (8)</button>
+              <button type="button" class="arch-tab" data-ward-tab="auras">RUFFLES AURAS (6)</button>
             </div>
             <div id="wardrobe-grid" class="shop-grid"></div>
           </div>
@@ -204,11 +208,11 @@
           </div>
         </div>
         <div id="pause-overlay" class="hidden" role="dialog" aria-label="Pause Menu">
-          <!-- DESKTOP PAUSE MENU (Worn 1994 Trinitron VCR Hardware Card) -->
+          <!-- DESKTOP PAUSE MENU (Streamlined & Easy to Scan) -->
           <div id="pause-desktop" class="pause-card vhs-chassis">
             <div class="vhs-tape-strip">
-              <span class="vhs-strip-left">▌▌ PAUSED • SP HI-FI</span>
-              <span class="vhs-strip-right">ASYNC-EXT3 // UNIT 09</span>
+              <span class="vhs-strip-left">▌▌ PAUSED • BACKROOMED</span>
+              <span class="vhs-strip-right">CH-EXT3 // 1994</span>
             </div>
             <div class="pause-head">
               <div>
@@ -218,38 +222,36 @@
               <button id="btn-resume" type="button" class="primary-btn vcr-key">▶ RESUME [ESC]</button>
             </div>
 
+            <div id="pause-milestone-desktop" class="pause-sub" style="padding:6px 10px;border:1px solid rgba(255,232,72,0.45);background:rgba(16,14,26,0.85);color:#ffe866;margin-bottom:8px;text-align:center;">NEXT GOAL: LV03 RESCUE RUFFLES (+20★)</div>
+
             <div class="pause-quick-bar">
               <button id="btn-pause-skills" type="button" class="pause-tile tile-teal">[▲] SKILLS [K]</button>
-              <button id="btn-pause-shop" type="button" class="pause-tile tile-gold">[★] SHOP</button>
+              <button id="btn-pause-shop" type="button" class="pause-tile tile-gold">[★] UPGRADES</button>
+              <button id="btn-pause-wardrobe" type="button" class="pause-tile tile-crimson">[◈] SUITS &amp; RUFFLES</button>
               <button id="btn-pause-log" type="button" class="pause-tile tile-paper">[≡] LOG</button>
-              <button id="btn-pause-archive" type="button" class="pause-tile tile-crimson">[◉] ARCHIVE</button>
-              <button id="btn-pause-wardrobe" type="button" class="pause-tile">[◈] SUITS</button>
+              <button id="btn-pause-archive" type="button" class="pause-tile">[◉] ARCHIVE</button>
             </div>
 
             <div class="pause-grid">
               <div class="pause-section">
-                <h3>CONTROLS</h3>
+                <h3>ESSENTIAL CONTROLS</h3>
                 <ul class="key-list">
-                  <li><kbd>WASD</kbd> / <kbd>ARROWS</kbd> <span>Move (Silo: <kbd>W</kbd> jump &amp; climb)</span></li>
-                  <li><kbd>SPACE</kbd> / <kbd>CLICK</kbd> <span>Pulse Attack, shove chairs &amp; smash crates</span></li>
-                  <li><kbd>SHIFT</kbd> <span>Phase Dash over pitfalls &amp; water</span></li>
-                  <li><kbd>HOLD F</kbd> / <kbd>R-CLICK</kbd> <span>Crank Flashlight (blinds &amp; repels monsters)</span></li>
-                  <li><kbd>E</kbd> <span>Interact (Exit TV, Milo, Gary, Secrets)</span></li>
-                  <li><kbd>Q</kbd> <span><strong>&lt;&lt; REW</strong> Tape Rewind 2.5s (undo hit + static decoy!)</span></li>
-                  <li><kbd>G</kbd> <span><strong>DEGAUSS</strong> CRT Coil (unmasks Mimics, tunes B-Sides!)</span></li>
-                  <li><kbd>T</kbd> <span>Pocket Treats / Ruffles Zoomies</span></li>
-                  <li><kbd>1–3</kbd> <span>Pick Dialogue Responses &amp; VHS Drafts</span></li>
-                  <li><kbd>M</kbd> <span>Map • <kbd>C</kbd> Snap Still • <kbd>TAB</kbd> Tuner • <kbd>[</kbd><kbd>]</kbd> Floor</span></li>
+                  <li><kbd>WASD</kbd> / <kbd>ARROWS</kbd> <span>Move &amp; climb Silo ladders</span></li>
+                  <li><kbd>HOLD F</kbd> <span>Crank Flashlight (blinds monsters!)</span></li>
+                  <li><kbd>SPACE</kbd> <span>Pulse knockback / attack</span></li>
+                  <li><kbd>SHIFT</kbd> <span>Phase Dash over pits &amp; enemies</span></li>
+                  <li><kbd>E</kbd> <span>Plug VHS Tapes, talk &amp; open secrets</span></li>
+                  <li><kbd>Q</kbd> / <kbd>T</kbd> / <kbd>M</kbd> <span>Rewind • Ruffles Treat • Map</span></li>
                 </ul>
               </div>
 
               <div class="pause-section">
-                <h3>SURVIVAL GUIDE</h3>
+                <h3>HOW TO WIN</h3>
                 <ul class="guide-list">
-                  <li><strong class="c-gold">3 MEMORY REELS → EXIT CRT TV</strong> — Grab 3 VHS Tapes on each floor to overload CH-00's signal and descend toward Floor 20's Master Deck.</li>
-                  <li><strong class="c-mint">GEAR UPGRADES</strong> — Find <em>Spring Boots</em> (LV01), <em>Sonic Amp</em> (LV02), and <em>UV Lens</em> (LV04) to unlock new paths &amp; vaults.</li>
-                  <li><strong class="c-cyan">CRANK LIGHT &amp; RUFFLES</strong> — Hold <kbd>F</kbd> to blind monsters and reveal invisible UV chalk switches. Rescue Ruffles on LV03!</li>
-                  <li><strong class="c-red">THE BACTERIA &amp; DECOYS</strong> — The Bacteria can't be killed—blind it, distract it with squeaky ducks, and sprint. Watch out for crimson Decoy TVs!</li>
+                  <li><strong class="c-gold">1. FOLLOW THE GOLD ARROW</strong> — Find 3 VHS Tapes on each floor.</li>
+                  <li><strong class="c-cyan">2. FOLLOW THE CYAN ARROW</strong> — Plug all 3 Tapes into the Exit TV.</li>
+                  <li><strong class="c-pink">3. SURVIVE &amp; UNLOCK</strong> — Spend ★ Tickets on Upgrades, Suit Colors &amp; Ruffles Auras!</li>
+                  <li><strong class="c-red">4. REACH MILESTONES</strong> — LV03 Ruffles → LV07 Beach → LV10 → LV20 Milo → LV70!</li>
                 </ul>
               </div>
             </div>
@@ -257,20 +259,20 @@
             <div class="pause-footer-clean">
               <button id="btn-pause-mute" type="button">SFX: ON</button>
               <button id="btn-pause-tuner" type="button">CRT TUNER</button>
-              <button id="btn-pause-intro" type="button">INTRO TAPE</button>
-              <button id="btn-replay-tut" type="button">TIPS</button>
+              <button id="btn-pause-intro" type="button">INTRO</button>
+              <button id="btn-replay-tut" type="button" class="hidden">TIPS</button>
               <button id="btn-pause-touch" type="button">TOUCH: AUTO</button>
-              <button id="btn-pause-new" type="button">RE-ROLL</button>
+              <button id="btn-pause-new" type="button" class="hidden">RE-ROLL</button>
               <button id="btn-pause-checkpoint" type="button" class="checkpoint-btn hidden">CHECKPOINT</button>
-              <button id="btn-pause-restart" type="button" class="danger-btn">RESTART</button>
+              <button id="btn-pause-restart" type="button" class="danger-btn">NEW RUN (LV00)</button>
             </div>
           </div>
 
-          <!-- MOBILE PAUSE MENU (1994 Trinitron VCR OSD & Worn Cassette Sleeve) -->
+          <!-- MOBILE PAUSE MENU (Simplified 2-Tab Clean Deck) -->
           <div id="pause-mobile" class="pause-mobile-card vhs-chassis">
             <div class="vhs-tape-strip">
-              <span class="vhs-strip-left">▌▌ PAUSED • SP-1994</span>
-              <span class="vhs-strip-right">CH-EXT3 // T-120</span>
+              <span class="vhs-strip-left">▌▌ PAUSED • BACKROOMED</span>
+              <span class="vhs-strip-right">CH-EXT3 // 1994</span>
             </div>
             <div class="pm-head">
               <div>
@@ -280,27 +282,27 @@
               <button id="m-btn-resume" type="button" class="primary-btn pm-resume vcr-key">▶ PLAY</button>
             </div>
 
+            <div id="pause-milestone-mobile" class="pause-sub" style="padding:5px 8px;border:1px solid rgba(255,232,72,0.45);background:rgba(16,14,26,0.85);color:#ffe866;margin-bottom:6px;text-align:center;font-size:10px;">NEXT GOAL: LV03 RESCUE RUFFLES (+20★)</div>
+
             <div class="pm-tiles">
               <button id="m-btn-skills" type="button" class="pm-tile tile-teal"><strong>[▲] SKILLS</strong><span id="m-skills-sub">SPEED • LIGHT • PULSE</span></button>
-              <button id="m-btn-shop" type="button" class="pm-tile tile-gold"><strong>[★] SHOP</strong><span>TICKET UPGRADES</span></button>
-              <button id="m-btn-log" type="button" class="pm-tile tile-paper"><strong>[≡] STORY LOG</strong><span>TAPE TRANSCRIPTS</span></button>
-              <button id="m-btn-archive" type="button" class="pm-tile tile-crimson"><strong>[◉] ARCHIVE</strong><span>SECRETS &amp; SUITS</span></button>
+              <button id="m-btn-shop" type="button" class="pm-tile tile-gold"><strong>[★] UPGRADES</strong><span>PERMANENT BOOSTS</span></button>
+              <button id="m-btn-wardrobe" type="button" class="pm-tile tile-crimson"><strong>[◈] SUITS &amp; RUFFLES</strong><span>COLORS &amp; AURAS</span></button>
+              <button id="m-btn-archive" type="button" class="pm-tile tile-paper"><strong>[◉] ARCHIVE &amp; LOG</strong><span>GOALS &amp; STORY</span></button>
             </div>
+            <button id="m-btn-log" type="button" class="hidden">LOG</button>
 
             <div class="pm-tabs" role="tablist">
-              <button type="button" class="pm-tab active" data-pm-tab="touch">CONTROLS</button>
-              <button type="button" class="pm-tab" data-pm-tab="settings">VCR DECK</button>
-              <button type="button" class="pm-tab" data-pm-tab="run">FLOOR</button>
+              <button type="button" class="pm-tab active" data-pm-tab="touch">HOW TO PLAY</button>
+              <button type="button" class="pm-tab" data-pm-tab="settings">SETTINGS &amp; FLOOR</button>
             </div>
 
             <div class="pm-panel" data-pm-panel="touch">
               <ul class="pm-guide">
-                <li><strong class="c-cyan">STICK</strong> — Move rooms &amp; climb Silo ladders.</li>
-                <li><strong class="c-red">PULSE</strong> — Attack monsters, shove chairs, smash crates.</li>
-                <li><strong class="c-mint">DASH</strong> — Vault pitfalls &amp; water (jumps in Silos).</li>
-                <li><strong class="c-gold">LIGHT</strong> — Hold to crank beam (100% + Pulse = Degauss!).</li>
-                <li><strong class="c-cyan">&lt;&lt; REW</strong> — Topbar key rewinds 2.5s &amp; splices away recent hits!</li>
-                <li><strong class="c-pink">GOAL</strong> — Collect 3 VHS Reels &amp; plug into Exit TV.</li>
+                <li><strong class="c-gold">GOAL</strong> — Follow Gold Arrow for 3 VHS Tapes → Cyan Arrow to Exit TV.</li>
+                <li><strong class="c-gold">LIGHT</strong> — Hold to blind monsters before attacking!</li>
+                <li><strong class="c-red">PULSE / DASH</strong> — Knock monsters back or dash past them.</li>
+                <li><strong class="c-pink">RUFFLES</strong> — Tap directly on Ruffles to pet or scoop him up!</li>
               </ul>
             </div>
 
@@ -310,8 +312,8 @@
                 <button id="btn-pause-lefthand" type="button" class="pm-setting-btn">LEFT-HAND: OFF</button>
                 <button id="btn-pause-btnsize" type="button" class="pm-setting-btn">BTN SIZE: STD</button>
                 <button id="t-btn-tuner" type="button" class="pm-setting-btn">CRT TUNER</button>
-                <button id="m-btn-degauss" type="button" class="pm-setting-btn">[◎] DEGAUSS COIL</button>
-                <button id="m-btn-rew" type="button" class="pm-setting-btn">&lt;&lt; REW TAPE</button>
+                <button id="m-btn-map" type="button" class="pm-setting-btn">[+] FLOOR MAP</button>
+                <button id="m-btn-intro" type="button" class="pm-setting-btn">[▶] INTRO TAPE</button>
               </div>
               <div class="pm-floor-row">
                 <span class="pm-floor-label">CHANNEL DIAL</span>
@@ -321,23 +323,19 @@
                   <button id="t-btn-lvl-next" type="button" class="t-util">LV+ ►</button>
                 </div>
               </div>
-            </div>
-
-            <div class="pm-panel hidden" data-pm-panel="run">
-              <div class="pm-settings-grid">
-                <button id="m-btn-map" type="button" class="pm-setting-btn">[+] FLOOR MAP</button>
-                <button id="m-btn-intro" type="button" class="pm-setting-btn">[▶] INTRO TAPE</button>
-                <button id="m-btn-wardrobe" type="button" class="pm-setting-btn">[◈] SUIT LOCKER</button>
-                <button id="m-btn-new" type="button" class="pm-setting-btn">[~] RE-ROLL</button>
-                <button id="m-btn-tut" type="button" class="pm-setting-btn">[?] SHOW TIPS</button>
-                <button id="m-btn-snap" type="button" class="pm-setting-btn">[◉] SNAP STILL</button>
+              <div class="hidden">
+                <button id="m-btn-degauss" type="button">DEGAUSS</button>
+                <button id="m-btn-rew" type="button">REW</button>
+                <button id="m-btn-new" type="button">RE-ROLL</button>
+                <button id="m-btn-tut" type="button">TIPS</button>
+                <button id="m-btn-snap" type="button">SNAP</button>
               </div>
             </div>
 
             <!-- Always-visible Restart & Checkpoint Footer on Mobile Pause! -->
             <div class="pm-footer">
               <button id="m-btn-checkpoint" type="button" class="pm-foot-btn checkpoint-btn hidden">↺ CHECKPOINT</button>
-              <button id="m-btn-restart" type="button" class="pm-foot-btn danger-btn">■ EJECT / RESTART</button>
+              <button id="m-btn-restart" type="button" class="pm-foot-btn danger-btn">■ NEW RUN (LV00)</button>
             </div>
           </div>
         </div>

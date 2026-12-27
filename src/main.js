@@ -1040,7 +1040,7 @@ function applyDialogueChoice(choice) {
     if (pl) { pl.hp = pl.maxHp; pl.sanity = 100; }
     audio.playDrink();
     startDialogue([
-      { speaker: "milo", mood: "normal", text: "I tried dubbing our Bright Oaks summer tape onto {cyan}EXT3{/}. {red}CH-00{/} smelled real nostalgia and bit down—it's terrified of the power button." },
+      { speaker: "milo", mood: "normal", text: "I tried dubbing our Brighton Oaks summer tape onto {cyan}EXT3{/}. {red}CH-00{/} smelled real nostalgia and bit down—it's terrified of the power button." },
       { speaker: "milo", mood: "happy", text: "Here—split my last cold Almond Water. Meet me at the {gold}Floor 05 Hotel{/} before it rewrites the lobby. ({mint}FULL HP & SANITY{/})" },
     ]);
     return;
@@ -1641,18 +1641,23 @@ function addScore(basePts, x = null, y = null) {
   }
 }
 
-function spawnConfettiBurst(count = 42) {
-  const cols = ["#ffe848", "#ff5ce8", "#5ceeff", "#74ff9e", "#ff7c48", "#ffffff"];
+function spawnConfettiBurst(count = 28) {
+  // Authentic Backrooms cracking CRT glass & static glitch shards (zero party confetti!)
+  const cols = ["#141822", "#3a485a", "#68e6ff", "#c8d6e2", "#e8c468", "#242b38"];
   for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 28 + Math.random() * 88;
     state.confettiBurst.push({
-      x: 20 + Math.random() * (ROOM_W - 40),
-      y: -6 - Math.random() * 24,
-      vx: (Math.random() - 0.5) * 44,
-      vy: 42 + Math.random() * 58,
-      size: 3 + Math.floor(Math.random() * 3),
+      x: ROOM_W * 0.5 + (Math.random() - 0.5) * 90,
+      y: ROOM_H * 0.45 + (Math.random() - 0.5) * 60,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 12,
+      size: 2.6 + Math.random() * 4.2,
+      rot: Math.random() * 6.28,
+      spin: (Math.random() - 0.5) * 10,
       color: cols[i % cols.length],
       age: 0,
-      life: 1.6 + Math.random() * 0.9,
+      life: 0.72 + Math.random() * 0.52,
     });
   }
 }
@@ -3215,7 +3220,7 @@ function triggerInteract() {
             "BLOCKBUSTER LATE FEE: $4,812.00 — Please be kind, rewind.",
             "POSTCARD FROM GARY: 'Boiler's still hot. Left you two quarters.'",
             "MILO'S SCRIBBLE: 'Grab a Katana boost in the Anime Den before Exit TV!'",
-            "MARCO'S PIZZA FLYER: 'Still looking for House #4 on Bright Oaks.'",
+            "MARCO'S PIZZA FLYER: 'Still looking for House #4 on Brighton Oaks Blvd.'",
             "ELECTRIC BILL (1994): 'Usage: 99,999 kWh. Stop cranking that flashlight.'",
           ];
           const note = mailNotes[(bo.floorNum || 0) % mailNotes.length];
@@ -3229,14 +3234,15 @@ function triggerInteract() {
       if (closest.kind === "hwySign") {
         const hs = bo.hwySign;
         hs.headlightTimer = 2.2;
-        audio.playDash();
+        if (audio.playTrafficHorn) audio.playTrafficHorn();
+        else audio.playDash();
         triggerHaptic("dash");
         spawnParticles(hs.x, hs.y, ["#ffe848", "#ffffff", "#5ceeff"], 16, 72);
         if (!hs.honked) {
           hs.honked = true;
           state.espressoTimer = Math.max(state.espressoTimer || 0, 14);
-          spawnPopup(hs.x - 16, hs.y - 16, "🛣️ TAILWIND +SPEED!", "#ffe848");
-          pushHypeTicker(state, "🛣️ ROUTE 399 HEADLIGHTS FLASH! +15% HIGHWAY TAILWIND SPEED (14s)!", "#ffe866", 3.4);
+          spawnPopup(hs.x - 16, hs.y - 16, "🛣️ HONK!! +SPEED!", "#ffe848");
+          pushHypeTicker(state, "🛣️ ROUTE 399 TRAFFIC HORNS! +15% HIGHWAY TAILWIND SPEED (14s)!", "#ffe866", 3.4);
         } else {
           spawnPopup(hs.x - 16, hs.y - 16, "HONK!! ROUTE 399", "#9cf6ff");
         }
@@ -3266,7 +3272,7 @@ function triggerInteract() {
           { theme: "poolrooms", name: "SUBLIME ECHO LO-FI" },
           { theme: "hotel", name: "1920s MIDNIGHT WALTZ" },
           { theme: "moonlit", name: "STARLIGHT CRUISE" },
-          { theme: "lobby", name: "CLASSIC BRIGHT OAKS HUM" },
+          { theme: "lobby", name: "CLASSIC BRIGHTON OAKS HUM" },
         ];
         jb.trackIdx = ((jb.trackIdx || 0) + 1) % tracks.length;
         const tr = tracks[jb.trackIdx];
@@ -3274,7 +3280,7 @@ function triggerInteract() {
         audio.playAnimeSparkle();
         spawnParticles(jb.x, jb.y - 10, ["#ff68d8", "#5ceeff", "#ffe848", "#74ff9e"], 16, 62);
         spawnPopup(jb.x, jb.y - 18, `♪ ${tr.name}`, "#ffe848");
-        showSubtitle(`* RETRO JUKEBOX: Now spinning "${tr.name}" across Bright Oaks Boulevard! ♪`, 3.6, false);
+        showSubtitle(`* RETRO JUKEBOX: Now spinning "${tr.name}" across Brighton Oaks Blvd! ♪`, 3.6, false);
         return;
       }
       if (closest.kind === "fatGuy") {
@@ -3401,7 +3407,7 @@ function triggerInteract() {
           setTimeout(() => audio.playGuitarRiff(), 320);
           triggerHaptic("pickup");
           spawnParticles(46, 152, ["#ffe848", "#5ceeff", "#ff74c4"], 16, 68);
-          showSubtitle("* He pulls out a guitar and LEAPS right onto the roof of his house, shredding a sunny Bright Oaks solo! ♪♫", 6.2, true);
+          showSubtitle("* He pulls out a guitar and LEAPS right onto the roof of his house, shredding a sunny Brighton Oaks solo! ♪♫", 6.2, true);
         }
         return;
       }
@@ -3494,7 +3500,7 @@ function triggerInteract() {
           audio.playKidChatter(false);
           triggerHaptic("pulse");
           state.shake = Math.max(state.shake, 3.0);
-          showSubtitle("* You poke the house fire on Bright Oaks Blvd.\n  Across the street, the front door bursts open — 7 kids holding Bibles are sprinting straight at you!", 7.0, true);
+          showSubtitle("* You poke the house fire on Brighton Oaks Blvd.\n  Across the street, the front door bursts open — 7 kids holding Bibles are sprinting straight at you!", 7.0, true);
         } else if (bo.phase === "kids") {
           showSubtitle("* They aren't hurting you, they just REALLY keep bumping into you with those Bibles...", 4.5, false);
         } else {
@@ -3522,13 +3528,14 @@ function triggerInteract() {
     return;
   }
 
-  // 0. Glowing CHECKPOINT SAVE CRT (Level 03, 06, 07, 09...) — Saves progress & fully restores Health + Sanity!
+  // 0. Glowing CHECKPOINT SAVE CRT (Level 03, 06, 07, 09...) — Saves progress & plays Kingdom Hearts crystal chime!
   if (room.savePoint && Math.hypot(pl.x - room.savePoint.x, pl.y - room.savePoint.y) < 48) {
     pl.hp = pl.maxHp;
     pl.sanity = 100;
     pl.battery = 100;
     saveCheckpoint(state.dungeon.floorNum);
-    audio.playPickup(true);
+    if (audio.playSaveChime) audio.playSaveChime();
+    else audio.playPickup(true);
     triggerHaptic("rescue");
     state.shake = Math.max(state.shake, 2.5);
     spawnParticles(room.savePoint.x, room.savePoint.y - 6, ["#5effa8", "#8ef6ff", "#ffffff"], 22, 72);
@@ -3536,10 +3543,10 @@ function triggerInteract() {
     return;
   }
 
-  // 1. Rescue the shivering black-and-white miniature poodle runt on Level 03!
+  // 1. Open the Shaking Mystery Box on Level 03 — Ruffles pops out to his own celesta leitmotif!
   if (room.rescueDog && !room.rescueDog.rescued) {
     const d = Math.hypot(pl.x - room.rescueDog.x, pl.y - room.rescueDog.y);
-    if (d < 48) {
+    if (d < 50) {
       room.rescueDog.rescued = true;
       state.dog.rescued = true;
       state.dog.x = room.rescueDog.x;
@@ -3547,15 +3554,15 @@ function triggerInteract() {
       state.dog.treats = Math.max(state.dog.treats + 2, 2);
       state.dog.assistTimer = 0;
       state.dog.cooldown = 0;
-      state.dog.bubbleText = "♥ RESCUED!";
+      state.dog.bubbleText = "RUFF!! ♥";
       state.dog.bubbleTimer = 3.2;
       if (state.dungeon.floorNum >= 3) saveCheckpoint(state.dungeon.floorNum);
       recordArchive("secrets", "poodle_rescue");
       unlockAchievement("good_boy");
       audio.playDogBark(true);
-      audio.playPickup(true);
+      if (audio.playRufflesMotif) audio.playRufflesMotif();
       triggerHaptic("rescue");
-      spawnParticles(room.rescueDog.x, room.rescueDog.y - 6, ["#ffffff", "#ff6892", "#ffe494", "#7cf6ff"], 22, 74);
+      spawnParticles(room.rescueDog.x, room.rescueDog.y - 6, ["#ffffff", "#c48d52", "#ff6892", "#ffe494"], 26, 82);
       state.tearBoost = Math.max(state.tearBoost, 0.35);
       const launchRescueDlg = () => startDialogue(getBiscuitRescueScene());
       startFlashbackTape("lv03", launchRescueDlg);
@@ -3608,28 +3615,49 @@ function triggerInteract() {
     }
   }
 
-  // 4. Exit CRT TV + VCR Deck — Plug in VHS Tapes one by one (1/3 -> 2/3 -> 3/3)!
+  // 4a. LV04 TREMORS SIDE MISSION: Plant 3 Dynamite Bundles to blow open the Graboid Nest sealing the Exit TV!
+  if (room.customFeat && room.customFeat.kind === "tremors_gulch" && room.customFeat.nest && !room.customFeat.nest.blown) {
+    const nest = room.customFeat.nest;
+    if (Math.hypot(pl.x - nest.x, pl.y - nest.y) < 58) {
+      const got = (state.dungeon && state.dungeon.tremorsBombsCollected) || 0;
+      const need = (state.dungeon && state.dungeon.tremorsBombsNeeded) || 3;
+      if (nest.planted) {
+        spawnPopup(nest.x, nest.y - 18, "FUSE LIT — STAND BACK!!", "#ff5268");
+        return;
+      }
+      if (got >= need) {
+        nest.planted = true;
+        nest.fuseTimer = 2.0;
+        audio.playVHSInsert(2);
+        spawnPopup(nest.x, nest.y - 18, "TNT PLANTED! RUN BACK!!", "#ffe866");
+        showSubtitle("* You jam Burt's 3 dynamite bundles straight into the Graboid Nest and strike a match—STAND BACK!", 3.2, false);
+        return;
+      } else {
+        audio.playUiDenied();
+        showSubtitle(`* A pulsing Graboid Nest seals the Exit CRT TV!\n  Find ${need - got} more Dynamite Bundle(s) across Perfection Valley (${got}/${need} TNT) to blow it open!`, 4.2, false);
+        return;
+      }
+    }
+  }
+
+  // 4. Exit CRT TV + VCR Deck — Plug in EACH VHS Tape INDIVIDUALLY (1/3 -> 2/3 -> 3/3) with mechanical VHS clunk!
   if (room.exitPortal && !room.exitPortal.ritualActive) {
     const ep = room.exitPortal;
     const d = Math.hypot(pl.x - ep.x, pl.y - ep.y);
     if (d < 54) {
       if (ep.insertedTapes < state.tapesCollected && ep.insertedTapes < state.totalTapes) {
-        // QoL: Single press/tap auto-inserts ALL carried VHS tapes cleanly instead of requiring 3 separate taps!
-        const beforeCount = ep.insertedTapes;
-        ep.insertedTapes = Math.min(state.totalTapes, state.tapesCollected);
-        const pluggedNow = ep.insertedTapes - beforeCount;
+        ep.insertedTapes = Math.min(state.totalTapes, ep.insertedTapes + 1);
         ep.glowPower = ep.insertedTapes / state.totalTapes;
         audio.playVHSInsert(ep.insertedTapes);
-        if (pluggedNow > 1) setTimeout(() => audio.playVhsInsert(), 110);
         triggerHaptic("vhs");
         state.tearBoost = Math.max(state.tearBoost, 0.48);
-        spawnParticles(ep.x, ep.y + 4, ["#52f4ff", "#ffe248", "#ff42a8", "#ffffff"], 24, 78);
+        spawnParticles(ep.x, ep.y + 4, ["#52f4ff", "#ffe248", "#ff42a8", "#ffffff"], 22, 74);
         if (ep.insertedTapes >= state.totalTapes) {
           const fl = state.dungeon ? state.dungeon.floorNum : 0;
           const bossMeta = {
-            5: { title: "LV05 CLIMAX: HOTEL AMBUSH", dur: 14, msg: "!! LV05 TERROR HOTEL AMBUSH !!\nHold out for 14s while the Exit CRT locks its signal!" },
-            10: { title: "LV10 CLIMAX: HARVEST STORM", dur: 14, msg: "!! LV10 BUMPER CROP STATIC STORM !!\nDodge & pulse for 14s while the Exit CRT charges!" },
-            15: { title: "LV15 CLIMAX: CORE OVERLOAD", dur: 14, msg: "!! LV15 STARSHIP CORE BREACH !!\nSurvive 14s while the Exit CRT stabilizes!" },
+            5: { title: "LV05 CLIMAX: WATERPARK AMBUSH", dur: 14, msg: "!! LV05 SIGNAL AMBUSH !!\nHold out for 14s while the Exit CRT locks its signal!" },
+            10: { title: "LV10 CLIMAX: PASTEL STATIC STORM", dur: 14, msg: "!! LV10 STATIC STORM !!\nDodge & pulse for 14s while the Exit CRT charges!" },
+            15: { title: "LV15 CLIMAX: RAPIDS OVERLOAD", dur: 14, msg: "!! LV15 SIGNAL BREACH !!\nSurvive 14s while the Exit CRT stabilizes!" },
             20: { title: "LV20 FINALE: CHANNEL EXT3 CLASH", dur: 16, msg: "!! LV20 ARCHIVE FINALE !!\nSurvive 16s to conquer Floor 20 & unlock ALL 00–99 levels!" },
           }[fl];
           if (bossMeta && !ep.bossCleared && !ep.bossWave) {
@@ -3650,9 +3678,14 @@ function triggerInteract() {
             state.tearBoost = 0.85;
             showSubtitle("ALL 3 VHS TAPES INSERTED — CRT SIGNAL LOCKED!\nSTEPPING INTO CHANNEL EXT3...", 3.0);
           }
+        } else if (ep.insertedTapes < state.tapesCollected) {
+          showSubtitle(
+            `CLUNK! VHS TAPE ${ep.insertedTapes}/${state.totalTapes} INSERTED — tap again for Tape ${ep.insertedTapes + 1}!`,
+            2.8
+          );
         } else {
           showSubtitle(
-            `VHS TAPE ${ep.insertedTapes}/${state.totalTapes} PLUGGED IN — find ${state.totalTapes - state.tapesCollected} more tape(s)!`,
+            `CLUNK! VHS TAPE ${ep.insertedTapes}/${state.totalTapes} PLUGGED IN — find ${state.totalTapes - state.tapesCollected} more tape(s)!`,
             3.6
           );
         }
@@ -3732,6 +3765,17 @@ function isBlockedByFurniture(room, x, y, radius = 7) {
 }
 
 function isWaterAt(room, x, y) {
+  if (!room) return false;
+  // Navarre Beach shoreline (white sand on left x < 108, emerald Gulf water & bridge on right x >= 108!)
+  if (room.specialRoom === "navarre_beach") return x >= 108;
+  // Custom flooded waterpark / wave pool / lazy river / yellow rapids floors!
+  if (room.customFeat) {
+    const k = room.customFeat.kind;
+    if (k === "waterpark_buddy" || k === "mist_wavepool" || k === "yellow_rapids") return true;
+    if (k === "pastel_river" && room.customFeat.riverBands) {
+      return room.customFeat.riverBands.some((rv) => x >= rv.x && x <= rv.x + rv.w && y >= rv.y && y <= rv.y + rv.h);
+    }
+  }
   const c = Math.floor(x / TILE_SIZE);
   const r = Math.floor(y / TILE_SIZE);
   if (c < 0 || c >= ROOM_COLS || r < 0 || r >= ROOM_ROWS) return false;
@@ -3794,12 +3838,34 @@ function checkDoorTransitions() {
   const nextRoom = state.dungeon.rooms.get(`${room.gx + dir.dx},${room.gy + dir.dy}`);
   if (!nextRoom) return;
 
+  // Lock the Anime Den on Level 00 behind the "DO NOT ENTER" sign (unlocks on Level 01+!)
+  const doorKeyCheck = dir.dy < 0 ? "N" : dir.dy > 0 ? "S" : dir.dx < 0 ? "W" : "E";
+  if ((room.lockedDoors && room.lockedDoors[doorKeyCheck]) || (nextRoom.specialRoom === "anime_shrine" && state.dungeon && state.dungeon.floorNum === 0)) {
+    pl.x = Math.max(18, Math.min(ROOM_W - 18, pl.x - dir.dx * 14));
+    pl.y = Math.max(18, Math.min(ROOM_H - 18, pl.y - dir.dy * 14));
+    if (!room._lockWarnCd || state.time - room._lockWarnCd > 1.4) {
+      room._lockWarnCd = state.time;
+      audio.playUiDenied();
+      spawnPopup(pl.x, pl.y - 16, "DO NOT ENTER (OPENS LV01+)", "#ff5c72");
+    }
+    return;
+  }
+
   // OVER-THE-SHOULDER FIRST-PERSON 3D CRAWL-VENT PERSPECTIVE SWITCH!
   const doorKey = dir.dy < 0 ? "N" : dir.dy > 0 ? "S" : dir.dx < 0 ? "W" : "E";
   const oppKey = { N: "S", S: "N", E: "W", W: "E" }[doorKey];
   if (room.crawlVents && room.crawlVents[doorKey] && !(room._ventsCleared && room._ventsCleared[doorKey])) {
     const reason = typeof room.crawlVents[doorKey] === "string" ? room.crawlVents[doorKey] : "SHORTCUT TO TAPE SECTOR";
-    state.crawlVent = createCrawlVent(room, nextRoom, dir, state.dungeon ? state.dungeon.floorNum : 0, reason);
+    const flNum = state.dungeon ? state.dungeon.floorNum : 0;
+    // On LV02 Pipe Dreams, mid-vent floor buckle drops you into a DIFFERENT room down the shaft!
+    let dropTarget = nextRoom;
+    if (flNum === 2 && state.dungeon && state.dungeon.rooms) {
+      const alt = [...state.dungeon.rooms.values()].find(
+        (r) => r !== room && r !== nextRoom && !r.specialRoom && r.mode === "topdown"
+      );
+      if (alt) dropTarget = alt;
+    }
+    state.crawlVent = createCrawlVent(room, nextRoom, dir, flNum, reason, dropTarget);
     state.crawlVent.doorKey = doorKey;
     state.crawlVent.oppKey = oppKey;
     dismissSubtitle();
@@ -3929,7 +3995,7 @@ function completeRoomTransition(room, nextRoom, dir) {
     if (!nextRoom._bannerShown) {
       nextRoom._bannerShown = true;
       const fl = state.dungeon ? state.dungeon.floorNum : 0;
-      const hubTag = fl === 0 ? "BRIGHT OAKS BLVD • SAFE HUB" : `BRIGHT OAKS // LV${String(fl).padStart(2, "0")} HUB`;
+      const hubTag = fl === 0 ? "BRIGHTON OAKS BLVD • SAFE HUB" : `BRIGHTON OAKS // LV${String(fl).padStart(2, "0")} HUB`;
       spawnPopup(pl.x, pl.y - 18, hubTag, "#74ff9e");
     }
   } else if (nextRoom.specialRoom === "anime_shrine") {
@@ -4295,6 +4361,16 @@ function updateDogCompanion(dt, room, pl) {
   dog.bubbleTimer = Math.max(0, dog.bubbleTimer - dt);
   dog.growlCd = Math.max(0, dog.growlCd - dt);
   dog.barkCd = Math.max(0, (dog.barkCd || 0) - dt);
+  if (!room.customFeat || room.customFeat.kind !== "tremors_gulch" || !room.customFeat.graboid) {
+    dog.scared = false;
+  }
+  if (dog.carried) {
+    dog.x = pl.x;
+    dog.y = pl.y;
+    dog.inWater = false;
+    dog.moving = false;
+    return;
+  }
   dog.inWater = room.mode === "topdown" && isWaterAt(room, dog.x, dog.y);
   if (dog.inWater && Math.random() < dt * 4.5) {
     room.ripples.push({ x: dog.x, y: dog.y + 4, r: 2.5, age: 0, life: 0.6 });
@@ -4377,7 +4453,17 @@ function update(dt) {
   state.gameOverGrace = Math.max(0, (state.gameOverGrace || 0) - dt);
   const vcrIsRewinding = updateVcrDeck(dt, state, audio, getVcrHelpers());
   updateAtmosphere(dt, state, audio, { spawnPopup, spawnParticles, triggerHaptic });
-  updateCustomLevelMechanics(dt, state, audio, { moveWithCollision, spawnPopup, spawnParticles, awardTokens });
+  updateCustomLevelMechanics(dt, state, audio, { moveWithCollision, spawnPopup, spawnParticles, awardTokens, damagePlayer });
+  // Audible CRT Exit TV white-noise snow static whenever inside an Exit TV room until all 3 tapes are plugged in!
+  if (audio && audio.setExitTvStatic) {
+    const epNow = state.currentRoom && state.currentRoom.exitPortal;
+    if (state.mode === "playing" && !state.paused && epNow && !epNow.ritualActive && (epNow.insertedTapes || 0) < (state.totalTapes || 3)) {
+      const rem = ((state.totalTapes || 3) - (epNow.insertedTapes || 0)) / Math.max(1, state.totalTapes || 3);
+      audio.setExitTvStatic(0.45 + rem * 0.55);
+    } else {
+      audio.setExitTvStatic(0);
+    }
+  }
   updateAddictionEngine(dt, state, audio, getAddictionHelpers());
   if (state.subtitle && !state.paused) {
     state.subtitleAge = (state.subtitleAge || 0) + dt;
@@ -4502,7 +4588,12 @@ function update(dt) {
         if (bonus > 0) state.coins = (state.coins || 0) + bonus;
         completeRoomTransition(cv.fromRoom, cv.toRoom, cv.dir);
         audio.setSiloAmbience(cv.toRoom && cv.toRoom.mode === "sidescroll");
-        if (cv.hits === 0) {
+        if (cv.dropSlideDone) {
+          // Safe center landing after sliding down the broken LV02 chute!
+          state.player.x = ROOM_W * 0.5;
+          state.player.y = ROOM_H * 0.5;
+          spawnPopup(state.player.x, state.player.y - 18, "CHUTE DROP!! LANDED IN NEW ROOM!", "#ffaa48");
+        } else if (cv.hits === 0) {
           audio.playRoomClearFanfare();
           spawnPopup(state.player.x, state.player.y - 16, `FLAWLESS VENT! +${bonus}¢`, "#7cf6ff");
         } else if (bonus > 0) {
@@ -6722,6 +6813,12 @@ function syncTouchUI() {
       ready = true;
       main = room.prismPad.kind === "iso" ? "3D WARP" : "SCALE";
       sub = room.prismPad.active ? "RESET" : "ACTIVATE";
+    } else if (room.customFeat && room.customFeat.kind === "tremors_gulch" && room.customFeat.nest && !room.customFeat.nest.blown && Math.hypot(pl.x - room.customFeat.nest.x, pl.y - room.customFeat.nest.y) < 58) {
+      const got = (state.dungeon && state.dungeon.tremorsBombsCollected) || 0;
+      const need = (state.dungeon && state.dungeon.tremorsBombsNeeded) || 3;
+      ready = got >= need && !room.customFeat.nest.planted;
+      main = room.customFeat.nest.planted ? "RUN!!" : (got >= need ? "PLANT TNT!" : "NEST LOCKED");
+      sub = room.customFeat.nest.planted ? "FUSE LIT" : `TNT ${got}/${need}`;
     } else if (room.exitPortal && !room.exitPortal.ritualActive && Math.hypot(pl.x - room.exitPortal.x, pl.y - room.exitPortal.y) < 54) {
       const ep = room.exitPortal;
       if (ep.insertedTapes < state.tapesCollected) {
@@ -6736,10 +6833,6 @@ function syncTouchUI() {
       ready = true;
       main = "READ";
       sub = "CRT LOG";
-    } else if (state.dog.rescued && Math.hypot(pl.x - state.dog.x, pl.y - state.dog.y) < 42) {
-      ready = true;
-      main = "PET ♥";
-      sub = "GOOD BOY";
     }
     btnTouchUse.classList.toggle("ready", ready);
     tUseMain.textContent = main;
@@ -7690,6 +7783,42 @@ function tryClickPropAtClientPoint(clientX, clientY) {
   } else {
     rx = nx * BASE_W - ROOM_OX;
     ry = ny * BASE_H - ROOM_OY;
+  }
+
+  // Direct Tap-to-Pet Ruffles (or Pick Up / Put Down scared Ruffles on LV04 Tremors!) — no hotbar hijacking!
+  if (state.dog && state.dog.rescued) {
+    const dogTargetX = state.dog.carried ? pl.x : state.dog.x;
+    const dogTargetY = state.dog.carried ? pl.y - 6 : state.dog.y;
+    if (Math.hypot(rx - dogTargetX, ry - dogTargetY) < 28) {
+      if (state.dog.scared || state.dog.carried) {
+        if (!state.dog.carried && Math.hypot(pl.x - state.dog.x, pl.y - state.dog.y) > 58) {
+          audio.playUiDenied();
+          spawnPopup(state.dog.x, state.dog.y - 16, "WALK CLOSER TO PICK UP!", "#ffe866");
+          return true;
+        }
+        state.dog.carried = !state.dog.carried;
+        state.dog.x = pl.x;
+        state.dog.y = pl.y + 4;
+        audio.playDogBark(true);
+        triggerHaptic("pickup");
+        spawnParticles(pl.x, pl.y - 8, ["#ff88c8", "#ffe866", "#ffffff"], 12, 54);
+        spawnPopup(pl.x, pl.y - 20, state.dog.carried ? "♥ CARRYING RUFFLES!" : "PUT RUFFLES DOWN", "#ffe888");
+        return true;
+      }
+      if (Math.hypot(pl.x - state.dog.x, pl.y - state.dog.y) < 62) {
+        pl.sanity = Math.min(100, pl.sanity + 6);
+        state.dog.bubbleText = "♥ RUFF!!";
+        state.dog.bubbleTimer = 2.4;
+        audio.playDogBark(true);
+        triggerHaptic("pickup");
+        spawnParticles(state.dog.x, state.dog.y - 8, ["#ff689c", "#ffe866", "#ffffff"], 14, 58);
+        spawnPopup(state.dog.x, state.dog.y - 16, "♥ GOOD BOY RUFFLES!", "#ff9cc4");
+      } else {
+        audio.playDogBark(false);
+        spawnPopup(state.dog.x, state.dog.y - 16, "RUFF! (COME PET ME!)", "#ffe89e");
+      }
+      return true;
+    }
   }
 
   const props = [

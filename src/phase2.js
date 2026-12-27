@@ -100,7 +100,7 @@ export const HAZMAT_SKINS = [
     filter: "hue-rotate(225deg) saturate(1.45)",
     cost: 20,
     secretKey: "anime_shrine",
-    unlockHint: "Discover the Secret Anime Den off Bright Oaks Blvd (or unlock for 20★).",
+    unlockHint: "Discover the Secret Anime Den off Brighton Oaks Blvd (or unlock for 20★).",
   },
   {
     id: "vaporwave",
@@ -175,48 +175,48 @@ export function getEvolvingLobbyNote(meta) {
     return "* MILO'S NOTE: \"You cracked Floor 20 wide open. Ruffles's dog bed in Room 1 is now legally protected landmark property.\"";
   }
   if (hasAnime) {
-    return "* MILO'S NOTE: \"Wait—you found the bootleg Evangelion den behind Bright Oaks?! Whatever you do, don't ask what's in the orange cooler.\"";
+    return "* MILO'S NOTE: \"Wait—you found the bootleg Evangelion den behind Brighton Oaks?! Whatever you do, don't ask what's in the orange cooler.\"";
   }
   if (hasPup) {
-    return "* MILO'S NOTE: \"You brought Ruffles back! Pulled his favorite blue bed straight into the Lobby so he's got home base.\"";
+    return "* MILO'S NOTE: \"You found Ruffles! Pulled his favorite blue bed straight into the Lobby so he's got home base.\"";
   }
   if (runs >= 2) {
-    return `* MILO'S NOTE (TAKE #${runs + 1}): "Dumped back in the Lobby? Shake it off—cash your ★ Tickets and check Route 399 south of Bright Oaks."`;
+    return `* MILO'S NOTE (TAKE #${runs + 1}): "Dumped back in the Lobby? Shake it off—cash your ★ Tickets and check Route 399 south of Brighton Oaks."`;
   }
   return "* MILO'S NOTE: \"Three VHS Reels crack the Exit TV. Keep your flashlight fed, and trust nothing that smiles from inside glass.\"";
 }
 
-// ===== 3 UNDERTALE-STYLE MID-GAME FLASHBACK TAPES (LV03, LV10, LV20!) =====
+// ===== 3 GRAPHIC-NOVEL MID-GAME FLASHBACK TAPES (LV03, LV10, LV20!) =====
 export const FLASHBACK_TAPES = {
   lv03: [
     {
       scene: "biscuit_lost",
-      tag: "MEMORY REEL // NOVEMBER 1994",
-      text: "The snow parts like curtains. Eleven pounds of curly chocolate-and-white fur vaults straight into a howling garage TV—refusing to let Milo go alone...",
+      tag: "MEMORY REEL // HOURS EARLIER (FLOOR 03)",
+      text: "When the breakers blew, your friend MILO shoved Ruffles into a taped supply box with poked air-holes—hiding his best friend before the monster cornered the hall.",
     },
     {
       scene: "biscuit_found",
       tag: "MEMORY REEL // RUFFLES FOUND ♥",
-      text: "Milo dropped a trail of peanut-butter bones praying someone kind would beat the dark to him.\nRuffles's nose snaps upward—he's got Milo's scent two stairwells up on Floor 04.",
+      text: "Hours in the dark—waiting for someone kind to find the shaking box. The moment YOUR yellow parka lifts the lid, Ruffles locks onto Milo's trail toward Floor 04!",
     },
   ],
   lv10: [
     {
       scene: "memory_splice",
       tag: "MEMORY REEL // FLOOR 10",
-      text: "Bright Oaks Blvd. Navarre Beach. The Terror Hotel.\nCH-00 isn't inventing worlds—it's hoarding 1994 in amber so nobody ever grows up and walks out.",
+      text: "Brighton Oaks Blvd. Navarre Beach. The Backrooms.\nCH-00 isn't inventing worlds—it's hoarding 1994 in amber so nobody ever grows up and walks out.",
     },
     {
       scene: "memory_truth",
       tag: "MEMORY REEL // MILO'S VOICE",
-      text: "Through wheat-field hiss: \"Gary jammed the repeater! Keep climbing to Floor 20—I'm still banging on the glass inside the Master Deck!\"",
+      text: "Through crackling Walkman static: \"Gary jammed the repeater! Keep climbing to Floor 20—I'm still banging on the glass inside the Master Deck!\"",
     },
   ],
   lv20: [
     {
       scene: "finale_1994",
       tag: "MASTER DECK SHATTERED // MILO FREED ★",
-      text: "The Master Tape blows apart in blinding cyan-gold sparks! Milo tumbles straight onto dry floor into Ruffles's airborne tackles!",
+      text: "The Master Tape blows apart in blinding cyan-gold sparks! Your friend Milo tumbles straight onto dry floor into Ruffles's airborne tackles!",
     },
     {
       scene: "finale_unlock",
@@ -225,6 +225,40 @@ export const FLASHBACK_TAPES = {
     },
   ],
 };
+
+// High-craft Graphic-Novel Helper: Curly Chocolate-and-White Parti Poodle Ruffles!
+function drawIllustratedRuffles(ctx, x, y, sc = 1, time = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sc, sc);
+  // Fluffy white poodle legs
+  ctx.fillStyle = "#f2eee6"; ctx.strokeStyle = "#09080f"; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.roundRect(-10, 4, 5, 11, 2); ctx.roundRect(4, 4, 5, 11, 2); ctx.fill(); ctx.stroke();
+  // Curly white chest & body + tail puff
+  const bodyPuffs = [[-13, -1, 5.5], [-6, 1, 7.5], [3, 1, 8], [10, 0, 6.5]];
+  ctx.fillStyle = "#f6f2ea";
+  for (const [px, py, r] of bodyPuffs) { ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+  // Signature chocolate-brown saddle patch across back!
+  ctx.fillStyle = "#76513b";
+  ctx.beginPath(); ctx.ellipse(-2, -2, 8.5, 5.8, -0.1, 0, Math.PI * 2); ctx.fill();
+  // Black collar + shiny red star ID tag!
+  ctx.fillStyle = "#12131c"; ctx.fillRect(6, -1, 7, 3);
+  ctx.fillStyle = "#e82c3e";
+  ctx.beginPath(); ctx.arc(11, 4.5, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // Curly chocolate-brown poodle head + floppy curly ears!
+  ctx.fillStyle = "#5c3c28";
+  ctx.beginPath(); ctx.arc(6, -9, 5.5, 0, Math.PI * 2); ctx.arc(17, -8, 5.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#7d563f";
+  ctx.beginPath(); ctx.arc(11, -13, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // Fluffy white snout + shiny dark nose & bright eyes
+  ctx.fillStyle = "#f8f4ed";
+  ctx.beginPath(); ctx.ellipse(15, -9, 5.2, 3.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#121018";
+  ctx.beginPath(); ctx.arc(18.5, -10, 1.8, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(12.2, -12.5, 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(11.6, -13.3, 0.9, 0.9);
+  ctx.restore();
+}
 
 export function drawFlashbackScene(canvas, panel, time = 0) {
   if (!canvas || !panel) return;
@@ -238,59 +272,126 @@ export function drawFlashbackScene(canvas, panel, time = 0) {
   const H = canvas.height / sc;
   ctx.clearRect(0, 0, W, H);
 
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#1d140c");
-  bg.addColorStop(0.65, "#2f2014");
-  bg.addColorStop(1, "#120a06");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-
   const pulse = 0.72 + 0.28 * Math.sin(time * 3.5);
   const cx = W / 2;
   const cy = H / 2;
 
   if (panel.scene === "biscuit_lost" || panel.scene === "biscuit_found") {
-    const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, 88);
-    g.addColorStop(0, `rgba(255, 224, 130, ${0.58 * pulse})`);
+    // Rich moody Electrical Station corridor perspective backdrop (NOT a plain brown void!)
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#0b1420");
+    bg.addColorStop(0.55, "#18283a");
+    bg.addColorStop(1, "#090d14");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Architectural concrete pillars & industrial conduit pipes with electric blue rim light!
+    ctx.fillStyle = "#121d2b";
+    ctx.fillRect(24, 0, 44, H);
+    ctx.fillRect(W - 68, 0, 44, H);
+    ctx.fillStyle = "rgba(84, 224, 255, 0.16)";
+    ctx.fillRect(66, 0, 3, H);
+    ctx.fillRect(W - 70, 0, 3, H);
+    // Perspective tiled floor lines
+    ctx.fillStyle = "#141d28";
+    ctx.fillRect(0, H * 0.64, W, H * 0.36);
+    ctx.strokeStyle = "rgba(82, 200, 236, 0.18)";
+    ctx.lineWidth = 1;
+    for (let x = -40; x <= W + 40; x += 48) {
+      ctx.beginPath(); ctx.moveTo(cx + (x - cx) * 0.45, H * 0.64); ctx.lineTo(x, H); ctx.stroke();
+    }
+
+    // Warm golden flashlight / overhead bulb pool illuminating the cardboard box!
+    const g = ctx.createRadialGradient(cx, cy + 8, 8, cx, cy + 8, 125);
+    g.addColorStop(0, `rgba(255, 228, 146, ${0.42 * pulse})`);
+    g.addColorStop(0.55, "rgba(110, 198, 228, 0.14)");
     g.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = g;
-    ctx.fillRect(cx - 90, cy - 90, 180, 180);
-    // Warm garage doorway + Ruffles + yellow hazmat explorer!
-    ctx.fillStyle = "#5c3e24";
-    ctx.fillRect(cx - 86, cy - 42, 46, 76);
-    ctx.fillStyle = "#ffe888";
-    ctx.fillRect(cx - 78, cy - 34, 30, 68);
-    // Little poodle hopping happily!
-    const hop = Math.abs(Math.sin(time * 8)) * -5;
-    ctx.fillStyle = "#181822";
-    ctx.beginPath(); ctx.arc(cx + 8, cy + 6 + hop, 5, 0, Math.PI * 2); ctx.arc(cx + 24, cy + 6 + hop, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#f8faff";
-    ctx.fillRect(cx + 8, cy + 8 + hop, 16, 14);
-    ctx.beginPath(); ctx.arc(cx + 16, cy + hop, 8, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#ff68a8";
-    ctx.font = "bold 14px monospace";
-    ctx.textAlign = "center";
-    ctx.fillText("♥", cx + 16, cy - 16 + hop);
-    if (panel.scene === "biscuit_found") {
-      // Yellow hazmat explorer kneeling beside Ruffles!
-      ctx.fillStyle = "#f2c629";
-      ctx.fillRect(cx + 46, cy - 10, 20, 32);
-      ctx.fillStyle = "#161a24";
-      ctx.fillRect(cx + 49, cy - 5, 14, 8);
-      ctx.fillStyle = "#68f4ff";
-      ctx.fillRect(cx + 52, cy - 2, 3, 3);
-      ctx.fillRect(cx + 58, cy - 2, 3, 3);
+    ctx.fillRect(0, 0, W, H);
+
+    // Detailed 3D Corrugated Cardboard Box with packing tape, red FRAGILE band & open flaps!
+    const bx = cx - 42;
+    const by = cy + 8;
+    ctx.fillStyle = "rgba(4, 6, 12, 0.65)";
+    ctx.beginPath(); ctx.ellipse(bx, by + 32, 46, 11, 0, 0, Math.PI * 2); ctx.fill();
+    const boxG = ctx.createLinearGradient(bx - 36, by - 16, bx + 36, by + 30);
+    boxG.addColorStop(0, "#d49b5c");
+    boxG.addColorStop(0.6, "#a8723c");
+    boxG.addColorStop(1, "#66401e");
+    ctx.fillStyle = boxG;
+    ctx.strokeStyle = "#08070c";
+    ctx.lineWidth = 2;
+    ctx.fillRect(bx - 34, by - 12, 68, 42);
+    ctx.strokeRect(bx - 34, by - 12, 68, 42);
+    // Open angled flaps
+    ctx.fillStyle = "#e0ad70";
+    ctx.beginPath(); ctx.moveTo(bx - 34, by - 12); ctx.lineTo(bx - 52, by - 26); ctx.lineTo(bx - 6, by - 26); ctx.lineTo(bx - 2, by - 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx + 34, by - 12); ctx.lineTo(bx + 52, by - 26); ctx.lineTo(bx + 6, by - 26); ctx.lineTo(bx + 2, by - 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Red FRAGILE stripe & poked air holes!
+    ctx.fillStyle = "#d43242"; ctx.fillRect(bx - 32, by + 16, 64, 6);
+    ctx.fillStyle = "#18100c";
+    ctx.beginPath(); ctx.arc(bx - 16, by + 2, 3.2, 0, Math.PI * 2); ctx.arc(bx + 16, by + 2, 3.2, 0, Math.PI * 2); ctx.fill();
+
+    if (panel.scene === "biscuit_lost") {
+      // MILO (green flannel, messy brown hair, yellow Walkman) tucking Ruffles safely into the box!
+      const mx = cx + 52;
+      const my = cy + 6;
+      // Milo's green flannel jacket & jeans
+      ctx.fillStyle = "#2b426e"; ctx.strokeStyle = "#08070d"; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.roundRect(mx - 14, my + 8, 28, 26, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#2e6b48";
+      ctx.beginPath(); ctx.roundRect(mx - 18, my - 24, 36, 36, 8); ctx.fill(); ctx.stroke();
+      // Flannel plaid lines
+      ctx.strokeStyle = "rgba(12, 32, 20, 0.55)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(mx - 16, my - 10); ctx.lineTo(mx + 16, my - 10); ctx.moveTo(mx, my - 22); ctx.lineTo(mx, my + 10); ctx.stroke();
+      // Yellow Walkman clipped at hip
+      ctx.fillStyle = "#f2c629"; ctx.fillRect(mx + 8, my + 4, 10, 12); ctx.strokeRect(mx + 8, my + 4, 10, 12);
+      // Milo's head + messy brown hair
+      ctx.fillStyle = "#ecc4a4"; ctx.strokeStyle = "#08070d"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(mx, my - 35, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#4d2f1a";
+      ctx.beginPath(); ctx.arc(mx, my - 39, 13.5, Math.PI, Math.PI * 2); ctx.fill();
+      // Ruffles peeking bravely out of the taped box!
+      drawIllustratedRuffles(ctx, bx - 4, by - 14 + Math.sin(time * 5) * 1.5, 1.35, time);
+      ctx.fillStyle = "#ffe888"; ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
+      ctx.fillText("MILO (YOUR FRIEND)", mx, my + 45);
+    } else {
+      // YOU (hooded yellow rain parka & round cyan goggles!) kneeling as curly Ruffles leaps happily out!
+      const hop = Math.abs(Math.sin(time * 7.5)) * -9;
+      drawIllustratedRuffles(ctx, bx + 18, by - 16 + hop, 1.55, time);
+      // Floating warm pink hearts
+      ctx.fillStyle = "#ff68a8"; ctx.font = "bold 15px monospace"; ctx.textAlign = "center";
+      ctx.fillText("♥", bx + 22, by - 46 + hop);
+      // Detailed organic hooded yellow rain parka explorer kneeling beside box!
+      const hx = cx + 64;
+      const hy = cy + 12;
+      const parkaG = ctx.createLinearGradient(hx - 20, hy - 34, hx + 22, hy + 30);
+      parkaG.addColorStop(0, "#ffe066"); parkaG.addColorStop(0.55, "#e09f24"); parkaG.addColorStop(1, "#7d4c10");
+      ctx.fillStyle = parkaG; ctx.strokeStyle = "#08070d"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(hx - 18, hy - 18); ctx.quadraticCurveTo(hx, hy - 26, hx + 18, hy - 18);
+      ctx.quadraticCurveTo(hx + 24, hy + 6, hx + 20, hy + 30);
+      ctx.lineTo(hx - 22, hy + 30); ctx.quadraticCurveTo(hx - 24, hy + 6, hx - 18, hy - 18);
+      ctx.fill(); ctx.stroke();
+      // Soft rounded yellow parka hood & twin round glowing cyan goggles!
+      ctx.beginPath(); ctx.arc(hx - 2, hy - 32, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#16141e"; ctx.beginPath(); ctx.ellipse(hx - 6, hy - 31, 9, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#66ecff";
+      ctx.beginPath(); ctx.arc(hx - 10, hy - 31, 3.6, 0, Math.PI * 2); ctx.arc(hx - 2, hy - 31, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#7cf6ff"; ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
+      ctx.fillText("YOU (YELLOW PARKA)", hx, hy + 44);
     }
   } else if (panel.scene === "memory_splice" || panel.scene === "memory_truth") {
-    // Unspooling golden VHS film strip showing Bright Oaks & Navarre Beach memories!
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#120c18"); bg.addColorStop(1, "#09060e");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "#18120e";
     ctx.fillRect(22, cy - 36, W - 44, 72);
     ctx.strokeStyle = "#ffd978";
     ctx.lineWidth = 2;
     ctx.strokeRect(22, cy - 36, W - 44, 72);
-    // 3 glowing memory frames on the VHS tape!
     const frames = [
-      { x: 46, col: "#2e7a48", lbl: "BR. OAKS" },
+      { x: 46, col: "#2e7a48", lbl: "BRIGHTON OAKS" },
       { x: 152, col: "#24b8b0", lbl: "NAVARRE" },
       { x: 258, col: "#7c36ee", lbl: "EXT3 TV" },
     ];
@@ -299,13 +400,15 @@ export function drawFlashbackScene(canvas, panel, time = 0) {
       ctx.fillRect(f.x, cy - 24, 80, 48);
       ctx.fillStyle = "rgba(0,0,0,0.55)";
       ctx.fillRect(f.x, cy + 8, 80, 16);
-      ctx.font = "bold 9px monospace";
+      ctx.font = "bold 8px monospace";
       ctx.textAlign = "center";
       ctx.fillStyle = "#fff4d2";
       ctx.fillText(f.lbl, f.x + 40, cy + 19);
     }
   } else {
-    // Master Tape Finale: Glowing cyan-gold Trinitron bursting open with rainbow rays!
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#141024"); bg.addColorStop(1, "#090612");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, 140);
     g.addColorStop(0, `rgba(118, 252, 255, ${0.72 * pulse})`);
     g.addColorStop(0.5, `rgba(255, 224, 78, ${0.38 * pulse})`);

@@ -82,16 +82,18 @@ function makeVentRng(seed) {
   };
 }
 
-export function createCrawlVent(fromRoom, toRoom, dir, floorNum = 0, reason = "SHORTCUT TO TAPE SECTOR") {
+export function createCrawlVent(fromRoom, toRoom, dir, floorNum = 0, reason = "SHORTCUT TO TAPE SECTOR", dropTargetRoom = null) {
   ensureVentResources();
-  const seed = ((fromRoom.gx + 11) * 73856093) ^ ((toRoom.gy + 19) * 19349663) ^ ((floorNum + 3) * 83492791);
+  // Truly randomized per-entry seed so vents never feel copy-pasted!
+  const randSalt = Math.floor(Math.random() * 0x7fffffff);
+  const seed = ((fromRoom.gx + 11) * 73856093) ^ ((toRoom.gy + 19) * 19349663) ^ ((floorNum + 3) * 83492791) ^ randSalt;
   const rng = makeVentRng(seed);
-  const length = 12.8 + Math.min(4.2, floorNum * 0.3);
+  const length = 11.4 + rng() * 3.8 + Math.min(3.0, floorNum * 0.25);
 
   const items = [];
-  let z = 3.1;
+  let z = 2.9 + rng() * 0.6;
   let lastSide = rng() < 0.5 ? -1 : 1;
-  let hasPuzzle = false;
+  let hasPuzzle = rng() < 0.35; // Some vents have a pneumatic shutter puzzle, others are pure hazard/critter runs!
 
   while (z < length - 2.3) {
     if (!hasPuzzle && z > length * 0.46) {
@@ -116,7 +118,7 @@ export function createCrawlVent(fromRoom, toRoom, dir, floorNum = 0, reason = "S
     const side = rng() < 0.72 ? -lastSide : lastSide;
     lastSide = side;
 
-    if (roll < 0.58) {
+    if (roll < 0.54) {
       items.push({
         kind: side < 0 ? "pipe_left" : "pipe_right",
         z,
@@ -134,8 +136,28 @@ export function createCrawlVent(fromRoom, toRoom, dir, floorNum = 0, reason = "S
         items.push({ kind: "coin", z: z + 0.24, x: -side * 0.52, collected: false });
       }
     }
-    z += 2.35 + rng() * 0.7;
+    z += 2.25 + rng() * 0.85;
   }
+
+  // Randomly generated vent critters: crawling spiders, scurrying rats, and skittering bugs!
+  const critters = [];
+  const critterCount = 2 + Math.floor(rng() * 3);
+  for (let i = 0; i < critterCount; i++) {
+    const kind = rng() < 0.48 ? "spider" : rng() < 0.80 ? "rat" : "bug";
+    const startDir = rng() < 0.5 ? 1 : -1;
+    critters.push({
+      kind,
+      z: 2.6 + (i + 0.35 + rng() * 0.5) * ((length - 3.6) / critterCount),
+      x: -startDir * (0.85 + rng() * 0.2),
+      vx: startDir * (kind === "rat" ? 1.45 : kind === "bug" ? 1.15 : 0.78),
+      surface: kind === "spider" ? (rng() < 0.5 ? "ceil" : "wall") : "floor",
+      triggered: false,
+      phase: rng() * 6.28,
+    });
+  }
+
+  // LV02 Pipe Dreams signature moment: halfway through the vent the duct buckles & drops you down a chute into another room!
+  const hasDropSlide = floorNum === 2;
 
   return {
     active: true,
@@ -143,30 +165,39 @@ export function createCrawlVent(fromRoom, toRoom, dir, floorNum = 0, reason = "S
     backedOut: false,
     fromRoom,
     toRoom,
+    dropTargetRoom: dropTargetRoom || toRoom,
     dir,
     floorNum,
-    reason,
+    reason: hasDropSlide ? "UNSTABLE PIPE DUCT" : reason,
     length,
-    dist: 0.35,
+    dist: 0.45,
     vz: 0,
-    maxSpeed: 3.6,
+    maxSpeed: 3.7,
     px: 0,
     pvx: 0,
+    entryGrace: 1.15, // ~1.15s grace delay so entering heading Down doesn't accidentally kick you back out!
+    hasMovedForward: false,
     rollTimer: 0,
     rollDir: 0,
     rollCd: 0,
-    invuln: 0.4,
+    invuln: 0.5,
+    shockFlash: 0,
     hits: 0,
     coins: 0,
     puzzlesSolved: 0,
     crawlPhase: 0,
     stepDistAcc: 0,
-    flashMsg: "",
+    flashMsg: "▲ PUSH UP TO CRAWL",
     flashColor: "#ffe866",
-    flashTimer: 0,
+    flashTimer: 1.35,
     sparks: [],
     scurryX: -1.4,
     pulseFlash: 0,
+    hasDropSlide,
+    dropSlideActive: false,
+    dropSlideTimer: 0,
+    dropSlideDone: false,
+    critters,
     items,
   };
 }
@@ -223,7 +254,29 @@ export function updateCrawlVent(dt, cv, input, state, audio, helpers) {
   cv.invuln = Math.max(0, cv.invuln - dt);
   cv.rollCd = Math.max(0, cv.rollCd - dt);
   cv.pulseFlash = Math.max(0, cv.pulseFlash - dt);
+  cv.shockFlash = Math.max(0, (cv.shockFlash || 0) - dt);
   cv.flashTimer = Math.max(0, cv.flashTimer - dt);
+  cv.entryGrace = Math.max(0, (cv.entryGrace || 0) - dt);
+
+  // LV02 MID-VENT DROP-SLIDE CHUTE: floor gives way halfway & slides you rapidly into another room!
+  if (cv.dropSlideActive) {
+    cv.dropSlideTimer += dt;
+    cv.dist += dt * 7.8;
+    cv.crawlPhase += dt * 16;
+    cv.px = Math.max(-0.72, Math.min(0.72, cv.px + input.ix * 1.9 * dt));
+    if (Math.random() < dt * 22) {
+      cv.sparks.push({ x: (Math.random() - 0.5) * 1.4, y: 0.35, vx: (Math.random() - 0.5) * 1.5, vy: -1.2 - Math.random(), life: 0.35, col: "#ffaa48" });
+    }
+    if (cv.dropSlideTimer >= 1.55) {
+      cv.dropSlideActive = false;
+      cv.dropSlideDone = true;
+      cv.toRoom = cv.dropTargetRoom || cv.toRoom;
+      cv.done = true;
+      cv.active = false;
+      if (audio && audio.playMetalLand) audio.playMetalLand(240, false);
+    }
+    return;
+  }
 
   // 100% MANUAL HORIZONTAL WEAVING + MANUAL FORWARD / BACKWARD CRAWL CONTROL
   if (cv.rollTimer > 0) {
@@ -236,29 +289,64 @@ export function updateCrawlVent(dt, cv, input, state, audio, helpers) {
   }
   cv.px = Math.max(-0.78, Math.min(0.78, cv.px));
 
+  // Entry direction comfort fix: if you entered heading South (iy > 0), honor the 1.15s grace delay so
+  // you NEVER get awkwardly pushed back out before moving the thumbstick Up!
+  let effIy = input.iy;
+  if (effIy < -0.15) cv.hasMovedForward = true;
+  if (cv.entryGrace > 0 && effIy > 0 && !cv.hasMovedForward) {
+    effIy = 0;
+  }
+
   // Manual forward/backward velocity: iy < 0 (W/Up) crawls forward, iy > 0 (S/Down) backs out, neutral = stops!
-  const targetVz = -input.iy * cv.maxSpeed;
+  const targetVz = -effIy * cv.maxSpeed;
   cv.vz += (targetVz - cv.vz) * Math.min(1, dt * 11);
   const deltaZ = cv.vz * dt;
   cv.dist += deltaZ;
 
-  // Rhythmic crawl bob & echoing sheet-metal footsteps ONLY when physically crawling
+  // Trigger LV02 mid-vent floor buckle & chute drop halfway through!
+  if (cv.hasDropSlide && !cv.dropSlideActive && cv.dist >= cv.length * 0.48) {
+    cv.dropSlideActive = true;
+    cv.dropSlideTimer = 0;
+    cv.flashMsg = "THE DUCT GAVE WAY!! SLIDING DOWN!!";
+    cv.flashColor = "#ffaa48";
+    cv.flashTimer = 1.6;
+    if (state) { state.shake = 9; state.flash = 0.45; }
+    if (audio && audio.playVentClang) audio.playVentClang();
+    if (audio && audio.playMetalLand) audio.playMetalLand(260, false);
+    if (helpers && helpers.triggerHaptic) helpers.triggerHaptic("damage");
+    return;
+  }
+
+  // Rhythmic crawl bob & DEEP ECHOING METALLIC DUCT CLANG ONLY when physically crawling!
   const moveMag = Math.abs(cv.vz) + Math.abs(cv.pvx) * 0.4;
   if (moveMag > 0.18) {
     cv.crawlPhase += dt * (2.6 + moveMag * 2.3);
     cv.stepDistAcc += Math.abs(deltaZ) + Math.abs(cv.pvx) * dt * 0.35;
     if (cv.stepDistAcc >= 0.92) {
       cv.stepDistAcc = 0;
-      if (audio && audio.playMetalStep) audio.playMetalStep(false);
+      if (audio && audio.playVentClang) audio.playVentClang();
+      else if (audio && audio.playMetalStep) audio.playMetalStep(false);
     }
   }
 
-  // Backing all the way out returns safely to the starting room
-  if (cv.dist < -0.25) {
+  // Backing all the way out returns safely to the starting room (only after grace period!)
+  if (cv.dist < -0.28 && cv.entryGrace <= 0) {
     cv.backedOut = true;
     cv.done = true;
     cv.active = false;
     return;
+  } else if (cv.dist < 0.05 && cv.entryGrace > 0) {
+    cv.dist = 0.05;
+  }
+
+  // Update randomly generated creepy vent critters (spiders, rats, bugs) darting across when approached!
+  for (const cr of cv.critters || []) {
+    const dz = cr.z - cv.dist;
+    if (!cr.triggered && dz < 4.2 && dz > 0.3) cr.triggered = true;
+    if (cr.triggered) {
+      cr.x += cr.vx * dt;
+      cr.phase += dt * 18;
+    }
   }
 
   if (cv.dist > cv.length * 0.24 && cv.scurryX < 1.8) {
@@ -322,13 +410,16 @@ export function updateCrawlVent(dt, cv, input, state, audio, helpers) {
         cv.hits++;
         cv.invuln = 1.1;
         cv.vz = -1.2;
-        cv.flashMsg = it.kind === "wire_top" ? "ZAP! LIVE CONDUIT" : "CLANG! STEAM PIPE";
-        cv.flashColor = "#ff5268";
-        cv.flashTimer = 1.0;
-        if (state) { state.shake = 7; state.flash = 0.45; }
-        if (audio) audio.playMetalLand(220, false);
-        for (let k = 0; k < 10; k++) {
-          cv.sparks.push({ x: cv.px, y: 0.1, vx: (Math.random() - 0.5) * 2.2, vy: (Math.random() - 0.5) * 1.8, life: 0.4, col: "#ffaa38" });
+        const isShock = it.kind === "wire_top";
+        cv.flashMsg = isShock ? "BZZT!! ELECTRIC SHOCK!" : "CLANG! STEAM PIPE";
+        cv.flashColor = isShock ? "#6cf6ff" : "#ff5268";
+        cv.flashTimer = 1.05;
+        if (isShock) cv.shockFlash = 0.55;
+        if (state) { state.shake = isShock ? 9 : 7; state.flash = 0.48; }
+        if (isShock && audio && audio.playElectricShock) audio.playElectricShock();
+        else if (audio) audio.playMetalLand(220, false);
+        for (let k = 0; k < (isShock ? 16 : 10); k++) {
+          cv.sparks.push({ x: cv.px, y: isShock ? -0.1 : 0.1, vx: (Math.random() - 0.5) * 2.6, vy: (Math.random() - 0.5) * 2.2, life: 0.45, col: isShock ? (k % 2 ? "#7cf6ff" : "#ffffff") : "#ffaa38" });
         }
         if (helpers && helpers.onVentScrape) helpers.onVentScrape();
       }
@@ -584,11 +675,12 @@ export function renderCrawlVent(ctx, W, H, cv, state, time) {
   if (!cv) return;
   ctx.save();
 
-  const bobY = Math.sin(cv.crawlPhase) * 2.6;
+  const bobY = Math.sin(cv.crawlPhase) * (cv.dropSlideActive ? 4.2 : 2.6);
   const bobX = Math.cos(cv.crawlPhase * 0.5) * 1.4;
   const leanX = cv.px * 26;
+  const slideTiltY = cv.dropSlideActive ? Math.min(H * 0.24, (cv.dropSlideTimer || 0) * H * 0.28) : 0;
   const vpX = W * 0.5 - leanX * 0.52 + bobX;
-  const vpY = H * 0.45 + bobY;
+  const vpY = H * 0.45 + bobY + slideTiltY;
   const vpNormX = vpX / W;
   const vpNormY = vpY / H;
   const halfW0 = W * 0.50;
@@ -844,6 +936,91 @@ export function renderCrawlVent(ctx, W, H, cv, state, time) {
       ctx.beginPath(); ctx.ellipse(cx, r.y1 - r.h * 0.04, rad * 1.3, rad * 0.45, 0, 0, Math.PI * 2); ctx.fill();
       poly(ctx, [[cx, cy - rad], [cx + rad * 0.85, cy], [cx, cy + rad], [cx - rad * 0.85, cy]], "#f4d058", "#07060d", 1.2);
     }
+  }
+
+  // 2b. CREEPY RANDOMLY GENERATED VENT CRITTERS (SPIDERS, RATS & BUGS DARTING ACROSS THE DUCT!)
+  for (const cr of cv.critters || []) {
+    const dz = cr.z - cv.dist;
+    if (dz <= 0.25 || dz >= maxViewZ || Math.abs(cr.x) > 1.25) continue;
+    const r = proj(dz);
+    const lit = Math.pow(Math.max(0.15, 1 - dz / maxViewZ), 1.2);
+    const cx = r.cx + cr.x * (r.w * 0.5);
+    const cy = cr.surface === "ceil" ? r.y0 + r.h * 0.10 : cr.surface === "wall" ? r.y0 + r.h * 0.44 : r.y1 - r.h * 0.08;
+    const sc = Math.max(0.55, Math.min(2.2, r.w * 0.011));
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(sc * (cr.vx < 0 ? -1 : 1), sc);
+    if (cr.kind === "spider") {
+      // 8 twitching arachnid legs + glossy dark abdomen & tiny red eyes!
+      ctx.strokeStyle = "#08070d";
+      ctx.lineWidth = 1.2;
+      for (let leg = -2; leg <= 2; leg++) {
+        if (leg === 0) continue;
+        const wiggle = Math.sin(cr.phase + leg * 1.7) * 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(leg * 3.2, -3.5 + wiggle);
+        ctx.lineTo(leg * 5.0, 2.5 + wiggle * 0.5);
+        ctx.stroke();
+      }
+      ctx.fillStyle = `rgb(${Math.round(28 * lit)}, ${Math.round(24 * lit)}, ${Math.round(32 * lit)})`;
+      ctx.beginPath(); ctx.ellipse(-2.5, 0, 3.6, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(2.0, 0, 2.0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ff3850";
+      ctx.fillRect(2.6, -1.0, 1.0, 1.0); ctx.fillRect(2.6, 0.3, 1.0, 1.0);
+    } else if (cr.kind === "rat") {
+      // Scurrying vent rat with long whipping tail & glowing tiny eye!
+      ctx.strokeStyle = "#6c5658"; ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-5, 0); ctx.quadraticCurveTo(-10, Math.sin(cr.phase) * 3, -14, -1);
+      ctx.stroke();
+      ctx.fillStyle = `rgb(${Math.round(92 * lit)}, ${Math.round(86 * lit)}, ${Math.round(82 * lit)})`;
+      ctx.beginPath(); ctx.ellipse(0, 0, 5.5, 3.0, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(5.2, 0.4, 2.8, 2.0, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffe866"; ctx.fillRect(5.8, -0.6, 1.1, 1.1);
+    } else {
+      // Skittering dark vent beetle/roach
+      ctx.fillStyle = `rgb(${Math.round(78 * lit)}, ${Math.round(48 * lit)}, ${Math.round(34 * lit)})`;
+      ctx.beginPath(); ctx.ellipse(0, 0, 3.4, 1.8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#08070c"; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(3, 0); ctx.lineTo(6.5, -2); ctx.moveTo(3, 0); ctx.lineTo(6.5, 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Live electric-shock fullscreen cyan-white lightning bolt overlay when zapped by live conduit!
+  if ((cv.shockFlash || 0) > 0.02) {
+    ctx.save();
+    ctx.fillStyle = `rgba(128, 244, 255, ${(cv.shockFlash * 0.48).toFixed(2)})`;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.8;
+    for (let b = 0; b < 3; b++) {
+      ctx.beginPath();
+      let bx = (b + 0.5) * (W / 3);
+      ctx.moveTo(bx, 0);
+      for (let seg = 1; seg <= 6; seg++) {
+        bx += (Math.sin(time * 80 + b * 17 + seg * 9) * 26);
+        ctx.lineTo(bx, (H * seg) / 6);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Motion speed-lines during LV02 Chute Drop-Slide!
+  if (cv.dropSlideActive) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 224, 168, 0.45)";
+    ctx.lineWidth = 1.4;
+    for (let k = 0; k < 14; k++) {
+      const ang = (k / 14) * Math.PI * 2 + time * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(vpX + Math.cos(ang) * 24, vpY + Math.sin(ang) * 18);
+      ctx.lineTo(vpX + Math.cos(ang) * (W * 0.65), vpY + Math.sin(ang) * (H * 0.65));
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // Live flying sparks from breaker trips or pipe scrapes

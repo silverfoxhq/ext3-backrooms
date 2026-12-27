@@ -104,12 +104,52 @@ export function renderDialogMarkup(containerEl, raw, charLimit = Infinity) {
   containerEl.replaceChildren(frag);
 }
 
+// Helper: High-craft shaded hooded Yellow Parka Hero (YOU) for descent cutscenes!
+function drawCutsceneHero(ctx, x, y, sc = 1, rot = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.scale(sc, sc);
+  // Draped yellow rain parka
+  const cg = ctx.createLinearGradient(-12, -12, 12, 16);
+  cg.addColorStop(0, "#ffe066"); cg.addColorStop(0.55, "#e09f24"); cg.addColorStop(1, "#7c4b10");
+  ctx.fillStyle = cg; ctx.strokeStyle = "#08070d"; ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-10, -4); ctx.quadraticCurveTo(0, -8, 10, -4);
+  ctx.quadraticCurveTo(13, 8, 11, 16); ctx.lineTo(-11, 16); ctx.quadraticCurveTo(-13, 8, -10, -4);
+  ctx.fill(); ctx.stroke();
+  // Soft rounded yellow parka hood & twin round cyan goggles
+  ctx.beginPath(); ctx.arc(0, -11, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#16141e"; ctx.beginPath(); ctx.ellipse(0, -10.5, 6.0, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#66ecff";
+  ctx.beginPath(); ctx.arc(-2.5, -10.5, 2.2, 0, Math.PI * 2); ctx.arc(2.5, -10.5, 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// Helper: Curly Chocolate-and-White Parti Poodle RUFFLES for descent cutscenes!
+function drawCutsceneRuffles(ctx, x, y, sc = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sc, sc);
+  ctx.fillStyle = "#f5f1e8"; ctx.strokeStyle = "#08070d"; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.ellipse(0, 4, 9.5, 6.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#76513b";
+  ctx.beginPath(); ctx.ellipse(-1, 2, 6.2, 4.2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#e82c3e"; ctx.beginPath(); ctx.arc(6.5, 5.5, 2.4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#7d563f";
+  ctx.beginPath(); ctx.arc(7, -4, 5.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#f8f4ed";
+  ctx.beginPath(); ctx.ellipse(10.5, -2.5, 3.8, 2.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#100e16"; ctx.beginPath(); ctx.arc(13, -3.2, 1.3, 0, Math.PI * 2); ctx.arc(8.2, -4.8, 1.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 // Draws animated bespoke Floor Descent Cutscenes on the Retina #descent-canvas (384x156)!
 export function drawDescentScene(canvas, animId, time = 0) {
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
   const W = canvas.width;
   const H = canvas.height;
   ctx.clearRect(0, 0, W, H);
@@ -160,54 +200,82 @@ export function drawDescentScene(canvas, animId, time = 0) {
       ctx.fillStyle = i % 2 === 0 ? "rgba(92,238,255,0.45)" : "rgba(255,226,88,0.42)";
       ctx.fillRect(lx, ly, 2, 16);
     }
-    // Tumbling yellow hazmat explorer!
-    const fy = cy + 12 + Math.sin(time * 5.5) * 8;
-    ctx.save();
-    ctx.translate(cx, fy);
-    ctx.rotate(Math.sin(time * 3.8) * 0.28);
-    ctx.fillStyle = "#f2c629";
-    ctx.fillRect(-10, -14, 20, 26);
-    ctx.fillStyle = "#161a24";
-    ctx.fillRect(-7, -10, 14, 8);
-    ctx.fillStyle = "#68f4ff";
-    ctx.fillRect(-4, -7, 3, 3);
-    ctx.fillRect(1, -7, 3, 3);
-    ctx.restore();
+    // Tumbling organic hooded yellow parka explorer!
+    const fy = cy + 14 + Math.sin(time * 5.5) * 8;
+    drawCutsceneHero(ctx, cx, fy, 1.15, Math.sin(time * 3.8) * 0.28);
   } else if (animId === "pipe_chute") {
-    // Diagonal copper steam chute with billowing steam puffs & tumbling hazmat!
-    ctx.strokeStyle = "#c86c36";
-    ctx.lineWidth = 36;
-    ctx.beginPath();
-    ctx.moveTo(-20, 24); ctx.lineTo(W + 20, H - 16);
-    ctx.stroke();
-    ctx.strokeStyle = "#3c1d10";
-    ctx.lineWidth = 26;
-    ctx.beginPath();
-    ctx.moveTo(-20, 24); ctx.lineTo(W + 20, H - 16);
-    ctx.stroke();
-    // Sliding Explorer + white steam puffs!
-    const tSlide = (time * 0.55) % 1;
-    const sx = -20 + tSlide * (W + 40);
-    const sy = 24 + tSlide * (H - 40);
-    for (let i = 0; i < 6; i++) {
-      const px = sx - 16 - i * 14;
-      const py = sy - 6 - i * 5 + Math.sin(time * 8 + i) * 4;
-      ctx.fillStyle = `rgba(255, 236, 210, ${0.42 - i * 0.05})`;
-      ctx.beginPath(); ctx.arc(px, py, 7 + i * 1.4, 0, Math.PI * 2); ctx.fill();
+    // HIGH-CRAFT GRAPHIC-NOVEL INDUSTRIAL STEAM CHUTE DROP (riveted 3D copper cylinder, furnace glow & volumetric steam!)
+    const fbg = ctx.createLinearGradient(0, 0, W, H);
+    fbg.addColorStop(0, "#1c0e0a"); fbg.addColorStop(0.55, "#361910"); fbg.addColorStop(1, "#120806");
+    ctx.fillStyle = fbg; ctx.fillRect(0, 0, W, H);
+
+    // Distant glowing furnace grilles & steel girders behind the chute
+    ctx.fillStyle = "rgba(255, 138, 62, 0.14)";
+    for (let gx = 28; gx < W; gx += 76) {
+      ctx.fillRect(gx, 12, 26, H - 24);
+      ctx.fillStyle = "#0e0808";
+      ctx.fillRect(gx + 26, 0, 12, H);
+      ctx.fillStyle = "rgba(255, 138, 62, 0.14)";
     }
-    ctx.fillStyle = "#f2c629";
-    ctx.fillRect(sx - 9, sy - 11, 18, 20);
-    ctx.fillStyle = "#5ceeff";
-    ctx.fillRect(sx - 3, sy - 7, 7, 5);
+
+    // 3D Cylindrical Riveted Copper-Iron Steam Chute running diagonally across frame!
+    ctx.save();
+    ctx.translate(cx, cy + 4);
+    ctx.rotate(0.32);
+    const chG = ctx.createLinearGradient(0, -34, 0, 34);
+    chG.addColorStop(0, "#24120c");
+    chG.addColorStop(0.18, "#d4844a");
+    chG.addColorStop(0.36, "#9e542a");
+    chG.addColorStop(0.68, "#4c2414");
+    chG.addColorStop(1, "#140906");
+    ctx.fillStyle = chG;
+    ctx.fillRect(-250, -34, 500, 68);
+    ctx.strokeStyle = "#080504"; ctx.lineWidth = 2.5;
+    ctx.strokeRect(-250, -34, 500, 68);
+
+    // Recessed interior chute channel + bolted flange ribs & rivets!
+    const inG = ctx.createLinearGradient(0, -22, 0, 22);
+    inG.addColorStop(0, "#180a06"); inG.addColorStop(0.5, "#3e1e12"); inG.addColorStop(1, "#0d0604");
+    ctx.fillStyle = inG;
+    ctx.fillRect(-250, -21, 500, 42);
+    for (let rx = -220; rx <= 220; rx += 56) {
+      ctx.fillStyle = "#6c3a20";
+      ctx.fillRect(rx, -36, 9, 72);
+      ctx.strokeStyle = "#080504"; ctx.lineWidth = 1.4;
+      ctx.strokeRect(rx, -36, 9, 72);
+      ctx.fillStyle = "#e8a870";
+      ctx.beginPath(); ctx.arc(rx + 4.5, -28, 1.8, 0, Math.PI * 2); ctx.arc(rx + 4.5, 28, 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Rushing speed-sparks & volumetric steam trail behind our sliding hero!
+    const tSlide = (time * 0.52) % 1;
+    const sx = -210 + tSlide * 420;
+    for (let i = 0; i < 9; i++) {
+      const px = sx - 18 - i * 16;
+      const py = Math.sin(time * 9 + i * 1.4) * 5;
+      const sr = 9 + i * 2.2;
+      const sg = ctx.createRadialGradient(px, py, 1, px, py, sr);
+      sg.addColorStop(0, `rgba(255, 240, 218, ${(0.44 - i * 0.042).toFixed(2)})`);
+      sg.addColorStop(1, "rgba(255, 210, 170, 0)");
+      ctx.fillStyle = sg;
+      ctx.beginPath(); ctx.arc(px, py, sr, 0, Math.PI * 2); ctx.fill();
+    }
+    // Detailed Hooded Parka Explorer sliding boots-first down the riveted chute!
+    drawCutsceneHero(ctx, sx, 2, 1.15, -0.45);
+    ctx.restore();
+
+    ctx.fillStyle = "#ffdca2";
+    ctx.font = "bold 9px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("STEAM CHUTE DROP → ELECTRICAL STATION", cx, 18);
   } else if (animId === "distress_bark") {
-    // Crackling electric-blue TV static with echoing golden soundwave rings & Biscuit silhouette!
+    // Crackling electric-blue TV static with echoing golden soundwave rings & curly Ruffles!
     for (let r = 1; r <= 4; r++) {
       const rr = ((time * 48 + r * 30) % 120) + 12;
       ctx.strokeStyle = `rgba(255, 136, 200, ${Math.max(0.08, 0.72 - rr / 150)})`;
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
     }
-    // Electric lightning arcs
     ctx.strokeStyle = "#62f4ff";
     ctx.lineWidth = 2;
     for (let s = 0; s < 2; s++) {
@@ -218,17 +286,12 @@ export function drawDescentScene(canvas, animId, time = 0) {
       ctx.lineTo(bx - Math.cos(time * 28 + s) * 14, H - 8);
       ctx.stroke();
     }
-    // Little shivering poodle in center + "YIP!"
-    const hop = Math.abs(Math.sin(time * 10)) * -5;
-    ctx.fillStyle = "#181824";
-    ctx.beginPath(); ctx.arc(cx - 10, cy - 2 + hop, 5.5, 0, Math.PI * 2); ctx.arc(cx + 10, cy - 2 + hop, 5.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#f8faff";
-    ctx.fillRect(cx - 9, cy - 2 + hop, 18, 16);
-    ctx.beginPath(); ctx.arc(cx, cy - 10 + hop, 8, 0, Math.PI * 2); ctx.fill();
+    const hop = Math.abs(Math.sin(time * 9)) * -5;
+    drawCutsceneRuffles(ctx, cx - 4, cy + 4 + hop, 1.45);
     ctx.fillStyle = "#ffe866";
     ctx.font = "bold 10px monospace";
     ctx.textAlign = "center";
-    ctx.fillText("♥ YIP! YIP! ♥", cx, cy - 26 + hop);
+    ctx.fillText("♥ MUFFLED BARKING INSIDE A BOX... ♥", cx, cy - 30 + hop);
   } else if (animId === "rain_trace") {
     // Rain-streaked glass elevator rising toward glowing 14th floor beacon!
     ctx.fillStyle = "#10222e";
@@ -251,13 +314,11 @@ export function drawDescentScene(canvas, animId, time = 0) {
     ctx.font = "bold 10px monospace";
     ctx.textAlign = "center";
     ctx.fillText("LIVE BEACON: MILO (FL-04)", cx, 42);
-    // Hazmat + Biscuit standing side-by-side looking up!
-    ctx.fillStyle = "#f2c629";
-    ctx.fillRect(cx - 22, H - 48, 18, 28);
-    ctx.fillStyle = "#f8faff";
-    ctx.fillRect(cx + 8, H - 34, 14, 14);
+    // YOU (Yellow Parka) + Curly RUFFLES standing side-by-side looking up!
+    drawCutsceneHero(ctx, cx - 22, H - 30, 1.05, 0);
+    drawCutsceneRuffles(ctx, cx + 18, H - 22, 1.05);
     ctx.fillStyle = "#ff78b8";
-    ctx.fillText("♥", cx + 15, H - 40);
+    ctx.fillText("♥", cx + 22, H - 40);
   } else if (animId === "velvet_invite") {
     // Crimson hotel drapes + glowing golden keycard + Broadcaster red eyes looming above!
     ctx.fillStyle = "#521022";
@@ -322,14 +383,20 @@ export function drawDescentScene(canvas, animId, time = 0) {
     ctx.fillStyle = "#f2c629";
     ctx.fillRect(cx - 6, 85 + pull, 3, 3);
     ctx.fillRect(cx + 1, 85 + pull, 3, 3);
+    // YOU (Yellow Parka) + Ruffles reaching helplessly from left while YOUR FRIEND MILO (Green Flannel) gets pulled up!
+    drawCutsceneHero(ctx, cx - 104, H - 28, 1.0, 0.08);
+    drawCutsceneRuffles(ctx, cx - 70, H - 20, 0.95);
+    ctx.fillStyle = "#7cf6ff";
+    ctx.font = "bold 7.5px monospace";
+    ctx.fillText("YOU", cx - 104, H - 6);
     // Cracked yellow Walkman tumbling below in darkness!
     ctx.fillStyle = "#f2c629";
-    ctx.fillRect(cx - 68, H - 30, 16, 12);
+    ctx.fillRect(cx - 32, H - 26, 16, 12);
     ctx.fillStyle = "#ff3858";
-    ctx.fillRect(cx - 64, H - 26, 3, 3);
+    ctx.fillRect(cx - 28, H - 22, 3, 3);
     ctx.fillStyle = "#ff88c2";
-    ctx.font = "bold 8px monospace";
-    ctx.fillText("MILO!!", cx + 66, H - 20);
+    ctx.font = "bold 8.5px monospace";
+    ctx.fillText("YOUR FRIEND MILO TAKEN → REEL #20!!", cx + 62, H - 14);
   } else if (animId === "floodgate_sweep") {
     // Roaring turquoise seawater waves sweeping Hazmat & Biscuit out toward Navarre Beach!
     for (let w = 0; w < 3; w++) {
@@ -343,10 +410,8 @@ export function drawDescentScene(canvas, animId, time = 0) {
       ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
     }
     const bob = Math.sin(time * 5) * 6;
-    ctx.fillStyle = "#f2c629";
-    ctx.fillRect(cx - 18, 62 + bob, 18, 22);
-    ctx.fillStyle = "#f8faff";
-    ctx.fillRect(cx + 6, 68 + bob, 14, 14);
+    drawCutsceneHero(ctx, cx - 22, 74 + bob, 1.05, 0.12);
+    drawCutsceneRuffles(ctx, cx + 18, 76 + bob, 1.05);
     ctx.fillStyle = "#d8fbff";
     ctx.font = "bold 9px monospace";
     ctx.textAlign = "center";
@@ -381,14 +446,14 @@ export function drawDescentScene(canvas, animId, time = 0) {
     g.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
-    // Trio silhouette reunited!
-    ctx.fillStyle = "#f2c629";
-    ctx.fillRect(cx - 42, cy - 8, 20, 34); // You
-    ctx.fillStyle = "#2e6b48";
-    ctx.fillRect(cx + 22, cy - 8, 20, 34); // Milo
+    // Trio reunited: YOU (Yellow Parka), RUFFLES (Curly Poodle) & YOUR FRIEND MILO (Green Flannel)!
+    drawCutsceneHero(ctx, cx - 44, cy + 6, 1.15, 0);
+    ctx.fillStyle = "#2e6b48"; ctx.strokeStyle = "#08070d"; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.roundRect(cx + 30, cy - 6, 22, 30, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#ecc4a4"; ctx.beginPath(); ctx.arc(cx + 41, cy - 14, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#4d2f1a"; ctx.beginPath(); ctx.arc(cx + 41, cy - 17, 9.5, Math.PI, Math.PI * 2); ctx.fill();
     const hop = Math.abs(Math.sin(time * 9)) * -6;
-    ctx.fillStyle = "#f8faff";
-    ctx.fillRect(cx - 8, cy + 10 + hop, 16, 16); // Biscuit!
+    drawCutsceneRuffles(ctx, cx - 2, cy + 16 + hop, 1.15);
     ctx.fillStyle = "#ff78b8";
     ctx.font = "bold 13px monospace";
     ctx.textAlign = "center";

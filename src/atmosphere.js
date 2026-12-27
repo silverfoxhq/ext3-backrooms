@@ -288,57 +288,99 @@ export function drawRoomAtmosphereOverlay(ctx, room, state, time) {
   const isRainFloor = !room.specialRoom && (floorNum === 1 || theme === THEME_FAMILIES.OFFICE);
 
   if (isRainFloor) {
-    // Cool atmospheric rainy mist wash + slanted falling rain streaks in EVERY room!
+    // Authentic INDOOR rainy concrete station/depot atmosphere:
+    // Rain pours diagonally OUTSIDE dark top-wall windows, while inside water DRIPS from ceiling leaks into floor puddles!
     ctx.save();
     ctx.beginPath();
-    ctx.rect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
+    ctx.rect(ROOM_OX, ROOM_OY - 22, ROOM_W, ROOM_H + 22);
     ctx.clip();
 
+    const lf = (state.atmo && state.atmo.lightningFlash) || 0;
     const mistG = ctx.createLinearGradient(0, ROOM_OY, 0, ROOM_OY + ROOM_H);
-    mistG.addColorStop(0, "rgba(116, 178, 232, 0.14)");
-    mistG.addColorStop(0.5, "rgba(44, 82, 128, 0.05)");
-    mistG.addColorStop(1, "rgba(24, 48, 86, 0.14)");
+    mistG.addColorStop(0, "rgba(86, 138, 192, 0.13)");
+    mistG.addColorStop(0.5, "rgba(32, 62, 102, 0.04)");
+    mistG.addColorStop(1, "rgba(22, 42, 76, 0.11)");
     ctx.fillStyle = mistG;
     ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
 
-    // 42 Slanted Falling Rain Streaks (layered depth: fast bright streaks + softer mist streaks)
-    const lf = (state.atmo && state.atmo.lightningFlash) || 0;
-    for (let i = 0; i < 42; i++) {
-      const spd = 148 + (i % 5) * 34;
-      const len = 7 + (i % 4) * 3.5;
-      const rx = ((i * 41.7 + time * (-32 - (i % 3) * 8)) % (ROOM_W + 40) + (ROOM_W + 40)) % (ROOM_W + 40) - 20;
-      const ry = ((i * 29.3 + time * spd) % (ROOM_H + 30)) - 15;
-      const bright = lf > 0.15 ? 0.58 : (i % 3 === 0 ? 0.34 : 0.20);
-      ctx.strokeStyle = `rgba(186, 228, 255, ${bright.toFixed(2)})`;
-      ctx.lineWidth = i % 4 === 0 ? 1.15 : 0.75;
-      ctx.beginPath();
-      ctx.moveTo(ROOM_OX + rx, ROOM_OY + ry);
-      ctx.lineTo(ROOM_OX + rx - len * 0.28, ROOM_OY + ry + len);
-      ctx.stroke();
-    }
-
-    // Live raindrop splash ripples hitting damp floor puddles across the room!
-    for (let p = 0; p < 12; p++) {
-      const cycle = (time * (1.2 + (p % 3) * 0.35) + p * 0.71) % 1;
-      const sx = ROOM_OX + 22 + ((p * 73 + Math.floor(time * 0.6 + p) * 19) % (ROOM_W - 44));
-      const sy = ROOM_OY + 22 + ((p * 47 + Math.floor(time * 0.5 + p) * 23) % (ROOM_H - 44));
-      const rad = 1.2 + cycle * 6.5;
-      const a = (1 - cycle) * (lf > 0.2 ? 0.55 : 0.34);
-      ctx.strokeStyle = `rgba(176, 232, 255, ${a.toFixed(2)})`;
+    // 1) Rain streaming outside 3 dark industrial upper-wall windows (keeps indoor realism!)
+    const winXs = [ROOM_OX + 42, ROOM_OX + 142, ROOM_OX + 242];
+    for (let wi = 0; wi < winXs.length; wi++) {
+      const wx = winXs[wi];
+      const wy = ROOM_OY - 18;
+      const ww = 34;
+      const wh = 16;
+      ctx.fillStyle = lf > 0.15 ? "rgba(176, 224, 255, 0.72)" : "rgba(12, 24, 42, 0.85)";
+      ctx.fillRect(wx, wy, ww, wh);
+      ctx.strokeStyle = "#3a4a5e";
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(wx, wy, ww, wh);
+      // Rain streaks pouring across the exterior glass pane
+      ctx.save();
+      ctx.beginPath(); ctx.rect(wx + 1, wy + 1, ww - 2, wh - 2); ctx.clip();
+      ctx.strokeStyle = lf > 0.15 ? "rgba(240, 252, 255, 0.9)" : "rgba(156, 212, 252, 0.62)";
       ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.ellipse(sx, sy, rad, rad * 0.48, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      for (let s = 0; s < 7; s++) {
+        const rx = wx + ((s * 6.3 - time * 18) % ww + ww) % ww;
+        const ry = wy + ((s * 4.7 + time * 48) % wh);
+        ctx.beginPath();
+        ctx.moveTo(rx, ry - 4);
+        ctx.lineTo(rx - 2.2, ry + 3);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // Subtle moonlit rain-window reflection cast onto indoor concrete floor just below!
+      ctx.fillStyle = lf > 0.15 ? "rgba(182, 232, 255, 0.24)" : "rgba(110, 172, 224, 0.08)";
+      ctx.fillRect(wx - 2, ROOM_OY + 2, ww + 4, 22);
     }
 
-    // Distant Thunderstorm Lightning Sheet-Flash (cinematic double-peak blue-white sky flash!)
+    // 2) Indoor ceiling-leak water DRIPS falling straight down into rippling concrete floor puddles!
+    const roomSeed = ((room.gx + 7) * 53 + (room.gy + 11) * 97) & 255;
+    for (let p = 0; p < 10; p++) {
+      const lx = ROOM_OX + 28 + (((roomSeed + p * 67) * 19) % (ROOM_W - 56));
+      const ly = ROOM_OY + 28 + (((roomSeed + p * 43) * 29) % (ROOM_H - 56));
+      // Subtle dark damp concrete puddle ring under each ceiling leak
+      ctx.fillStyle = "rgba(18, 38, 62, 0.26)";
+      ctx.beginPath();
+      ctx.ellipse(lx, ly, 9 + (p % 3) * 3, 4.2 + (p % 2) * 1.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const period = 1.35 + (p % 4) * 0.38;
+      const ph = (time + p * 0.57) % period;
+      const fallDur = 0.42;
+      if (ph < fallDur) {
+        // Vertical falling ceiling droplet!
+        const tFall = ph / fallDur;
+        const dropY = (ly - 58) + tFall * 58;
+        ctx.strokeStyle = `rgba(190, 238, 255, ${(0.35 + tFall * 0.5).toFixed(2)})`;
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.moveTo(lx, Math.max(ROOM_OY, dropY - 5));
+        ctx.lineTo(lx, dropY);
+        ctx.stroke();
+      } else {
+        // Expanding splash ripple ring where the ceiling drip just hit the puddle!
+        const tRip = Math.min(1, (ph - fallDur) / 0.55);
+        if (tRip < 1) {
+          const rad = 1.4 + tRip * 8.0;
+          const a = (1 - tRip) * (lf > 0.2 ? 0.68 : 0.48);
+          ctx.strokeStyle = `rgba(186, 238, 255, ${a.toFixed(2)})`;
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          ctx.ellipse(lx, ly, rad, rad * 0.48, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 3) Distant Thunderstorm Lightning Sheet-Flash glowing in from the rainy windows!
     if (lf > 0.02) {
       const doublePeak = lf > 0.65 ? (lf - 0.65) * 2.4 : lf > 0.35 ? (lf - 0.35) * 1.3 : lf * 0.6;
-      const flashA = Math.min(0.46, Math.max(0, doublePeak * 0.44));
-      const lg = ctx.createLinearGradient(ROOM_OX, ROOM_OY, ROOM_OX + ROOM_W, ROOM_OY + ROOM_H);
+      const flashA = Math.min(0.42, Math.max(0, doublePeak * 0.40));
+      const lg = ctx.createLinearGradient(ROOM_OX, ROOM_OY, ROOM_OX, ROOM_OY + ROOM_H);
       lg.addColorStop(0, `rgba(205, 238, 255, ${flashA.toFixed(2)})`);
-      lg.addColorStop(0.55, `rgba(148, 204, 255, ${(flashA * 0.55).toFixed(2)})`);
-      lg.addColorStop(1, `rgba(96, 152, 240, ${(flashA * 0.22).toFixed(2)})`);
+      lg.addColorStop(0.55, `rgba(148, 204, 255, ${(flashA * 0.45).toFixed(2)})`);
+      lg.addColorStop(1, `rgba(96, 152, 240, ${(flashA * 0.14).toFixed(2)})`);
       ctx.fillStyle = lg;
       ctx.fillRect(ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
     }

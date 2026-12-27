@@ -873,6 +873,21 @@ export class LiminalAudio {
     this.ambientSrc.connect(this.ambientFilter);
     this.ambientFilter.connect(this.ambientGain);
     this.ambientGain.connect(this.master);
+
+    // Dedicated continuous Exit CRT TV Snow / White-Noise channel (ramps up in Exit TV rooms until tapes are inserted!)
+    this.tvStaticSrc = ctx.createBufferSource();
+    this.tvStaticSrc.buffer = this.pinkBuf;
+    this.tvStaticSrc.loop = true;
+    this.tvStaticHp = ctx.createBiquadFilter();
+    this.tvStaticHp.type = "bandpass";
+    this.tvStaticHp.frequency.value = 2650;
+    this.tvStaticHp.Q.value = 0.65;
+    this.tvStaticGain = ctx.createGain();
+    this.tvStaticGain.gain.value = 0.0001;
+    this.tvStaticSrc.connect(this.tvStaticHp);
+    this.tvStaticHp.connect(this.tvStaticGain);
+    this.tvStaticGain.connect(this.master);
+    this.tvStaticSrc.start();
     this.ambientGain.connect(this.reverb);
     this.ambientSrc.start();
 
@@ -1147,8 +1162,8 @@ export class LiminalAudio {
       const isHeld = lead[(i + 1) % lead.length] === 0;
       const dur = isHeld ? 0.27 : 0.14;
       g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.072, now + 0.008);
-      g.gain.setValueAtTime(0.062, now + dur * 0.65);
+      g.gain.linearRampToValueAtTime(0.038, now + 0.008);
+      g.gain.setValueAtTime(0.032, now + dur * 0.65);
       g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
       o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.reverb);
       o.start(now); o.stop(now + dur + 0.02);
@@ -1159,7 +1174,7 @@ export class LiminalAudio {
         const hg = this.ctx.createGain();
         h.type = "square";
         h.frequency.setValueAtTime(note * 0.5, now);
-        hg.gain.setValueAtTime(0.026, now);
+        hg.gain.setValueAtTime(0.014, now);
         hg.gain.exponentialRampToValueAtTime(0.0008, now + 0.15);
         h.connect(lp); // share warm NES filter
         h.connect(hg); hg.connect(this.master);
@@ -1167,26 +1182,26 @@ export class LiminalAudio {
       }
     }
 
-    // 2. Bouncy 8-bit Octaved Triangle Bass
+    // 2. Bouncy 8-bit Octaved Triangle Bass (softened so Anime Den sits comfortably!)
     const root = bassRoots[Math.floor(i / 8) % bassRoots.length];
     const bFreq = i % 2 === 0 ? root : root * 2.0;
     const bo = this.ctx.createOscillator();
     const bg = this.ctx.createGain();
     bo.type = "triangle";
     bo.frequency.setValueAtTime(bFreq, now);
-    bg.gain.setValueAtTime(0.11, now);
+    bg.gain.setValueAtTime(0.056, now);
     bg.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
     bo.connect(bg); bg.connect(this.master);
     bo.start(now); bo.stop(now + 0.14);
 
-    // 3. Punchy 8-bit Kick & Crisp Noise Hi-Hat/Snare
+    // 3. Soft 8-bit Kick & Light Hi-Hat/Snare
     if (i % 4 === 0) {
       const k = this.ctx.createOscillator();
       const kg = this.ctx.createGain();
       k.type = "sine";
       k.frequency.setValueAtTime(135, now);
       k.frequency.exponentialRampToValueAtTime(42, now + 0.07);
-      kg.gain.setValueAtTime(0.13, now);
+      kg.gain.setValueAtTime(0.068, now);
       kg.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
       k.connect(kg); kg.connect(this.master);
       k.start(now); k.stop(now + 0.09);
@@ -1196,7 +1211,7 @@ export class LiminalAudio {
       const hp = this.ctx.createBiquadFilter();
       hp.type = "highpass"; hp.frequency.value = 1800;
       const sg = this.ctx.createGain();
-      sg.gain.setValueAtTime(0.065, now);
+      sg.gain.setValueAtTime(0.032, now);
       sg.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
       s.connect(hp); hp.connect(sg); sg.connect(this.master);
       s.start(now, Math.random() * 1.5, 0.08);
@@ -1206,7 +1221,7 @@ export class LiminalAudio {
       const hp = this.ctx.createBiquadFilter();
       hp.type = "highpass"; hp.frequency.value = 5200;
       const hg = this.ctx.createGain();
-      hg.gain.setValueAtTime(0.028, now);
+      hg.gain.setValueAtTime(0.015, now);
       hg.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
       hh.connect(hp); hp.connect(hg); hg.connect(this.master);
       hh.start(now, Math.random() * 1.5, 0.035);
@@ -1489,38 +1504,44 @@ export class LiminalAudio {
     this.lastStepAt = now;
 
     if (inWater) {
-      // Layered wet puddle splash + rising water bubble pop + tiled-room echoing splash tail!
+      // Rich layered water wading splash + liquid slosh + rising droplet pop + tiled-room echo!
       const src = this.ctx.createBufferSource();
       src.buffer = this.pinkBuf;
       const bp = this.ctx.createBiquadFilter();
       bp.type = "bandpass";
-      bp.frequency.setValueAtTime(1100 + Math.random() * 450, now);
-      bp.Q.value = 1.6;
+      bp.frequency.setValueAtTime(920 + Math.random() * 480, now);
+      bp.frequency.exponentialRampToValueAtTime(1950, now + 0.12);
+      bp.Q.value = 1.25;
       const ng = this.ctx.createGain();
-      ng.gain.setValueAtTime(0.115, now);
-      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      ng.gain.setValueAtTime(0.001, now);
+      ng.gain.linearRampToValueAtTime(0.19, now + 0.018);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
       src.connect(bp);
       bp.connect(ng);
       ng.connect(this.master);
       ng.connect(this.reverb);
       if (this.waterEchoBus) ng.connect(this.waterEchoBus);
       if (this.inSilo && this.siloEchoBus) ng.connect(this.siloEchoBus);
-      src.start(now, Math.random() * 2, 0.15);
+      src.start(now, Math.random() * 2, 0.22);
 
-      const pop = this.ctx.createOscillator();
-      const pg = this.ctx.createGain();
-      pop.type = "sine";
-      const bf = (340 + Math.random() * 190) * scalePitch;
-      pop.frequency.setValueAtTime(bf, now);
-      pop.frequency.exponentialRampToValueAtTime(bf * 2.0, now + 0.068);
-      pg.gain.setValueAtTime(0.055, now);
-      pg.gain.exponentialRampToValueAtTime(0.001, now + 0.078);
-      pop.connect(pg);
-      pg.connect(this.reverb);
-      if (this.waterEchoBus) pg.connect(this.waterEchoBus);
-      if (this.inSilo && this.siloEchoBus) pg.connect(this.siloEchoBus);
-      pop.start(now);
-      pop.stop(now + 0.082);
+      // Secondary water droplet slosh + bubble plink
+      for (let b = 0; b < 2; b++) {
+        const off = b * 0.055;
+        const pop = this.ctx.createOscillator();
+        const pg = this.ctx.createGain();
+        pop.type = "sine";
+        const bf = (310 + b * 140 + Math.random() * 160) * scalePitch;
+        pop.frequency.setValueAtTime(bf, now + off);
+        pop.frequency.exponentialRampToValueAtTime(bf * 2.15, now + off + 0.07);
+        pg.gain.setValueAtTime(b === 0 ? 0.075 : 0.045, now + off);
+        pg.gain.exponentialRampToValueAtTime(0.001, now + off + 0.085);
+        pop.connect(pg);
+        pg.connect(this.master);
+        pg.connect(this.reverb);
+        if (this.waterEchoBus) pg.connect(this.waterEchoBus);
+        pop.start(now + off);
+        pop.stop(now + off + 0.09);
+      }
     } else {
       // Tactile shoe-on-carpet / stone foley (soft brown-noise brush + muffled sole thud; echoes in Silo shafts!)
       const src = this.ctx.createBufferSource();
@@ -1923,30 +1944,52 @@ export class LiminalAudio {
   playPickup(isTape = false) {
     if (!this.started || this.muted) return;
     const now = this.ctx.currentTime;
+    // Music-theory complementary warm Rhodes / felt-celesta voicing (Dmin9 / Fmaj7 harmony matching the KH × BioShock soundtrack!)
     if (isTape) {
-      this._duckMusic(0.50, 0.52);
-      // Heroic 4-note John Williams Brass Fanfare + tactile VCR cassette KA-CHUNK!
-      this._playPunkBackroomsDrum("snare", now, 0.65);
-      const fanfare = [392.0, 587.33, 659.25, 783.99];
-      fanfare.forEach((f, idx) => {
-        this._playWilliamsBrass(f, now + idx * 0.072, idx === 3 ? 0.58 : 0.20, idx === 3 ? 0.11 : 0.085, 0.75);
+      this._duckMusic(0.74, 0.45);
+      // Warm lower-register D4 -> F4 -> A4 -> E5 (Dm9) lush felt-piano / celesta chime (zero loud horn!)
+      const notes = [293.66, 349.23, 440.0, 659.25];
+      notes.forEach((f, idx) => {
+        const t = now + idx * 0.068;
+        const o = this.ctx.createOscillator();
+        const o2 = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        o.type = "triangle";
+        o2.type = "sine";
+        o.frequency.setValueAtTime(f, t);
+        o2.frequency.setValueAtTime(f * 2, t);
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(1650, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(idx === 3 ? 0.085 : 0.062, t + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + (idx === 3 ? 0.68 : 0.34));
+        o.connect(lp); o2.connect(lp); lp.connect(g);
+        g.connect(this.master); g.connect(this.reverb);
+        o.start(t); o2.start(t);
+        o.stop(t + 0.72); o2.stop(t + 0.72);
       });
       return;
     }
-    // Crisp electric-guitar harmonic + brass sparkle for coins/items!
-    const notes = [440, 554.37, 659.25];
+    // Soft complementary warm Rhodes minor-9th dyad (A3 -> C4 -> E4 -> G4, gentle & pleasing!)
+    const notes = [220.0, 329.63, 392.0];
     notes.forEach((f, idx) => {
+      const t = now + idx * 0.042;
       const osc = this.ctx.createOscillator();
+      const lp = this.ctx.createBiquadFilter();
       const gain = this.ctx.createGain();
-      osc.type = idx === 0 ? "triangle" : "sine";
-      osc.frequency.setValueAtTime(f, now + idx * 0.05);
-      gain.gain.setValueAtTime(0.088, now + idx * 0.05);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.34);
-      osc.connect(gain);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(f, t);
+      lp.type = "lowpass";
+      lp.frequency.value = 1400;
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.056, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.28);
+      osc.connect(lp); lp.connect(gain);
       gain.connect(this.master);
       gain.connect(this.reverb);
-      osc.start(now + idx * 0.05);
-      osc.stop(now + idx * 0.05 + 0.36);
+      osc.start(t);
+      osc.stop(t + 0.30);
     });
   }
 
@@ -3370,30 +3413,34 @@ export class LiminalAudio {
   }
 
   playVoiceBlip(speaker = "hazmat") {
-    // Undertale/Deltarune per-character typewriter voice synth!
+    // Expressive, clearly audible per-character Undertale/Animal-Crossing style voice blips!
     if (!this.started || this.muted || !this.ctx || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
     const profiles = {
-      broadcaster: { type: "sawtooth", base: 148, jitter: 36, gain: 0.048, dur: 0.048, slide: -22 },
-      milo:        { type: "square",   base: 420, jitter: 42, gain: 0.032, dur: 0.036, slide: 18 },
-      poodle:      { type: "sine",     base: 760, jitter: 90, gain: 0.046, dur: 0.032, slide: 80 },
-      gary:        { type: "triangle", base: 195, jitter: 22, gain: 0.056, dur: 0.042, slide: -10 },
-      tape:        { type: "triangle", base: 510, jitter: 25, gain: 0.038, dur: 0.028, slide: 0 },
-      bacteria:    { type: "sawtooth", base: 112, jitter: 34, gain: 0.045, dur: 0.052, slide: -18 },
-      eva01:       { type: "square",   base: 580, jitter: 45, gain: 0.028, dur: 0.034, slide: 24 },
-      hazmat:      { type: "triangle", base: 340, jitter: 28, gain: 0.048, dur: 0.035, slide: 0 },
+      broadcaster: { type: "sawtooth", base: 162, jitter: 36, gain: 0.088, dur: 0.052, slide: -24, lp: 1100 },
+      milo:        { type: "triangle", base: 410, jitter: 52, gain: 0.095, dur: 0.042, slide: 22,  lp: 2200 },
+      poodle:      { type: "sine",     base: 720, jitter: 95, gain: 0.085, dur: 0.036, slide: 90,  lp: 2600 },
+      gary:        { type: "sawtooth", base: 205, jitter: 26, gain: 0.098, dur: 0.052, slide: -14, lp: 780  },
+      tape:        { type: "triangle", base: 480, jitter: 28, gain: 0.072, dur: 0.032, slide: 0,   lp: 1800 },
+      bacteria:    { type: "sawtooth", base: 108, jitter: 34, gain: 0.085, dur: 0.058, slide: -20, lp: 650  },
+      eva01:       { type: "square",   base: 540, jitter: 45, gain: 0.048, dur: 0.034, slide: 24,  lp: 1900 },
+      hazmat:      { type: "triangle", base: 330, jitter: 32, gain: 0.082, dur: 0.038, slide: 6,   lp: 1600 },
     };
     const p = profiles[speaker] || profiles.hazmat;
     const o = this.ctx.createOscillator();
+    const lp = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
     o.type = p.type;
     const f = p.base + (Math.random() - 0.5) * p.jitter;
     o.frequency.setValueAtTime(f, now);
-    if (p.slide) o.frequency.linearRampToValueAtTime(Math.max(60, f + p.slide), now + p.dur);
-    g.gain.setValueAtTime(p.gain, now);
+    if (p.slide) o.frequency.linearRampToValueAtTime(Math.max(65, f + p.slide), now + p.dur);
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(p.lp || 1600, now);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(p.gain, now + 0.006);
     g.gain.exponentialRampToValueAtTime(0.001, now + p.dur);
-    o.connect(g); g.connect(this.master);
-    o.start(now); o.stop(now + p.dur + 0.006);
+    o.connect(lp); lp.connect(g); g.connect(this.master);
+    o.start(now); o.stop(now + p.dur + 0.008);
   }
 
   playSignalHijack() {
@@ -3864,26 +3911,246 @@ export class LiminalAudio {
   playRoomClearFanfare() {
     if (!this.started || this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
-    this._duckMusic(0.52, 0.48);
-    // Triumphant 4-note Grimy John Williams Punk Victory Fanfare!
-    this._playPunkBackroomsDrum("timpani", now, 1.1);
-    this._playPunkPowerChord(110.0, now + 0.19, 0.42, 0.10, false);
-    [440.0, 523.25, 659.25, 880.0].forEach((hz, idx) => {
-      this._playWilliamsBrass(hz, now + idx * 0.068, idx === 3 ? 0.52 : 0.16, idx === 3 ? 0.11 : 0.085, 0.78);
+    this._duckMusic(0.72, 0.42);
+    // Warm lower-register complementary Rhodes/celesta cadence (D3-A3-E4-F4, zero honking brass!)
+    [293.66, 349.23, 440.0, 523.25].forEach((hz, idx) => {
+      const t = now + idx * 0.068;
+      const o = this.ctx.createOscillator();
+      const lp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(hz, t);
+      lp.type = "lowpass"; lp.frequency.value = 1500;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(idx === 3 ? 0.08 : 0.055, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + (idx === 3 ? 0.56 : 0.26));
+      o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(t); o.stop(t + 0.60);
     });
   }
 
   playPrimeTimeHype() {
     if (!this.started || this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
-    this._duckMusic(0.48, 0.55);
-    // Explosive IMPERIAL-PUNK OVERDRIVE Brass & Fuzz Power-Chord Blast!
-    this._playPunkBackroomsDrum("timpani", now, 1.3);
-    this._playPunkBackroomsDrum("snare", now + 0.06, 1.2);
-    this._playPunkPowerChord(130.81, now, 0.55, 0.12, false);
-    [261.63, 392.0, 523.25, 659.25, 783.99].forEach((hz, idx) => {
-      this._playWilliamsBrass(hz, now + idx * 0.04, 0.58, 0.09, 0.92);
+    this._duckMusic(0.68, 0.45);
+    // Warm resonant lower-register synth-bell swell (no harsh honking horns!)
+    [220.0, 293.66, 329.63, 440.0].forEach((hz, idx) => {
+      const t = now + idx * 0.05;
+      const o = this.ctx.createOscillator();
+      const lp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(hz, t);
+      lp.type = "lowpass"; lp.frequency.value = 1650;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.068, t + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + 0.52);
+      o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.reverb);
+      o.start(t); o.stop(t + 0.55);
     });
+  }
+
+  setExitTvStatic(level = 0) {
+    // Authentic louder white-noise CRT TV snow hiss while inside an Exit TV room with missing tapes!
+    if (!this.started || !this.ctx || !this.tvStaticGain) return;
+    const now = this.ctx.currentTime;
+    const target = this.muted ? 0.0001 : Math.max(0.0001, Math.min(0.14, level * 0.13));
+    this.tvStaticGain.gain.setTargetAtTime(target, now, 0.14);
+  }
+
+  playVentClang() {
+    // Deep, hollow echoing sheet-metal vent crawl clang (replaces high-pitched squeak!)
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastStepAt < 0.24) return;
+    this.lastStepAt = now;
+    const base = 112 + Math.random() * 26;
+    [base, base * 1.62, base * 2.38].forEach((hz, i) => {
+      const o = this.ctx.createOscillator();
+      const lp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      o.type = i === 0 ? "triangle" : "sine";
+      o.frequency.setValueAtTime(hz, now);
+      o.frequency.exponentialRampToValueAtTime(hz * 0.78, now + 0.16);
+      lp.type = "lowpass"; lp.frequency.value = 480;
+      g.gain.setValueAtTime(i === 0 ? 0.14 : 0.055 / i, now);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.22);
+      o.connect(lp); lp.connect(g);
+      g.connect(this.master); g.connect(this.reverb);
+      if (this.siloEchoBus) g.connect(this.siloEchoBus);
+      o.start(now); o.stop(now + 0.24);
+    });
+    if (this.brownBuf) {
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.brownBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass"; bp.frequency.value = 210; bp.Q.value = 1.4;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.15, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      s.connect(bp); bp.connect(ng); ng.connect(this.master);
+      if (this.siloEchoBus) ng.connect(this.siloEchoBus);
+      s.start(now, Math.random() * 1.5, 0.13);
+    }
+  }
+
+  playElectricShock() {
+    // Visceral crackling high-voltage electric zap when hitting a live vent conduit!
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // 60Hz sawtooth buzz + high-voltage crackling noise bursts
+    const bz = this.ctx.createOscillator();
+    const bzg = this.ctx.createGain();
+    bz.type = "sawtooth";
+    bz.frequency.setValueAtTime(120, now);
+    bz.frequency.setValueAtTime(180, now + 0.06);
+    bz.frequency.setValueAtTime(95, now + 0.14);
+    bzg.gain.setValueAtTime(0.16, now);
+    bzg.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    bz.connect(bzg); bzg.connect(this.master);
+    bz.start(now); bz.stop(now + 0.36);
+
+    if (this.pinkBuf) {
+      for (let k = 0; k < 4; k++) {
+        const off = k * 0.055;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.pinkBuf;
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = "bandpass"; hp.frequency.value = 2800 + k * 550; hp.Q.value = 2.4;
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.20, now + off);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + off + 0.048);
+        src.connect(hp); hp.connect(ng); ng.connect(this.master); ng.connect(this.reverb);
+        src.start(now + off, Math.random() * 1.5, 0.055);
+      }
+    }
+  }
+
+  playTrafficHorn() {
+    // Authentic dual-tone 1994 highway traffic horn (F4 + A4 car/truck double honk for Route 399!)
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    [0, 0.24].forEach((off, idx) => {
+      const dur = idx === 0 ? 0.17 : 0.34;
+      [349.23, 440.0].forEach((hz) => {
+        const o = this.ctx.createOscillator();
+        const bp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(hz, now + off);
+        o.frequency.linearRampToValueAtTime(hz * 0.985, now + off + dur);
+        bp.type = "bandpass"; bp.frequency.value = 920; bp.Q.value = 1.6;
+        g.gain.setValueAtTime(0.001, now + off);
+        g.gain.linearRampToValueAtTime(0.095, now + off + 0.015);
+        g.gain.setValueAtTime(0.082, now + off + dur * 0.72);
+        g.gain.exponentialRampToValueAtTime(0.001, now + off + dur);
+        o.connect(bp); bp.connect(g); g.connect(this.master); g.connect(this.reverb);
+        o.start(now + off); o.stop(now + off + dur + 0.02);
+      });
+    });
+  }
+
+  playSaveChime() {
+    // Kingdom Hearts-inspired shimmering crystal Save Point chime (ascending Cmaj9 harp/celesta glissando + airy glass sparkle!)
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    this._duckMusic(0.65, 1.0);
+    const gliss = [523.25, 659.25, 783.99, 987.77, 1174.66, 1318.51, 1567.98, 2093.0];
+    gliss.forEach((hz, i) => {
+      const t = now + i * 0.062;
+      const o = this.ctx.createOscillator();
+      const o2 = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sine";
+      o2.type = "triangle";
+      o.frequency.setValueAtTime(hz, t);
+      o2.frequency.setValueAtTime(hz * 2, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(i === gliss.length - 1 ? 0.095 : 0.068, t + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.0006, t + (i === gliss.length - 1 ? 1.35 : 0.72));
+      o.connect(g);
+      const g2 = this.ctx.createGain(); g2.gain.value = 0.25;
+      o2.connect(g2); g2.connect(g);
+      g.connect(this.master); g.connect(this.reverb);
+      o.start(t); o2.start(t);
+      o.stop(t + 1.4); o2.stop(t + 1.4);
+    });
+  }
+
+  playRufflesMotif() {
+    // Original enchanting Ruffles character leitmotif (celesta + warm pizzicato, magical & tender — Hedwig's Theme spirit, 100% original!)
+    if (!this.started || this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    this._duckMusic(0.45, 2.6);
+    // Delicate waltz-time motif in G major / E minor: B4 -> E5 -> G5 -> F#5 -> E5 -> B5 -> A5 -> G5 -> F#5 -> G5!
+    const seq = [
+      [493.88, 0.00, 0.28], [659.25, 0.24, 0.38], [783.99, 0.56, 0.22],
+      [739.99, 0.76, 0.34], [659.25, 1.04, 0.42], [987.77, 1.38, 0.36],
+      [880.00, 1.70, 0.34], [783.99, 2.00, 0.55], [739.99, 2.34, 0.26],
+      [783.99, 2.56, 0.95],
+    ];
+    seq.forEach(([hz, off, dur], idx) => {
+      const t = now + off;
+      const o = this.ctx.createOscillator();
+      const ov = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sine";
+      ov.type = "triangle";
+      o.frequency.setValueAtTime(hz, t);
+      ov.frequency.setValueAtTime(hz * 2, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(idx === seq.length - 1 ? 0.092 : 0.072, t + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.0007, t + dur);
+      o.connect(g);
+      const ovg = this.ctx.createGain(); ovg.gain.value = 0.22;
+      ov.connect(ovg); ovg.connect(g);
+      g.connect(this.master); g.connect(this.reverb);
+      o.start(t); ov.start(t);
+      o.stop(t + dur + 0.05); ov.stop(t + dur + 0.05);
+    });
+  }
+
+  playTremorsRumble() {
+    // Deep subterranean Graboid earth-rumble!
+    if (!this.started || this.muted || !this.ctx || !this.brownBuf) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.brownBuf;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = "lowpass"; lp.frequency.setValueAtTime(115, now);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.24, now + 0.14);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+    src.connect(lp); lp.connect(g); g.connect(this.master);
+    src.start(now, Math.random() * 1.2, 0.75);
+  }
+
+  playBombExplosion() {
+    // Huge movie-grade Tremors dynamite blast!
+    if (!this.started || this.muted || !this.ctx || !this.brownBuf) return;
+    const now = this.ctx.currentTime;
+    this._duckMusic(0.35, 1.2);
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.brownBuf;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = "lowpass"; lp.frequency.setValueAtTime(620, now);
+    lp.frequency.exponentialRampToValueAtTime(65, now + 1.1);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.38, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
+    src.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.reverb);
+    src.start(now, 0.1, 1.3);
+
+    const sub = this.ctx.createOscillator();
+    const sg = this.ctx.createGain();
+    sub.type = "sine";
+    sub.frequency.setValueAtTime(95, now);
+    sub.frequency.exponentialRampToValueAtTime(24, now + 0.65);
+    sg.gain.setValueAtTime(0.32, now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+    sub.connect(sg); sg.connect(this.master);
+    sub.start(now); sub.stop(now + 0.72);
   }
 
   playDistantThunder() {

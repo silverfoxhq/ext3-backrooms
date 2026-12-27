@@ -58,13 +58,13 @@ export const SPEAKER_META = {
     theme: "tape",
     accent: "#ffe674",
   },
-  fatGuy: { name: "BRIGHT OAKS NEIGHBOR", badge: "● CUL-DE-SAC", theme: "milo", accent: "#ff9e68" },
+  fatGuy: { name: "BRIGHTON OAKS NEIGHBOR", badge: "● CUL-DE-SAC", theme: "milo", accent: "#ff9e68" },
   fireBoy: { name: "HOODIE KID", badge: "● DUEL", theme: "tape", accent: "#6cb8ff" },
   bear: { name: "PET BEAR", badge: "● TOOT", theme: "gary", accent: "#92ff68" },
   streakGuy: { name: "WHITE-STREAK GUY", badge: "● CHILL", theme: "tape", accent: "#78d2ff" },
   blondGuy: { name: "BUBBA", badge: "● ALERT", theme: "gary", accent: "#ffe868" },
   goldenDog: { name: "GOLDEN RETRIEVER", badge: "♥ WOOF", theme: "poodle", accent: "#ffd468" },
-  brightoaks: { name: "BRIGHT OAKS BLVD", badge: "● 1994", theme: "milo", accent: "#74ff9e" },
+  brightoaks: { name: "BRIGHTON OAKS BLVD", badge: "● 1994", theme: "milo", accent: "#74ff9e" },
   bacteria: { name: "THE BACTERIA", badge: "⚠ STATIC", theme: "broadcaster", accent: "#ff3e28" },
   mimic: { name: "THE MIMIC", badge: "⚠ WARP", theme: "broadcaster", accent: "#ffaa28" },
   partyhost: { name: "PARTYGOER =)", badge: "⚠ FUN", theme: "broadcaster", accent: "#ffe048" },
@@ -76,7 +76,7 @@ export const SPEAKER_META = {
 // Named Stolen Memory VHS Tapes per floor — razor-sharp, atmospheric, unforgettable!
 export const FLOOR_TAPE_LORE = {
   0: [
-    { title: "BRIGHT OAKS (NOV '94)", snippet: "Five empty bikes circling a quiet cul-de-sac at dusk. Then the garage CRT blooms {cyan}electric cobalt{/} and drinks the cameraman whole." },
+    { title: "BRIGHTON OAKS (NOV '94)", snippet: "Five empty bikes circling a quiet cul-de-sac at dusk. Then the garage CRT blooms {cyan}electric cobalt{/} and drinks Milo and Ruffles whole." },
     { title: "MILO'S WALKMAN MIX", snippet: "Blue Sharpie chewed into the label: {gold}\"IF YOU FOLLOWED ME IN—DO NOT SHAKE HANDS WITH THE TELEVISION.\"{/}" },
     { title: "LOBBY SIGNAL KEY", snippet: "Warm cassette casing, faintly vibrating like a live throat. {gold}Three reels{/} in the Exit TV will pry this ceiling apart." },
   ],
@@ -184,34 +184,39 @@ export function getBroadcasterIntroScene() {
   ];
 }
 
-// Fired when you rescue Ruffles on Floor 03!
+// Fired when you open the shaking cardboard box and rescue Ruffles on Floor 03!
 export function getBiscuitRescueScene() {
   return [
     {
       speaker: "poodle",
       mood: "happy",
-      text: "Eleven pounds of curly chocolate-and-white lightning slams into your shins! His little red star tag jingles: {pink}'RUFFLES — IF LOST, CALL MILO.'{/}",
+      text: "The cardboard flaps burst open—and eleven pounds of curly chocolate-and-white lightning vaults straight into your yellow parka! His red star collar tag catches your flashlight: {pink}'RUFFLES — CALL MILO.'{/}",
     },
     {
       speaker: "poodle",
       mood: "happy",
-      text: "{wave}*YIP! YIP!*{/} Zero fear, maximum audacity—and his nose locks straight onto your treat pocket. Tap {gold}[T]{/} anytime for {cyan}Poodle Light + Zoomies{/}.",
+      text: "Taped inside the box lid is a torn note in Milo's handwriting: {gold}\"Hid Ruffles here when the lights blew. If you're reading this—THANK GOD. Keep him close. I'm heading up to Floor 04.\"{/}",
+    },
+    {
+      speaker: "poodle",
+      mood: "happy",
+      text: "{wave}*RUFF! RUFF!*{/} Ruffles circles your boots twice, ears perked! {cyan}Tap directly on Ruffles{/} anytime to pet him (or scoop him up if the ground shakes!), and press {gold}[T]{/} for {cyan}Poodle Light + Zoomies{/}.",
     },
     {
       speaker: "broadcaster",
       mood: "sinister",
       tear: 0.65,
-      text: "Oh, {gold}precious{/}! We just jumped six Nielsen points! Don't get misty-eyed, kiddo—Milo's pacing the rain up on {cyan}Floor 04{/}.",
+      text: "Aww—man's best friend, boxed up like leftovers! Your buddy {gold}Milo{/} barely slipped out of here in one piece. Follow the dog up to {cyan}Floor 04{/}—just watch your step on the sand.",
       choices: [
         {
           id: "promise_biscuit",
-          label: "1. Scratch his curls: \"C'mon, Ruffles. Let's bring Milo home.\"",
+          label: "1. Scratch behind Ruffles's ears: \"Let's go get Milo, buddy.\"",
           tag: "+DEFIANCE • +2 TREATS",
           effect: "promise_biscuit",
         },
         {
           id: "track_scent",
-          label: "2. Let Ruffles sniff under the loose floor grates.",
+          label: "2. Let Ruffles sniff Milo's flannel scrap inside the box.",
           tag: "+SYNC • +4¢ +8★",
           effect: "track_scent",
         },
@@ -220,48 +225,48 @@ export function getBiscuitRescueScene() {
   ];
 }
 
-// Fired when you find MILO ALIVE at his Signal Camp on Floor 04!
+// Fired when you find YOUR BEST FRIEND MILO alive at his Signal Camp on Floor 04!
 export function getMiloReunionScene(hasBiscuit, defiance = 0) {
   return [
     {
       speaker: "milo",
       mood: "shocked",
-      text: "{shake}WHOA—EYES! LOWER THE BEAM—IT'S ME! MILO!{/}\nYou actually crawled into a haunted cathode-ray tube after me?! You're insane. I owe you a pizza.",
+      text: "{shake}WHOA—EYES! LOWER THE FLASHLIGHT—IT'S ME! MILO!{/}\nWait... YOU actually threw on your yellow rain parka and jumped into my haunted TV after me?! You're out of your mind. I owe you ten pizzas.",
     },
     {
       speaker: "milo",
       mood: "happy",
       text: hasBiscuit
-        ? "{pink}RUFFLES!!{/} Oh man—look at his little red star tag, he's totally fine!! Little curly menace had more nerve than both of us!"
-        : "Wait—did you cross paths with Ruffles on Floor 03?! Curly chocolate-and-white poodle, red star tag, thinks he's a Rottweiler...",
+        ? "{pink}RUFFLES!!{/} You found the box I hid him in!! Oh man, look at his little red star tag—he's wagging so hard he's gonna lift off!"
+        : "Wait—did you see a shaking cardboard box on Floor 03?! I had to hide Ruffles inside before the monsters cornered the breaker hall...",
     },
     {
       speaker: "milo",
       mood: "normal",
-      text: "Listen—I figured out what this place is. Every floor is a dubbed 1994 home video. {red}CH-00{/} doesn't want us dead. It wants us syndicating forever so nobody ever switches it off.",
+      text: "Listen—I figured out what this place is. Every floor is a dubbed 1994 home video. {red}CH-00{/} doesn't want us dead. It wants us trapped on syndication forever so nobody ever switches it off.",
     },
     {
       speaker: "milo",
       mood: "normal",
       text: defiance > 0
-        ? "Caught you mouthing off to {red}The Broadcaster{/} on the intercom. Nearly choked on my Almond Water. Smash the {gold}Master Deck on Floor 20{/} and we break the tape—starting at the {cyan}Floor 05 Hotel{/}."
-        : "Smash the {gold}Master Deck on Floor 20{/} and every stolen memory ejects at once—us, Ruffles, even Gary. Meet me at the {cyan}Floor 05 Exit TV{/}.",
+        ? "Caught you mouthing off to {red}The Broadcaster{/} on the intercom. Nearly choked on my Almond Water. Smash the {gold}Master Deck on Floor 20{/} and we break the tape—meet me past this desert on {cyan}Floor 05{/}."
+        : "Smash the {gold}Master Deck on Floor 20{/} and every stolen memory ejects at once—you, me, Ruffles, even Gary. Meet me at the {cyan}Floor 05 Exit TV{/}.",
       choices: [
         {
           id: "milo_truth",
-          label: "1. \"Why Bright Oaks? Why our street?\"",
+          label: "1. \"Why Brighton Oaks? Why our street?\"",
           tag: "LORE + FULL HEAL",
           effect: "milo_truth",
         },
         {
           id: "milo_gear",
-          label: "2. \"What've you got for the Terror Hotel?\"",
+          label: "2. \"What've you got for the next floor?\"",
           tag: "+6¢ • +12★ • +2 TREATS",
           effect: "milo_gear",
         },
         {
           id: "milo_promise",
-          label: "3. \"Stay on my shoulder. Nobody gets left in reruns.\"",
+          label: "3. \"Stay on my shoulder, Milo. Nobody gets left in reruns.\"",
           tag: "+DEFIANCE • +1 MAX HEART",
           effect: "milo_promise",
         },
@@ -482,7 +487,7 @@ export function getFloorDescent(completedLevel, storyFlags = {}) {
       heading: defiant ? "SIGNAL DEFIED — WELCOME HOME (1994)" : "TAPE EJECTED — CHANNEL EXT3 OFF",
       speaker: "milo",
       text: defiant
-        ? "You rip the True Core cassette straight out of Channel EXT3 with both hands! Warm, dry living-room shag greets your sneakers. Milo laughs till he coughs while Ruffles claims the whole couch—and past the glass, Bright Oaks Blvd glows quiet and real at dusk."
+        ? "You rip the True Core cassette straight out of Channel EXT3 with both hands! Warm, dry living-room shag greets your sneakers. Milo laughs till he coughs while Ruffles claims the whole couch—and past the glass, Brighton Oaks Blvd glows quiet and real at dusk."
         : "The 99th reel coasts gently to a click. Every stolen evening settles back onto its shelf. Milo, Gary, and Ruffles step out into a cool November twilight in 1994—and the living-room Trinitron finally goes dark.",
       nextHook: "THANK YOU FOR PLAYING BACKROOMED ★",
     };
@@ -513,7 +518,7 @@ export const ARCHIVE_TRANSITIONS = [
   "VHS TRACK 09 [ECHOING DRIP]: \"Wet Post-it wedged in a stalagmite: 'GARY'S GOT A JAMMER ON FLOOR 10. KEEP WALKING.'\"",
   "VHS TRACK 10 [PORCH LIGHTS]: \"Every porch light on Floor 09 clicks on the second you blink. Keep your shoulders square toward the wheat field.\"",
   "VHS TRACK 11 [HALFWAY BREACH]: \"Gary shorted the Harvest Repeater! The tracking bar just went gold—CH-00's voice is finally shaking.\"",
-  "VHS TRACK 12 [ROOFTOP PAYPHONE]: \"Payphones down here still ring 1994. Marco's Pizza is STILL circling Bright Oaks looking for House #4.\"",
+  "VHS TRACK 12 [ROOFTOP PAYPHONE]: \"Payphones down here still ring 1994. Marco's Pizza is STILL circling Brighton Oaks looking for House #4.\"",
   "VHS TRACK 13 [BLEACHED ROOM]: \"Floor 12 tried to scrub our colors clean like an erased rental. Good thing yellow hazmat refuses to shut up.\"",
   "VHS TRACK 14 [HALLWAY 13B]: \"Milo's whisper bleeding off the intercom: 'Whole rack's rattling up here! Six floors to the Master Deck!'\"",
   "VHS TRACK 15 [TAPE SPLICE]: \"Your suit's Chrono Coil is locked to the VCR clock. CH-00's late-night patter is starting to skip.\"",
@@ -531,7 +536,7 @@ export const TERMINAL_LOGS = [
   "* HALLWAY CONDUCT: No running. No yelling. No bowling swivel chairs into interdimensional stalkers.\n  (You plan to violate all three before lunch.)",
   "* POST-IT ON GLASS:\n  \"Flashlight straight into their eyes. Whatever lives in the static hates a clean beam.\"",
   "* FACILITIES MEMO #41: Whoever dropped a squeaky rubber duck in Corridor B—\n  leave it. Even the Bacteria stops mid-sprint to stare at it.",
-  "* MILO'S LOG #02: I tried dubbing our home movie of {gold}Bright Oaks Blvd{/} onto Tape 00.\n  CH-00 swallowed the whole cul-de-sac, five bicycles, and a very rude bear.",
+  "* MILO'S LOG #02: I tried dubbing our home movie of {gold}Brighton Oaks Blvd{/} onto Tape 00.\n  CH-00 swallowed the whole cul-de-sac, five bicycles, and a very rude bear.",
   "* CLIPBOARD ENTRY: \"Inspected carpet. Still wet.\n  Still smells like a middle-school library that flooded in 1989.\"",
   "* ALMOND-MATIC DECAL: \"Accepts Brass Tokens. Dispenses chilled fizz,\n  tactical waterfowl, and unlicensed VHS mods that void your warranty.\"",
   "* SHARPIE ON DRYWALL:\n  \"Can't reach the high Silo catwalk? Grab Gary's {gold}Spring Boots{/} off Floor 01.\"",
@@ -540,7 +545,7 @@ export const TERMINAL_LOGS = [
   "* PEELING MASKING TAPE:\n  \"Ignore voices calling from the next doorway. The Mimic collects sentences like stray change.\"",
   "* MILO'S LOG #03: \"Sweep your flashlight over blank floor tiles.\n  I chalked invisible {cyan}UV switches{/} all over these rooms—hold the beam till they sing.\"",
   "* TICKET STUB: \"Cash pink ★ Tickets in the Pause or Title Shop.\n  Permanent gear survives every tape wipe.\"",
-  "* FOLDED NOTE (BRIGHT OAKS): \"Heard 8-bit synth leaking through a wall off Bright Oaks.\n  Cracked the door, met a 6-foot Evangelion standee, quietly shut it again.\"",
+  "* FOLDED NOTE (BRIGHTON OAKS): \"Heard 8-bit synth leaking through a wall off Brighton Oaks.\n  Cracked the door, met a 6-foot Evangelion standee, quietly shut it again.\"",
   "* PAYPHONE STICKER: \"If a rotary phone is ringing down here, ALWAYS pick up.\n  Half the time 1994 drops quarters straight into the coin return.\"",
   "* MILO'S LOG #04: \"Floors 05, 10, 15, and 20 trip a {red}Broadcaster Lockdown{/}.\n  Don't turtle—keep moving, pulse everything, and outlast the red timer.\"",
   "* DAMP RECIPE CARD: \"Almond Water: 80% cool nostalgia, 15% municipal mystery,\n  5% whatever keeps your head straight under buzzing tubes.\"",

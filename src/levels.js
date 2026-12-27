@@ -35,8 +35,9 @@ export const LEVEL_RULES = {
   MEMORY_SCALE: { id: "scale", label: "RULE: CHILDHOOD SCALE", desc: "Whimsical size-shift prisms & plush secrets abound" },
   NEON_OVERDRIVE: { id: "neon", label: "RULE: ARCADE FEVER", desc: "80s blacklight cabinets boost movement & VHS shimmer" },
   SIGNAL_COLLAPSE: { id: "collapse", label: "RULE: TAPE ROT", desc: "Chromatic static bends perspective near the finale" },
-  // 11 Custom Reference Level Rules (LV04–LV14)
-  BUDDY_WATERPARK: { id: "buddy_waterpark", label: "RULE: DO NOT GO ALONE", desc: "Stay near Ruffles or pink polka-dot pool rings—drifting alone spikes dread!" },
+  // LV04 Tremors Parody + 11 Custom Reference Level Rules (LV05–LV15)
+  TREMORS_GULCH: { id: "tremors_gulch", label: "RULE: FLOOR IS LAVA // GRABOIDS", desc: "Sand vibrations summon burrowing Graboids! Hop on boulders, pick up scared Ruffles & bomb the Exit Nest (3 TNT)!" },
+  BUDDY_WATERPARK: { id: "buddy_waterpark", label: "RULE: DO NOT GO ALONE", desc: "Stay near Ruffles or floating pink pool tubes—bump tubes to send them gliding faster!" },
   INDOOR_LAWN: { id: "indoor_lawn", label: "RULE: LIVING TURF STEALTH", desc: "Tall indoor grass hides you from monsters; ceiling skylights recharge your beam!" },
   SKY_CROSSWIND: { id: "sky_crosswind", label: "RULE: SKYLINE CROSSWIND", desc: "Howling fog gales sweep the unguarded ledge—use pillars or blow monsters off!" },
   DEAD_MALL_2AM: { id: "dead_mall", label: "RULE: 2AM ESCALATOR ATRIUM", desc: "Ride motorized escalator lanes & pulse silver disco orbs for 360° prism blinds!" },
@@ -75,7 +76,7 @@ const ICONIC_LEVELS = {
     paletteOverride: {
       outerBg: "#0d0f14", wallTop: "#6f7782", wallFace: "#4c535e", wallTrim: "#d6a438", wallDark: "#242830",
       floorA: "#8a9099", floorB: "#767c86", floorC: "#9da3ac", grout: "rgba(26,30,38,0.34)",
-      ambient: "rgba(195, 214, 232, 0.08)", furnitureStyle: "crate",
+      ambient: "rgba(195, 214, 232, 0.08)", furnitureStyle: "train_bench",
     },
     whisper: "FLOOR 01 // HABITABLE ZONE\nConcrete storage bays. Rumor says Gary left his Spring Boots in here.",
   },
@@ -113,6 +114,22 @@ const ICONIC_LEVELS = {
     whisper: "FLOOR 03 // ELECTRICAL STATION\nCheckpoint saved! High voltage charges your light faster. Someone's whimpering nearby...",
   },
   4: {
+    name: "PERFECTION VALLEY",
+    theme: THEME_FAMILIES.MEADOW,
+    rule: LEVEL_RULES.TREMORS_GULCH,
+    whimsy: "dust_motes",
+    layoutArchetype: "suburb_lanes",
+    siloStyle: "warehouse_racks",
+    siloLayout: "zigzag_racks",
+    entities: ["hound", "skitter", "wretch"],
+    paletteOverride: {
+      outerBg: "#1b120a", wallTop: "#c88d58", wallFace: "#945f36", wallTrim: "#e8b468", wallDark: "#3a2212",
+      floorA: "#cfa068", floorB: "#be8f58", floorC: "#dcb27c", grout: "rgba(84,48,22,0.22)",
+      doorGlow: "#ffaa48", ambient: "rgba(255, 198, 128, 0.10)", furnitureStyle: "boulder",
+    },
+    whisper: "FLOOR 04 // PERFECTION VALLEY\nThe desert sand listens! Hop across boulders, pick up scared Ruffles when Graboids rumble, & grab 3 Dynamite Bundles to blow open the Exit Nest!",
+  },
+  5: {
     name: "DO NOT GO ALONE",
     theme: THEME_FAMILIES.POOLROOMS,
     rule: LEVEL_RULES.BUDDY_WATERPARK,
@@ -124,11 +141,11 @@ const ICONIC_LEVELS = {
     paletteOverride: {
       outerBg: "#0a1212", wallTop: "#b8ad8e", wallFace: "#7b8a88", wallTrim: "#5282aa", wallDark: "#243436",
       floorA: "#4c7f7c", floorB: "#447372", floorC: "#5c928e", grout: "rgba(18,42,44,0.34)",
-      doorGlow: "#ff9cc4", ambient: "rgba(130, 212, 198, 0.10)", furnitureStyle: "crate",
+      doorGlow: "#ff9cc4", ambient: "rgba(130, 212, 198, 0.10)", furnitureStyle: "pool_lounger",
     },
-    whisper: "FLOOR 04 // DO NOT GO ALONE\nRed Japanese lettering on the waterpark pillar warns against walking solo. Stay near Ruffles & the pink pool rings!",
+    whisper: "FLOOR 05 // DO NOT GO ALONE\nRed Japanese lettering on the waterpark pillar warns against walking solo. Stay near Ruffles & bump the lazy-river pink pool tubes!",
   },
-  5: {
+  6: {
     name: "OVERGROWN ATRIUM",
     theme: THEME_FAMILIES.OFFICE,
     rule: LEVEL_RULES.INDOOR_LAWN,
@@ -140,11 +157,11 @@ const ICONIC_LEVELS = {
     paletteOverride: {
       outerBg: "#0d120c", wallTop: "#cfd4c8", wallFace: "#9ea698", wallTrim: "#eef4e4", wallDark: "#384236",
       floorA: "#7c7e74", floorB: "#73766c", floorC: "#487c2e", grout: "rgba(32,38,30,0.22)",
-      doorGlow: "#d8ffb8", ambient: "rgba(174, 218, 152, 0.09)", furnitureStyle: "desk",
+      doorGlow: "#d8ffb8", ambient: "rgba(174, 218, 152, 0.09)", furnitureStyle: "train_bench",
     },
-    whisper: "FLOOR 05 // OVERGROWN ATRIUM\nLush emerald grass carpeting a stark white gallery. Crouch in tall turf to hide—stand under ceiling skylights to recharge!",
+    whisper: "FLOOR 06 // OVERGROWN ATRIUM\nLush emerald grass carpeting a stark white gallery. Crouch in tall turf to hide—stand under ceiling skylights to recharge!",
   },
-  6: {
+  7: {
     name: "CLOUD TERRACE",
     theme: THEME_FAMILIES.HOTEL,
     rule: LEVEL_RULES.SKY_CROSSWIND,
@@ -158,9 +175,9 @@ const ICONIC_LEVELS = {
       floorA: "#7fa438", floorB: "#d46428", floorC: "#4e3468", grout: "rgba(18,14,24,0.28)",
       doorGlow: "#b8dcff", ambient: "rgba(148, 186, 232, 0.11)",
     },
-    whisper: "FLOOR 06 // CLOUD TERRACE\nStriped hotel carpet opening straight onto a high-altitude fog drop. Duck behind pillars when the skyline crosswind howls!",
+    whisper: "FLOOR 07 // CLOUD TERRACE\nStriped hotel carpet opening straight onto a high-altitude fog drop. Duck behind pillars when the skyline crosswind howls!",
   },
-  7: {
+  8: {
     name: "DEAD MALL // 2AM",
     theme: THEME_FAMILIES.MOONLIT,
     rule: LEVEL_RULES.DEAD_MALL_2AM,
@@ -174,9 +191,9 @@ const ICONIC_LEVELS = {
       floorA: "#8e9694", floorB: "#2b3844", floorC: "#7a8584", grout: "rgba(120,206,248,0.20)",
       doorGlow: "#9ee8ff", ambient: "rgba(74, 156, 218, 0.11)",
     },
-    whisper: "FLOOR 07 // DEAD MALL // 2AM\nMidnight beneath a blue glass dome. Ride the motorized escalators and Pulse silver disco orbs to blind the dark!",
+    whisper: "FLOOR 08 // DEAD MALL // 2AM\nMidnight beneath a blue glass dome. Ride the motorized escalators and Pulse silver disco orbs to blind the dark!",
   },
-  8: {
+  9: {
     name: "MIST WAVE POOL",
     theme: THEME_FAMILIES.POOLROOMS,
     rule: LEVEL_RULES.MIST_WAVEPOOL,
@@ -188,11 +205,11 @@ const ICONIC_LEVELS = {
     paletteOverride: {
       outerBg: "#0d1418", wallTop: "#5e6864", wallFace: "#3e4846", wallTrim: "#d8e4c8", wallDark: "#1a2224",
       floorA: "#284c7c", floorB: "#224370", floorC: "#38649c", grout: "rgba(180,224,242,0.22)",
-      doorGlow: "#ffe868", ambient: "rgba(164, 194, 188, 0.14)",
+      doorGlow: "#ffe868", ambient: "rgba(164, 194, 188, 0.14)", furnitureStyle: "pool_tube",
     },
-    whisper: "FLOOR 08 // MIST WAVE POOL\nThick chlorine fog beneath glowing ceiling grids. Ride tidal surges & launch giant inflatable tubes into monsters!",
+    whisper: "FLOOR 09 // MIST WAVE POOL\nThick chlorine fog beneath glowing ceiling grids. Ride tidal surges & launch giant inflatable tubes into monsters!",
   },
-  9: {
+  10: {
     name: "PASTEL STACKS",
     theme: THEME_FAMILIES.SUBURBS,
     rule: LEVEL_RULES.PASTEL_FOAM,
@@ -206,9 +223,9 @@ const ICONIC_LEVELS = {
       floorA: "#9ce4c8", floorB: "#f4b2d8", floorC: "#e8fff4", grout: "rgba(255,255,255,0.28)",
       doorGlow: "#ffb4e8", ambient: "rgba(255, 198, 232, 0.11)",
     },
-    whisper: "FLOOR 09 // PASTEL STACKS\nPink and mint Victorian houses stacked into the sky. Pulse or Phase-Dash through overflowing cotton-candy foam!",
+    whisper: "FLOOR 10 // PASTEL STACKS\nPink and mint Victorian houses stacked into the sky. Pulse or Phase-Dash through overflowing cotton-candy foam!",
   },
-  10: {
+  11: {
     name: "COSMIC ARCADE '99",
     theme: THEME_FAMILIES.ARCADE,
     rule: LEVEL_RULES.ARCADE_1999,
@@ -222,9 +239,9 @@ const ICONIC_LEVELS = {
       floorA: "#14111d", floorB: "#1a1526", floorC: "#241d34", grout: "rgba(255,108,212,0.20)",
       doorGlow: "#ffe268", ambient: "rgba(255, 168, 86, 0.09)", furnitureStyle: "arcade",
     },
-    whisper: "FLOOR 10 // COSMIC ARCADE '99 (AM 2:17)\nSaturn planets on black carpet, twin glowing cabinets—Pulse lit machines for neon lasers & don't turn your back on the chair!",
+    whisper: "FLOOR 11 // COSMIC ARCADE '99 (AM 2:17)\nSaturn planets on black carpet, twin glowing cabinets—Pulse lit machines for neon lasers & don't turn your back on the chair!",
   },
-  11: {
+  12: {
     name: "BALL-PIT LABYRINTH",
     theme: THEME_FAMILIES.PLAYPLACE,
     rule: LEVEL_RULES.BALLPIT_LURK,
@@ -238,9 +255,9 @@ const ICONIC_LEVELS = {
       floorA: "#c83842", floorB: "#2e64b8", floorC: "#329656", grout: "rgba(10,8,16,0.34)",
       doorGlow: "#ffe848", ambient: "rgba(255, 206, 92, 0.08)",
     },
-    whisper: "FLOOR 11 // BALL-PIT LABYRINTH\nClosed after-hours playplace. Shine your flashlight on moving ball-pit ripples & zip through yellow Play-Tubes!",
+    whisper: "FLOOR 12 // BALL-PIT LABYRINTH\nClosed after-hours playplace. Shine your flashlight on moving ball-pit ripples & zip through yellow Play-Tubes!",
   },
-  12: {
+  13: {
     name: "PASTEL LAZY RIVER",
     theme: THEME_FAMILIES.COURTYARD,
     rule: LEVEL_RULES.LAZY_RIVER,
@@ -252,11 +269,11 @@ const ICONIC_LEVELS = {
     paletteOverride: {
       outerBg: "#121a1c", wallTop: "#e6a8ba", wallFace: "#88c2b4", wallTrim: "#ffffff", wallDark: "#38524e",
       floorA: "#d97a7e", floorB: "#84c4b4", floorC: "#f4d2dc", grout: "rgba(255,255,255,0.24)",
-      doorGlow: "#7ef6ff", ambient: "rgba(154, 232, 224, 0.11)",
+      doorGlow: "#7ef6ff", ambient: "rgba(154, 232, 224, 0.11)", furnitureStyle: "pool_tube",
     },
-    whisper: "FLOOR 12 // PASTEL LAZY RIVER\nGlossy pink-and-mint tile beneath plastic palms. Ride the winding river current & Pulse the wall aquarium!",
+    whisper: "FLOOR 13 // PASTEL LAZY RIVER\nGlossy pink-and-mint tile beneath plastic palms. Ride the winding river current & Pulse the wall aquarium!",
   },
-  13: {
+  14: {
     name: "CASCADE CONCOURSE",
     theme: THEME_FAMILIES.POOLROOMS,
     rule: LEVEL_RULES.WATERFALL_CHUTES,
@@ -268,11 +285,11 @@ const ICONIC_LEVELS = {
     paletteOverride: {
       outerBg: "#1c121c", wallTop: "#e69eb6", wallFace: "#be7692", wallTrim: "#68e6ff", wallDark: "#4a2438",
       floorA: "#d694ac", floorB: "#c6829c", floorC: "#8ae8f4", grout: "rgba(116,238,255,0.24)",
-      doorGlow: "#ff9ce4", ambient: "rgba(255, 152, 214, 0.12)",
+      doorGlow: "#ff9ce4", ambient: "rgba(255, 152, 214, 0.12)", furnitureStyle: "pool_lounger",
     },
-    whisper: "FLOOR 13 // CASCADE CONCOURSE\nPink marble & roaring cyan waterfall chutes. Lure monsters beneath overhead pipes & catch your breath on the rainbow stairs!",
+    whisper: "FLOOR 14 // CASCADE CONCOURSE\nPink marble & roaring cyan waterfall chutes. Lure monsters beneath overhead pipes & catch your breath on the rainbow stairs!",
   },
-  14: {
+  15: {
     name: "YELLOW RAPIDS",
     theme: THEME_FAMILIES.LOBBY,
     rule: LEVEL_RULES.YELLOW_RAPIDS,
@@ -284,25 +301,9 @@ const ICONIC_LEVELS = {
     paletteOverride: {
       outerBg: "#14140a", wallTop: "#b8b448", wallFace: "#8c8a2c", wallTrim: "#44ff82", wallDark: "#383612",
       floorA: "#7c7c40", floorB: "#707238", floorC: "#96984e", grout: "rgba(220,248,210,0.24)",
-      doorGlow: "#68ff9e", ambient: "rgba(218, 224, 96, 0.10)",
+      doorGlow: "#68ff9e", ambient: "rgba(218, 224, 96, 0.10)", furnitureStyle: "pool_tube",
     },
-    whisper: "FLOOR 14 // YELLOW RAPIDS\nFlooded lime-yellow Backrooms tunnels! Steer your crimson raft through GREEN signal lights & light up blackout arches!",
-  },
-  15: {
-    name: "FUTURISTIC HALLS",
-    theme: THEME_FAMILIES.ARCADE,
-    rule: LEVEL_RULES.HIGH_VOLTAGE,
-    whimsy: "electric_sparks",
-    layoutArchetype: "scifi_corridor",
-    siloStyle: "whimsy_climb",
-    siloLayout: "twin_silo",
-    entities: ["phantom", "duller", "smiler"],
-    paletteOverride: {
-      outerBg: "#070c14", wallTop: "#c8dce8", wallFace: "#8ca8bc", wallTrim: "#3cf6ff", wallDark: "#263848",
-      floorA: "#3c4b5c", floorB: "#2f3c4c", floorC: "#4e6074", grout: "rgba(74,244,255,0.34)",
-      doorGlow: "#88faff", ambient: "rgba(82, 236, 255, 0.11)", furnitureStyle: "arcade",
-    },
-    whisper: "level 15 // futuristic halls\ngleaming chrome starship corridors humming with plasma conduits & silent watchers",
+    whisper: "FLOOR 15 // YELLOW RAPIDS\nFlooded lime-yellow Backrooms tunnels! Steer your crimson raft through GREEN signal lights & light up blackout arches!",
   },
   16: {
     name: "ALTERED TOPOGRAPHY",
@@ -702,7 +703,7 @@ export const BASE_PALETTES = {
     doorInner: "#14182a",
     ambient: "rgba(210, 255, 248, 0.07)",
     darkness: 0.0,
-    furnitureStyle: "bench",
+    furnitureStyle: "pool_tube",
   },
   [THEME_FAMILIES.COURTYARD]: {
     outerBg: "#0d0b14",
@@ -721,7 +722,7 @@ export const BASE_PALETTES = {
     doorInner: "#140d1d",
     ambient: "rgba(255, 214, 184, 0.08)",
     darkness: 0.0,
-    furnitureStyle: "bench",
+    furnitureStyle: "pool_tube",
   },
   [THEME_FAMILIES.MOONLIT]: {
     outerBg: "#050918",
@@ -873,7 +874,7 @@ export const BASE_PALETTES = {
     doorInner: "#0b101a",
     ambient: "rgba(130, 170, 220, 0.08)",
     darkness: 0.20,
-    furnitureStyle: "bench",
+    furnitureStyle: "pool_tube",
   },
   [THEME_FAMILIES.MEADOW]: {
     outerBg: "#121a0c",
@@ -994,9 +995,9 @@ export function getLevelConfig(levelNum) {
   // Floor & wall bespoke material styles for rich visual variety across LV00..LV25!
   const FLOOR_STYLE_BY_LEVEL = {
     0: "carpet",      1: "concrete",    2: "steel_grate",  3: "voltage_tile",
-    4: "waterpark_tile", 5: "indoor_lawn", 6: "sky_carpet", 7: "dead_mall",
-    8: "mist_wavepool",  9: "pastel_suburb", 10: "cosmic_arcade", 11: "playplace_puzzle",
-    12: "pastel_river", 13: "pink_cascade", 14: "yellow_rapids", 15: "scifi_deck",
+    4: "tremors_desert", 5: "waterpark_tile", 6: "indoor_lawn", 7: "sky_carpet",
+    8: "dead_mall", 9: "mist_wavepool", 10: "pastel_suburb", 11: "cosmic_arcade",
+    12: "playplace_puzzle", 13: "pastel_river", 14: "pink_cascade", 15: "yellow_rapids",
     16: "rocky_cave", 17: "carrier_steel", 18: "playmat",  19: "cedar_attic",
     20: "concrete",   21: "hotel_plush", 22: "rocky_cave", 23: "wheat_dirt",
     24: "moon_crater", 25: "neon_city",
@@ -1015,9 +1016,10 @@ export function getLevelConfig(levelNum) {
     1:  { icon: "horn", label: "FORKLIFT HORN", reward: "battery", text: "* BWWAAAH! The air horn ricochets through the wet concrete bay for nine full seconds.\n  Somewhere out in the rain, a Hound looks deeply offended. (Light +50%)" },
     2:  { icon: "valve", label: "STEAM VALVE", reward: "sanity", text: "* You wrench the red brass wheel. Pressurized steam plays three crystal-clear notes\n  from an old prime-time network chime. (+18 Sanity)" },
     3:  { icon: "breaker", label: "BREAKER #9", reward: "battery", text: "* CLACK! Throw breaker #9—every fluorescent tube on the floor blinks once in unison\n  and your dynamo surges straight to 100%." },
-    4:  { icon: "buoy", label: "PINK POOL RING", reward: "heal", text: "* Polka-dot vinyl warm with indoor chlorine air. Red lettering on the pillar behind it repeats: 'DO NOT GO PAST HERE ALONE.' (+1 Heart & +25 Sanity)" },
-    5:  { icon: "terrarium", label: "INDOOR FERNS", reward: "sanity", text: "* Dew-damp emerald turf inside a windowless concrete gallery. Somehow smells like freshly cut grass in July. (+25 Sanity)" },
-    6:  { icon: "telescope", label: "SKY BALCONY", reward: "battery", text: "* You squint across the fog abyss—a distant skyscraper wears a ring of red lights and zero windows. Your lamp buzzes full. (100% Light)" },
+    4:  { icon: "valve", label: "BURT'S SEISMOGRAPH", reward: "sanity", text: "* A rattling seismic needle scrawls wild red spikes across paper tape. Sticky note reads: 'BROKE INTO THE WRONG GODDAMN REC ROOM! — BURT.' (+25 Sanity)" },
+    5:  { icon: "buoy", label: "PINK POOL RING", reward: "heal", text: "* Polka-dot vinyl warm with indoor chlorine air. Red lettering on the pillar behind it repeats: 'DO NOT GO PAST HERE ALONE.' (+1 Heart & +25 Sanity)" },
+    6:  { icon: "terrarium", label: "INDOOR FERNS", reward: "sanity", text: "* Dew-damp emerald turf inside a windowless concrete gallery. Somehow smells like freshly cut grass in July. (+25 Sanity)" },
+    7:  { icon: "telescope", label: "SKY BALCONY", reward: "battery", text: "* You squint across the fog abyss—a distant skyscraper wears a ring of red lights and zero windows. Your lamp buzzes full. (100% Light)" },
     7:  { icon: "phone", label: "MALL DIRECTORY", reward: "sanity", text: "* Glowing kiosk map from 1994: 'YOU ARE HERE.' Every single store is listed as 'COMING SOON.' (+22 Sanity)" },
     8:  { icon: "horn", label: "WAVE ALARM", reward: "battery", text: "* BWOOONG! The foggy pool's wave siren echoes off tile walls you can't even see through the mist. (100% Light)" },
     9:  { icon: "mailbox", label: "PASTEL MAILBOX", reward: "treat", text: "* Mint-green mailbox brimming with pink cotton-candy clouds—and one inexplicably dry peanut-butter bone." },

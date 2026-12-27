@@ -209,29 +209,89 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     });
   }
 
-  // Level 03 Shivering Stray Miniature Poodle Runt (waiting to be picked up!)
+  // Level 03 SHAKING MYSTERY CARDBOARD BOX (distinct taped box with air-holes rocking on the floor — Ruffles pops out!)
   if (room.rescueDog && !room.rescueDog.rescued) {
     const rd = room.rescueDog;
-    const sp = sprites.get("poodleRunt", time, 6.5);
     drawList.push({
       y: ROOM_OY + rd.y + 7,
       fn: () => {
         const rx = ROOM_OX + rd.x;
         const ry = ROOM_OY + rd.y;
-        const glow = ctx.createRadialGradient(rx, ry - 4, 2, rx, ry - 4, 24);
-        glow.addColorStop(0, "rgba(255, 224, 150, 0.45)");
-        glow.addColorStop(1, "rgba(255, 130, 170, 0)");
-        ctx.fillStyle = glow;
-        ctx.fillRect(rx - 24, ry - 28, 48, 48);
-        drawSp(ctx, sp, Math.round(rx - spW(sp) / 2), Math.round(ry - spH(sp) + 9));
+        const close = state && Math.hypot(state.player.x - rd.x, state.player.y - rd.y) < 50;
+        // Distinct rhythmic rocking + hopping tremble so players spot it immediately!
+        const burst = Math.sin(time * 2.4) > 0.15 || close;
+        const rock = burst ? Math.sin(time * (close ? 26 : 18)) * (close ? 0.16 : 0.10) : 0;
+        const hop = burst ? Math.abs(Math.sin(time * (close ? 14 : 9))) * -3.2 : 0;
 
-        const close = state && Math.hypot(state.player.x - rd.x, state.player.y - rd.y) < 48;
-        ctx.font = "bold 7px monospace";
+        // Warm beacon glow around the shaking mystery box
+        const glow = ctx.createRadialGradient(rx, ry - 4, 2, rx, ry - 4, 28);
+        glow.addColorStop(0, "rgba(255, 224, 138, 0.44)");
+        glow.addColorStop(1, "rgba(255, 160, 120, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(rx - 28, ry - 32, 56, 56);
+
+        // Ground shadow
+        ctx.fillStyle = "rgba(6, 5, 12, 0.58)";
+        ctx.beginPath(); ctx.ellipse(rx, ry + 7, 13, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+
+        ctx.save();
+        ctx.translate(Math.round(rx), Math.round(ry + 2 + hop));
+        ctx.rotate(rock);
+        // 3D-shaded corrugated cardboard box with red FRAGILE band, packing tape & poked air-holes!
+        ctx.fillStyle = "#c48d52";
+        ctx.strokeStyle = "#09070d";
+        ctx.lineWidth = 1.3;
+        ctx.fillRect(-12, -16, 24, 19);
+        ctx.strokeRect(-12, -16, 24, 19);
+        // Top flaps slightly rattling upward!
+        const flapLift = burst ? Math.abs(Math.sin(time * 18)) * 2.4 : 0;
+        ctx.fillStyle = "#d9a568";
+        ctx.beginPath();
+        ctx.moveTo(-12, -16); ctx.lineTo(-1, -19.5 - flapLift); ctx.lineTo(-1, -15.5); ctx.lineTo(-12, -15.5); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(12, -16); ctx.lineTo(1, -19.5 - flapLift); ctx.lineTo(1, -15.5); ctx.lineTo(12, -15.5); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Packing tape strip & red FRAGILE/LIVE stripe
+        ctx.fillStyle = "#e8d29c";
+        ctx.fillRect(-2.5, -16, 5, 19);
+        ctx.fillStyle = "#d93448";
+        ctx.fillRect(-11, -3, 22, 3.2);
+        // Poked breathing air-holes + peeking bright eye when close!
+        ctx.fillStyle = "#18100c";
+        ctx.beginPath();
+        ctx.arc(-6.5, -10.5, 1.8, 0, Math.PI * 2);
+        ctx.arc(6.5, -10.5, 1.8, 0, Math.PI * 2);
+        ctx.arc(0, -7.2, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        if (close) {
+          ctx.fillStyle = "#ffe89e";
+          ctx.fillRect(-7.2, -11.2, 1.3, 1.3);
+          ctx.fillRect(5.8, -11.2, 1.3, 1.3);
+        }
+        ctx.restore();
+
+        // Motion shake lines beside the box!
+        if (burst) {
+          ctx.strokeStyle = "#ffe888";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(rx - 16, ry - 12); ctx.lineTo(rx - 19, ry - 15);
+          ctx.moveTo(rx + 16, ry - 12); ctx.lineTo(rx + 19, ry - 15);
+          ctx.stroke();
+        }
+
+        ctx.font = "bold 6.5px monospace";
         ctx.textAlign = "center";
-        ctx.fillStyle = "rgba(8, 6, 16, 0.72)";
-        ctx.fillRect(Math.round(rx - 36), Math.round(ry - 26), 72, 10);
+        const label = close ? "[E] OPEN SHAKING BOX!" : "*whimper...* (BOX SHAKING)";
+        const tw = Math.ceil(ctx.measureText(label).width) + 8;
+        ctx.fillStyle = "rgba(8, 6, 16, 0.84)";
+        ctx.fillRect(Math.round(rx - tw / 2), Math.round(ry - 29), tw, 9.5);
+        ctx.strokeStyle = close ? "#ffe87a" : "#ff9cc4";
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(Math.round(rx - tw / 2) + 0.4, Math.round(ry - 28.6), tw - 0.8, 8.7);
         ctx.fillStyle = close ? "#ffe87a" : "#ffd2e6";
-        ctx.fillText(close ? "[E] PICK UP RUNT" : "tiny runt...", Math.round(rx), Math.round(ry - 18.5 + Math.sin(time * 6) * 1.2));
+        ctx.fillText(label, Math.round(rx), Math.round(ry - 22 + Math.sin(time * 6) * 1.0));
       },
     });
   }
@@ -653,8 +713,8 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     });
   }
 
-  // Rescued Black-and-White Miniature Poodle Companion (with floor-themed pixel hats!)
-  if (state && state.drawPlayerInThisRoom && state.dog && state.dog.rescued) {
+  // Rescued Chocolate-and-White Miniature Poodle Companion (skip ground draw when carried in player's arms!)
+  if (state && state.drawPlayerInThisRoom && state.dog && state.dog.rescued && !state.dog.carried) {
     const dog = state.dog;
     const floorNum = state.dungeon ? state.dungeon.floorNum : 0;
     drawList.push({
@@ -703,12 +763,14 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
       fn: () => {
         const px = ROOM_OX + pl.x;
         const py = ROOM_OY + pl.y;
-        const walkBob = pl.moving ? Math.abs(Math.sin(time * 13)) * -2.8 : Math.sin(time * 3.5) * 0.8;
-        const spriteKey =
-          pl.dir === "up" ? "playerUp" :
-          pl.dir === "left" ? "playerLeft" :
-          pl.dir === "right" ? "playerRight" : "playerDown";
-        const sp = sprites.get(spriteKey, time, pl.moving ? 8.5 : 5.5);
+        const isSwim = Boolean(pl.inWater && (room.specialRoom === "navarre_beach" || room.floorStyle === "mist_wavepool" || room.floorStyle === "waterpark_tile" || room.floorStyle === "pastel_river" || room.floorStyle === "yellow_rapids" || room.theme === THEME_FAMILIES.POOLROOMS || room.theme === THEME_FAMILIES.MOONLIT));
+        const walkBob = isSwim
+          ? Math.sin(time * (pl.moving ? 10 : 4.5)) * 1.4
+          : (pl.moving ? Math.abs(Math.sin(time * 13)) * -2.8 : Math.sin(time * 3.5) * 0.8);
+        const spriteKey = isSwim
+          ? (pl.dir === "up" ? "playerSwimUp" : pl.dir === "left" ? "playerSwimLeft" : pl.dir === "right" ? "playerSwimRight" : "playerSwimDown")
+          : (pl.dir === "up" ? "playerUp" : pl.dir === "left" ? "playerLeft" : pl.dir === "right" ? "playerRight" : "playerDown");
+        const sp = sprites.get(spriteKey, time, isSwim ? (pl.moving ? 7.5 : 3.8) : (pl.moving ? 8.5 : 5.5));
 
         // Subtle personal lantern aura + live golden Objective Compass Pip orbiting player's feet!
         const aura = ctx.createRadialGradient(px, py - 6, 3, px, py - 6, 36);
@@ -785,6 +847,12 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         if (Math.abs(idleTilt) > 0.004) ctx.rotate(idleTilt);
         ctx.scale(sx, sy);
         drawSp(ctx, sp, Math.round(-spW(sp) / 2), Math.round(-spH(sp) + walkBob));
+        // If carrying scared Ruffles in your arms (LV04 Tremors!), render curly Ruffles nestled safely at chest!
+        if (state.dog && state.dog.rescued && state.dog.carried) {
+          const rsp = sprites.get("poodleRunt", time, 7);
+          const shiverX = state.dog.scared ? Math.sin(time * 34) * 0.9 : 0;
+          drawSp(ctx, rsp, Math.round(-spW(rsp) / 2 + shiverX), Math.round(-spH(sp) * 0.62 + walkBob));
+        }
         ctx.filter = "none";
         if (state.bubbleShieldReady) {
           ctx.strokeStyle = "rgba(102, 246, 255, 0.85)";
@@ -918,13 +986,26 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     }
     ctx.restore();
   }
-  // Balatro-Style Rainbow Jackpot & Boss Clear Confetti Burst!
+  // Backrooms Cracking Glass & Static Glitch Shards (replaces party confetti!)
   if (state && state.confettiBurst && state.confettiBurst.length > 0) {
     ctx.save();
     for (const c of state.confettiBurst) {
-      ctx.globalAlpha = Math.max(0, 1 - c.age / c.life);
+      const a = Math.max(0, 1 - c.age / c.life);
+      ctx.globalAlpha = a * 0.88;
+      ctx.save();
+      ctx.translate(Math.round(ROOM_OX + c.x), Math.round(ROOM_OY + c.y));
+      ctx.rotate((c.rot || 0) + c.age * (c.spin || 6));
       ctx.fillStyle = c.color;
-      ctx.fillRect(Math.round(ROOM_OX + c.x), Math.round(ROOM_OY + c.y), c.size, c.size * 0.65);
+      ctx.beginPath();
+      ctx.moveTo(0, -c.size);
+      ctx.lineTo(c.size * 0.85, c.size * 0.4);
+      ctx.lineTo(-c.size * 0.7, c.size * 0.85);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -1276,20 +1357,55 @@ function drawPoodleCompanion(ctx, dx, dy, dog, sprites, time, room = null, floor
   ctx.fillRect(dx - gR, dy - 6 - gR, gR * 2, gR * 2);
 
   if (dog.inWater) {
-    // Adorable doggy-paddle swimming pose: clip lower body under animated water ripples!
+    // Adorable doggy-paddle swimming pose: clip lower body under animated water ripples + paddling white paws!
     ctx.save();
     ctx.beginPath();
     ctx.rect(dx - 16, dy - 26, 32, 26);
     ctx.clip();
     drawSp(ctx, sp, Math.round(dx - spW(sp) / 2), Math.round(dy - spH(sp) + 14 + hop));
     ctx.restore();
+    // Animated doggy-paddle front paws splashing foam!
+    const padL = Math.sin(time * 16) * 2.2;
+    const padR = Math.sin(time * 16 + Math.PI) * 2.2;
+    const dirSign = dog.dir === "left" ? -1 : 1;
+    ctx.fillStyle = "#f5f2eb";
+    ctx.strokeStyle = "#08070f";
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.ellipse(dx + dirSign * 4.5, dy + 0.5 + padL * 0.7, 2.3, 1.5, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(dx + dirSign * 8.2, dy + 1.0 + padR * 0.7, 2.1, 1.4, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    // Splash droplets + expanding ripple ring
+    ctx.fillStyle = "rgba(220, 254, 255, 0.92)";
+    ctx.fillRect(Math.round(dx + dirSign * 9 + padL), Math.round(dy - 2 - Math.abs(padL)), 1.5, 1.5);
+    ctx.fillRect(Math.round(dx + dirSign * 3 - padR), Math.round(dy - 1.5 - Math.abs(padR)), 1.5, 1.5);
     ctx.strokeStyle = "rgba(186, 252, 255, 0.88)";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.ellipse(dx, dy + 1, 9 + Math.sin(time * 10) * 1.8, 3.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(dx, dy + 1.5, 9.5 + Math.sin(time * 10) * 1.8, 3.8, 0, 0, Math.PI * 2);
     ctx.stroke();
   } else {
-    drawSp(ctx, sp, Math.round(dx - spW(sp) / 2), Math.round(dy - spH(sp) + 9 + hop));
+    const shiver = dog.scared ? Math.sin(time * 42) * 1.6 : 0;
+    drawSp(ctx, sp, Math.round(dx - spW(sp) / 2 + shiver), Math.round(dy - spH(sp) + 9 + hop));
+    // Visible shivering panic cue when a Tremors Graboid is in the room!
+    if (dog.scared) {
+      ctx.save();
+      ctx.strokeStyle = "#ff5c72";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(dx - 11, dy - 12); ctx.lineTo(dx - 14, dy - 14);
+      ctx.moveTo(dx + 11, dy - 12); ctx.lineTo(dx + 14, dy - 14);
+      ctx.stroke();
+      ctx.font = "bold 5.8px monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(18, 4, 8, 0.88)";
+      ctx.fillRect(Math.round(dx - 34), Math.round(dy - 31), 68, 9);
+      ctx.fillStyle = Math.floor(time * 8) % 2 === 0 ? "#ffe866" : "#ff687c";
+      ctx.fillText("TAP RUFFLES: PICK UP!", Math.round(dx), Math.round(dy - 24.5));
+      ctx.restore();
+    }
   }
 
   // Adorable Floor-Themed Pixel Hat / Accessory perched right on the Poodle's head!
@@ -2593,6 +2709,34 @@ function drawDoors(ctx, room, pal, theme, time) {
   const pulse = 0.82 + 0.18 * Math.sin(time * 3.1);
 
   const drawArch = (x, y, w, h, glowX, glowY, glowR, orientation) => {
+    const lockedLabel = room.lockedDoors && room.lockedDoors[orientation];
+    if (lockedLabel) {
+      // Barricaded "DO NOT ENTER" doorway (e.g. Anime Den locked on Floor 00 until Floor 01+!)
+      ctx.fillStyle = "#18141c";
+      ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+      ctx.fillStyle = "#5c3c22";
+      ctx.fillRect(x + 1, y + 2, w - 2, h - 4);
+      // Red & yellow hazard plank cross
+      ctx.strokeStyle = "#d92e3c";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(x + 2, y + 3); ctx.lineTo(x + w - 2, y + h - 3);
+      ctx.moveTo(x + w - 2, y + 3); ctx.lineTo(x + 2, y + h - 3);
+      ctx.stroke();
+      // Crisp "DO NOT ENTER" warning sign right in front of the door!
+      const sx = orientation === "W" ? x + w + 24 : orientation === "E" ? x - 24 : x + w * 0.5;
+      const sy = orientation === "N" ? y + h + 9 : orientation === "S" ? y - 9 : y + h * 0.5;
+      ctx.fillStyle = "#c81e2c";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.1;
+      ctx.fillRect(Math.round(sx - 23), Math.round(sy - 5.5), 46, 11);
+      ctx.strokeRect(Math.round(sx - 23), Math.round(sy - 5.5), 46, 11);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 5.2px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("DO NOT ENTER", Math.round(sx), Math.round(sy + 2));
+      return;
+    }
     const isVent = Boolean(room.crawlVents && room.crawlVents[orientation]);
     const g = ctx.createRadialGradient(glowX, glowY, 3, glowX, glowY, glowR);
     if (isVent) {
@@ -2680,55 +2824,170 @@ function drawDoors(ctx, room, pal, theme, time) {
 
 function drawPillar(ctx, x, y, theme, pal) {
   const h = ((Math.round(x) * 7 + Math.round(y) * 13) >>> 0) % 4;
+  const fStyle = pal && pal.furnitureStyle;
 
-  // Hard angled comic-ink cast shadow (Hades × Darkest Dungeon dramatic depth!)
-  ctx.fillStyle = "rgba(6, 5, 14, 0.72)";
+  // Grounded 3D cast shadow
+  ctx.fillStyle = "rgba(6, 5, 14, 0.58)";
   ctx.beginPath();
-  ctx.moveTo(x + 2, y + 19);
-  ctx.lineTo(x + 24, y + 19);
-  ctx.lineTo(x + 28, y + 25);
-  ctx.lineTo(x + 5, y + 25);
-  ctx.closePath();
+  ctx.ellipse(x + 12, y + 21, 11.5, 3.6, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  if (theme === THEME_FAMILIES.LOBBY || theme === THEME_FAMILIES.OFFICE) {
-    // Bold Angular Ink & Cel-Shaded Backrooms architectural drywall column (cohesive color theory!)
-    ctx.fillStyle = "#080710";
-    ctx.fillRect(x + 1, y - 11, 22, 32);
-    ctx.fillStyle = pal.wallFace;
-    ctx.fillRect(x + 2.5, y - 9.5, 19, 29);
-    // Stark pure-ink right shadow bevel (cel-shaded Hades contrast!)
-    ctx.fillStyle = "rgba(12, 9, 22, 0.68)";
-    ctx.fillRect(x + 14.5, y - 9.5, 7, 29);
-    // Crisp lit top cap & warm/cyan rim highlight slash
-    ctx.fillStyle = pal.wallTop;
-    ctx.fillRect(x + 2.5, y - 9.5, 19, 4.5);
-    ctx.fillStyle = "rgba(255, 246, 206, 0.65)";
-    ctx.fillRect(x + 2.5, y - 9.5, 12, 1.4);
-    ctx.fillStyle = pal.wallTrim;
-    ctx.fillRect(x + 2.5, y + 16.5, 19, 3);
-    // Subtle dark ink cross-hatch architectural molding line
-    ctx.fillStyle = "rgba(10, 8, 18, 0.45)";
-    ctx.fillRect(x + 7.5, y - 4, 1.2, 19);
+  // LV04 TREMORS DESERT: Rugged cracked desert sandstone boulders & rusted desert fenders!
+  if (fStyle === "boulder") {
+    const bg = ctx.createLinearGradient(x + 2, y - 4, x + 22, y + 21);
+    bg.addColorStop(0, "#d9a973");
+    bg.addColorStop(0.55, "#9c6c42");
+    bg.addColorStop(1, "#4e321e");
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = "#0a0705";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(x + 3, y + 18); ctx.lineTo(x + 1, y + 9); ctx.lineTo(x + 6, y + 1);
+    ctx.lineTo(x + 15, y - 1); ctx.lineTo(x + 22, y + 5); ctx.lineTo(x + 23, y + 15); ctx.lineTo(x + 17, y + 20);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "#3a2214"; ctx.lineWidth = 0.9;
+    ctx.beginPath(); ctx.moveTo(x + 9, y + 4); ctx.lineTo(x + 13, y + 10); ctx.lineTo(x + 11, y + 16); ctx.stroke();
     return;
   }
 
-  // Bold Angular Ink & Cel-Shaded Industrial Transformer / Conduit Tower (stark black ink half + cyan/amber rim!)
+  // LV01 HABITABLE ZONE (Rainy Concrete Station/Depot): Recognizable Slatted Train-Station Benches, Crates & Oil Drums!
+  if (theme === THEME_FAMILIES.OFFICE) {
+    if (h === 0 || h === 2) {
+      // Slatted wooden train-station / bus-stop bench with cast-iron armrests & damp rain highlight!
+      ctx.fillStyle = "#1c222e"; ctx.strokeStyle = "#07080d"; ctx.lineWidth = 1.0;
+      ctx.fillRect(x + 2, y + 11, 2.5, 10); ctx.fillRect(x + 19.5, y + 11, 2.5, 10);
+      for (let py = y + 1; py <= y + 9; py += 3.6) {
+        const g = ctx.createLinearGradient(0, py, 0, py + 2.8);
+        g.addColorStop(0, "#ba7c48"); g.addColorStop(1, "#5c341a");
+        ctx.fillStyle = g;
+        ctx.fillRect(x + 2, py, 20, 2.8); ctx.strokeRect(x + 2, py, 20, 2.8);
+        ctx.fillStyle = "rgba(196, 232, 255, 0.35)";
+        ctx.fillRect(x + 3, py + 0.5, 18, 0.7);
+      }
+      ctx.fillStyle = "#a86b3a";
+      ctx.fillRect(x + 1.5, y + 12.2, 21, 4.4); ctx.strokeRect(x + 1.5, y + 12.2, 21, 4.4);
+      ctx.fillStyle = "#242c38";
+      ctx.fillRect(x + 1, y + 8.5, 2.2, 8.5); ctx.fillRect(x + 20.8, y + 8.5, 2.2, 8.5);
+      return;
+    }
+    if (h === 1) {
+      // Riveted blue-steel 55-gallon industrial oil drum with puddle sheen
+      const dg = ctx.createLinearGradient(x + 4, 0, x + 20, 0);
+      dg.addColorStop(0, "#1c3858"); dg.addColorStop(0.35, "#4a82b4"); dg.addColorStop(0.85, "#1d3a58"); dg.addColorStop(1, "#0d1b2c");
+      ctx.fillStyle = dg; ctx.strokeStyle = "#07080d"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect(x + 4, y - 3, 16, 23, 2.5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#6ca4d2";
+      ctx.beginPath(); ctx.ellipse(x + 12, y - 2, 7.6, 2.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#e6b83c"; ctx.fillRect(x + 4.5, y + 6, 15, 3.2);
+      return;
+    }
+    // Stenciled wooden warehouse crate
+    const cg = ctx.createLinearGradient(x + 2, y - 2, x + 22, y + 20);
+    cg.addColorStop(0, "#c89054"); cg.addColorStop(1, "#5c381c");
+    ctx.fillStyle = cg; ctx.strokeStyle = "#0a0705"; ctx.lineWidth = 1.2;
+    ctx.fillRect(x + 2, y - 1, 20, 21); ctx.strokeRect(x + 2, y - 1, 20, 21);
+    ctx.strokeStyle = "#3a2210"; ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + 4, y + 1, 16, 17);
+    ctx.beginPath(); ctx.moveTo(x + 4, y + 1); ctx.lineTo(x + 20, y + 18); ctx.stroke();
+    return;
+  }
+
+  // LV00 LOBBY: Recognizable 3D-Shaded Office Filing Cabinets, Water Coolers, Desks & Drywall Columns!
+  if (theme === THEME_FAMILIES.LOBBY) {
+    if (h === 0) {
+      // 3-drawer metal office filing cabinet
+      const cg = ctx.createLinearGradient(x + 4, y - 6, x + 20, y + 20);
+      cg.addColorStop(0, "#96a2b0"); cg.addColorStop(0.7, "#5e6876"); cg.addColorStop(1, "#2f3640");
+      ctx.fillStyle = cg; ctx.strokeStyle = "#08090f"; ctx.lineWidth = 1.2;
+      ctx.fillRect(x + 4, y - 6, 16, 26); ctx.strokeRect(x + 4, y - 6, 16, 26);
+      for (let dy = y - 4; dy <= y + 11; dy += 7.5) {
+        ctx.strokeRect(x + 6, dy, 12, 6);
+        ctx.fillStyle = "#e8d290"; ctx.fillRect(x + 9.5, dy + 2.2, 5, 1.5);
+      }
+      return;
+    }
+    if (h === 1) {
+      // Classic 1994 Office Water Cooler with translucent blue water jug & red/blue taps!
+      ctx.fillStyle = "#dcd6c4"; ctx.strokeStyle = "#08090f"; ctx.lineWidth = 1.15;
+      ctx.fillRect(x + 5, y + 4, 14, 16); ctx.strokeRect(x + 5, y + 4, 14, 16);
+      ctx.fillStyle = "#b5ae9c"; ctx.fillRect(x + 13, y + 4.5, 5.5, 15);
+      // Blue 5-gallon water jug on top!
+      const wg = ctx.createLinearGradient(x + 6, y - 8, x + 18, y + 4);
+      wg.addColorStop(0, "#8cf6ff"); wg.addColorStop(0.55, "#3ab0d8"); wg.addColorStop(1, "#185c82");
+      ctx.fillStyle = wg;
+      ctx.beginPath(); ctx.roundRect(x + 6.2, y - 7.5, 11.6, 11.5, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ff4458"; ctx.fillRect(x + 8.5, y + 7.5, 2.2, 2.2);
+      ctx.fillStyle = "#48b8ff"; ctx.fillRect(x + 13.0, y + 7.5, 2.2, 2.2);
+      return;
+    }
+    if (h === 2) {
+      // Potted Lobby Ficus Plant in terracotta planter!
+      ctx.fillStyle = "#a65632"; ctx.strokeStyle = "#08070d"; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(x + 6, y + 10); ctx.lineTo(x + 18, y + 10); ctx.lineTo(x + 16, y + 20); ctx.lineTo(x + 8, y + 20); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#2b6e3c";
+      ctx.beginPath(); ctx.arc(x + 12, y + 3, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#48a454";
+      ctx.beginPath(); ctx.arc(x + 9.5, y + 1, 4.2, 0, Math.PI * 2); ctx.arc(x + 14.5, y + 2.5, 3.8, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
+    // Architectural yellow-wallpaper Backrooms drywall column with molding
+    ctx.fillStyle = "#080710"; ctx.fillRect(x + 2, y - 10, 20, 30);
+    ctx.fillStyle = pal.wallFace; ctx.fillRect(x + 3.5, y - 8.5, 17, 27);
+    ctx.fillStyle = "rgba(12, 9, 22, 0.56)"; ctx.fillRect(x + 14, y - 8.5, 6.5, 27);
+    ctx.fillStyle = pal.wallTop; ctx.fillRect(x + 3.5, y - 8.5, 17, 4);
+    ctx.fillStyle = pal.wallTrim; ctx.fillRect(x + 3.5, y + 15.5, 17, 3);
+    return;
+  }
+
+  // POOLROOMS & WATERPARK: Ceramic Pool Columns with Chrome Ladders, Lifeguard Ring Stands & Pool Loungers (ZERO office props!)
+  if (theme === THEME_FAMILIES.POOLROOMS || theme === THEME_FAMILIES.COURTYARD) {
+    if (h === 1) {
+      // White ceramic post with hanging red-and-white Lifeguard Life Preserver Ring!
+      ctx.fillStyle = "#dceef2"; ctx.strokeStyle = "#0a161c"; ctx.lineWidth = 1.15;
+      ctx.fillRect(x + 9.5, y - 8, 5, 28); ctx.strokeRect(x + 9.5, y - 8, 5, 28);
+      ctx.strokeStyle = "#f2384c"; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.arc(x + 12, y + 5, 6.2, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.arc(x + 12, y + 5, 6.2, -0.3, 0.3); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x + 12, y + 5, 6.2, Math.PI - 0.3, Math.PI + 0.3); ctx.stroke();
+      return;
+    }
+    // Clean tiled poolroom pillar with chrome hand-rail bars
+    ctx.fillStyle = "#c8e6e8"; ctx.strokeStyle = "#0a1a20"; ctx.lineWidth = 1.25;
+    ctx.fillRect(x + 3, y - 10, 18, 30); ctx.strokeRect(x + 3, y - 10, 18, 30);
+    ctx.fillStyle = "#76a8b2"; ctx.fillRect(x + 14, y - 9.5, 6.5, 29);
+    ctx.strokeStyle = "rgba(22, 68, 80, 0.35)"; ctx.lineWidth = 0.7;
+    for (let gy = y - 4; gy < y + 19; gy += 6) {
+      ctx.beginPath(); ctx.moveTo(x + 3.5, gy); ctx.lineTo(x + 20.5, gy); ctx.stroke();
+    }
+    ctx.strokeStyle = "#e8f8ff"; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(x + 5.5, y + 2); ctx.lineTo(x + 5.5, y + 18); ctx.stroke();
+    return;
+  }
+
+  // HOTEL: Ornate crimson-and-brass lamp pedestal
+  if (theme === THEME_FAMILIES.HOTEL) {
+    ctx.fillStyle = "#4c1c24"; ctx.strokeStyle = "#09050c"; ctx.lineWidth = 1.2;
+    ctx.fillRect(x + 4, y + 2, 16, 18); ctx.strokeRect(x + 4, y + 2, 16, 18);
+    ctx.fillStyle = "#e8b848"; ctx.fillRect(x + 10.5, y - 3, 3, 6);
+    ctx.fillStyle = "#ffe89e";
+    ctx.beginPath(); ctx.moveTo(x + 6, y - 3); ctx.lineTo(x + 18, y - 3); ctx.lineTo(x + 15, y - 10); ctx.lineTo(x + 9, y - 10); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    return;
+  }
+
+  // Default Industrial Transformer / Conduit Tower (Pipe Dreams, Electrical Station, etc.)
   ctx.fillStyle = "#070810";
   ctx.fillRect(x + 1, y - 11, 22, 32);
   ctx.fillStyle = "#222b3e";
   ctx.fillRect(x + 2.5, y - 9.5, 19, 29);
-  // Heavy black comic-ink shadow half
   ctx.fillStyle = "#0b0d17";
   ctx.fillRect(x + 13.5, y - 9.5, 8, 29);
-  // Razor neon cyan or warm amber cel-shaded rim edge!
   ctx.fillStyle = h % 2 === 0 ? "#48eeff" : "#ffaa32";
   ctx.fillRect(x + 2.5, y - 9.5, 2.0, 29);
-  // Crisp angular vent slats & hazard chevron
   ctx.fillStyle = "#070810";
-  for (let vy = y + 5; vy <= y + 15; vy += 4) {
-    ctx.fillRect(x + 6, vy, 13, 1.8);
-  }
+  for (let vy = y + 5; vy <= y + 15; vy += 4) ctx.fillRect(x + 6, vy, 13, 1.8);
   ctx.fillStyle = h % 2 === 0 ? "#48eeff" : "#ffbe3b";
   ctx.fillRect(x + 6, y - 5, 6, 2.5);
   ctx.fillStyle = "#ff3b52";
@@ -4372,16 +4631,16 @@ function getBrightOaksSkin(room) {
   const fl = (room.brightOaks && typeof room.brightOaks.floorNum === "number") ? room.brightOaks.floorNum : 0;
   const pal = room.palette || {};
   const skins = {
-    0: { lawn: "#2b4d2e", tuft: "#345e36", island: "#3b6b3e", sidewalk: "#c8c4b8", asphalt: "#363842", hwy: "#242730", divider: "#ffd648", signBg: "#0e7a3b", signTxt: "BRIGHT OAKS BLVD", houseWall: "#d4cbb8", roofA: "#5a3d36", roofB: "#3a495c", weather: "fireflies" },
-    1: { lawn: "#3c424a", tuft: "#4d5560", island: "#4b525c", sidewalk: "#9ca2aa", asphalt: "#2b2f36", hwy: "#1e2228", divider: "#ffe248", signBg: "#344658", signTxt: "BAY 01 // BRIGHT OAKS", houseWall: "#b4bac2", roofA: "#464d56", roofB: "#2f3640", weather: "dust" },
-    2: { lawn: "#4c261c", tuft: "#683524", island: "#5e2d1e", sidewalk: "#8e7b6a", asphalt: "#2c1e1a", hwy: "#1e1412", divider: "#ff8c38", signBg: "#8a3216", signTxt: "PIPE 02 // BRIGHT OAKS", houseWall: "#c6a488", roofA: "#6e2c1c", roofB: "#4c2418", weather: "embers" },
-    3: { lawn: "#162642", tuft: "#223b62", island: "#1d3254", sidewalk: "#84a4c4", asphalt: "#141c2c", hwy: "#0d1320", divider: "#5ceeff", signBg: "#125078", signTxt: "GRID 03 // BRIGHT OAKS", houseWall: "#9cb6cc", roofA: "#1e3a5c", roofB: "#24304c", weather: "sparks" },
-    4: { lawn: "#263644", tuft: "#34485a", island: "#2d4050", sidewalk: "#aeb8c2", asphalt: "#252c36", hwy: "#1a2028", divider: "#9cd8ff", signBg: "#224664", signTxt: "RAIN 04 // BRIGHT OAKS", houseWall: "#c2ccd4", roofA: "#364454", roofB: "#283644", weather: "rain" },
-    5: { lawn: "#441422", tuft: "#5c1c2e", island: "#561a2b", sidewalk: "#d4bc96", asphalt: "#28141c", hwy: "#5c1424", divider: "#ffe266", signBg: "#78142a", signTxt: "SUITE 05 // BRIGHT OAKS", houseWall: "#dfd0b6", roofA: "#581a24", roofB: "#3e1622", weather: "gold_dust" },
-    6: { lawn: "#101520", tuft: "#1b2436", island: "#161d2c", sidewalk: "#687082", asphalt: "#0c0f16", hwy: "#080a10", divider: "#74ff9e", signBg: "#183c2c", signTxt: "DARK 06 // BRIGHT OAKS", houseWall: "#848c9e", roofA: "#1f2432", roofB: "#181d2a", weather: "fireflies" },
-    8: { lawn: "#1c382c", tuft: "#28503e", island: "#234636", sidewalk: "#728c7e", asphalt: "#1c2622", hwy: "#141c18", divider: "#4cffb2", signBg: "#125c42", signTxt: "CAVE 08 // BRIGHT OAKS", houseWall: "#94a89c", roofA: "#2a4438", roofB: "#1e342c", weather: "spores" },
-    9: { lawn: "#181e32", tuft: "#222a44", island: "#1f263e", sidewalk: "#8e96a8", asphalt: "#161924", hwy: "#10121c", divider: "#ffe266", signBg: "#242c54", signTxt: "3AM // BRIGHT OAKS", houseWall: "#aeb4c4", roofA: "#2c3248", roofB: "#1e2236", weather: "fog" },
-    10: { lawn: "#7a6224", tuft: "#967a2e", island: "#8a6e28", sidewalk: "#d8caa2", asphalt: "#3a3428", hwy: "#28241c", divider: "#ffe866", signBg: "#8a5a18", signTxt: "HARVEST // BRIGHT OAKS", houseWall: "#e4d6b4", roofA: "#7c3224", roofB: "#5a3e24", weather: "sunbeams" },
+    0: { lawn: "#2b4d2e", tuft: "#345e36", island: "#3b6b3e", sidewalk: "#c8c4b8", asphalt: "#363842", hwy: "#242730", divider: "#ffd648", signBg: "#0e7a3b", signTxt: "BRIGHTON OAKS BLVD", houseWall: "#d4cbb8", roofA: "#5a3d36", roofB: "#3a495c", weather: "fireflies" },
+    1: { lawn: "#3c424a", tuft: "#4d5560", island: "#4b525c", sidewalk: "#9ca2aa", asphalt: "#2b2f36", hwy: "#1e2228", divider: "#ffe248", signBg: "#344658", signTxt: "BAY 01 // BRIGHTON OAKS", houseWall: "#b4bac2", roofA: "#464d56", roofB: "#2f3640", weather: "dust" },
+    2: { lawn: "#4c261c", tuft: "#683524", island: "#5e2d1e", sidewalk: "#8e7b6a", asphalt: "#2c1e1a", hwy: "#1e1412", divider: "#ff8c38", signBg: "#8a3216", signTxt: "PIPE 02 // BRIGHTON OAKS", houseWall: "#c6a488", roofA: "#6e2c1c", roofB: "#4c2418", weather: "embers" },
+    3: { lawn: "#162642", tuft: "#223b62", island: "#1d3254", sidewalk: "#84a4c4", asphalt: "#141c2c", hwy: "#0d1320", divider: "#5ceeff", signBg: "#125078", signTxt: "GRID 03 // BRIGHTON OAKS", houseWall: "#9cb6cc", roofA: "#1e3a5c", roofB: "#24304c", weather: "sparks" },
+    4: { lawn: "#7a5c32", tuft: "#8e6d3e", island: "#846438", sidewalk: "#cbb998", asphalt: "#362b22", hwy: "#241d18", divider: "#ffaa48", signBg: "#7a441c", signTxt: "VALLEY 04 // BRIGHTON OAKS", houseWall: "#d4bfa0", roofA: "#6c3c24", roofB: "#4e3424", weather: "dust" },
+    5: { lawn: "#225052", tuft: "#2e686a", island: "#285c5e", sidewalk: "#c2d4d2", asphalt: "#1c363c", hwy: "#14282e", divider: "#ff9cc4", signBg: "#1a5662", signTxt: "POOL 05 // BRIGHTON OAKS", houseWall: "#d2dcd6", roofA: "#3c5864", roofB: "#2a424c", weather: "fireflies" },
+    6: { lawn: "#2c4c28", tuft: "#3e6a36", island: "#345c2e", sidewalk: "#c6ccc2", asphalt: "#262c26", hwy: "#1c221c", divider: "#d8ffb8", signBg: "#2e542a", signTxt: "LAWN 06 // BRIGHTON OAKS", houseWall: "#d4d8ce", roofA: "#424a42", roofB: "#303830", weather: "fireflies" },
+    8: { lawn: "#1c2a3a", tuft: "#283c52", island: "#223244", sidewalk: "#8494a4", asphalt: "#141c26", hwy: "#0d141c", divider: "#7ec8ee", signBg: "#183854", signTxt: "MALL 08 // BRIGHTON OAKS", houseWall: "#9caab8", roofA: "#2a3c4e", roofB: "#1e2e3e", weather: "fog" },
+    9: { lawn: "#1c3248", tuft: "#284462", island: "#223c56", sidewalk: "#9cb0ba", asphalt: "#162434", hwy: "#101a28", divider: "#ffe868", signBg: "#244868", signTxt: "WAVE 09 // BRIGHTON OAKS", houseWall: "#b0c2cc", roofA: "#2e465c", roofB: "#203448", weather: "fog" },
+    10: { lawn: "#74b8a2", tuft: "#8cd0ba", island: "#82c6b0", sidewalk: "#f4d2e4", asphalt: "#3a3248", hwy: "#282236", divider: "#ffb4e8", signBg: "#8a4270", signTxt: "PASTEL 10 // BRIGHTON OAKS", houseWall: "#f2dce8", roofA: "#7c4264", roofB: "#4e6c64", weather: "fireflies" },
   };
   if (skins[fl]) return skins[fl];
   return {
@@ -4393,7 +4652,7 @@ function getBrightOaksSkin(room) {
     hwy: pal.outerBg || "#1c1f28",
     divider: pal.doorGlow || "#ffd648",
     signBg: pal.wallFace || "#0e7a3b",
-    signTxt: `LV${String(fl).padStart(2, "0")} // BRIGHT OAKS`,
+    signTxt: `LV${String(fl).padStart(2, "0")} // BRIGHTON OAKS`,
     houseWall: pal.wallTop || "#d4cbb8",
     roofA: pal.wallDark || "#4c3834",
     roofB: pal.wallFace || "#3a495c",
@@ -6348,12 +6607,16 @@ function drawEvolvingLobby(ctx, room, state, time) {
 }
 
 function drawGaryMerchant(ctx, gx, gy, g, state, time) {
-  const bob = Math.sin(time * 2.4) * 0.5;
+  const curKey = state && state.currentRoom ? `${state.currentRoom.gx},${state.currentRoom.gy}` : "";
+  const apexes = (state && state.dungeon && (state.dungeon.apexes || (state.dungeon.apex ? [state.dungeon.apex] : []))) || [];
+  const scared = Boolean(curKey && apexes.some((a) => a && a.roomKey === curKey));
+  const shakeX = scared ? Math.sin(time * 42) * 2.1 : 0;
+  const bob = scared ? Math.abs(Math.sin(time * 24)) * -1.8 : Math.sin(time * 2.4) * 0.5;
   const close = state && Math.hypot(state.player.x - g.x, state.player.y - g.y) < 48;
   ctx.save();
-  // Warm merchant lantern pool
+  // Warm merchant lantern pool (flickers red-amber when Big Bad enters!)
   const gr = ctx.createRadialGradient(gx, gy - 4, 2, gx, gy - 4, 28);
-  gr.addColorStop(0, "rgba(255, 224, 112, 0.38)");
+  gr.addColorStop(0, scared ? "rgba(255, 72, 92, 0.42)" : "rgba(255, 224, 112, 0.38)");
   gr.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = gr;
   ctx.fillRect(gx - 28, gy - 32, 56, 56);
@@ -6364,19 +6627,36 @@ function drawGaryMerchant(ctx, gx, gy, g, state, time) {
   ctx.lineWidth = 0.9;
   ctx.strokeRect(gx - 7.5, gy + 1.5, 15, 7);
   // Gary's coveralls + head + bushy mustache + crooked yellow hard hat!
+  const gdx = gx + shakeX;
   ctx.fillStyle = "#3a4c6e";
-  ctx.fillRect(gx - 6, Math.round(gy - 8 + bob), 12, 10);
-  ctx.fillStyle = "#f4cfb4";
-  ctx.fillRect(gx - 4.5, Math.round(gy - 16 + bob), 9, 8);
-  ctx.fillStyle = "#6e4226";
-  ctx.fillRect(gx - 3, Math.round(gy - 10.5 + bob), 6, 1.8);
-  ctx.fillStyle = "#181d26";
-  ctx.fillRect(gx - 2.6, Math.round(gy - 13.2 + bob), 1.4, 1.4);
-  ctx.fillRect(gx + 1.2, Math.round(gy - 13.2 + bob), 1.4, 1.4);
-  // Crooked yellow hard hat
+  ctx.fillRect(gdx - 6, Math.round(gy - 8 + bob), 12, 10);
+  ctx.fillStyle = scared ? "#f4dcc8" : "#f4cfb4";
+  ctx.fillRect(gdx - 4.5, Math.round(gy - 16 + bob), 9, 8);
+  if (scared) {
+    // Wide horrified eyes + open screaming mouth + flying blue sweat drops!
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(gdx - 3.4, Math.round(gy - 14.5 + bob), 2.5, 2.5);
+    ctx.fillRect(gdx + 0.9, Math.round(gy - 14.5 + bob), 2.5, 2.5);
+    ctx.fillStyle = "#10121a";
+    ctx.fillRect(gdx - 2.6, Math.round(gy - 13.7 + bob), 1.1, 1.1);
+    ctx.fillRect(gdx + 1.5, Math.round(gy - 13.7 + bob), 1.1, 1.1);
+    ctx.fillStyle = "#2b0c12";
+    ctx.fillRect(gdx - 2.0, Math.round(gy - 10.6 + bob), 4.0, 2.6);
+    // Sweat drops flying off temples!
+    ctx.fillStyle = "#7cf6ff";
+    ctx.fillRect(gdx - 7.5, Math.round(gy - 15 + ((time * 18) % 5)), 1.6, 2.6);
+    ctx.fillRect(gdx + 6.2, Math.round(gy - 16 + ((time * 22) % 5)), 1.6, 2.6);
+  } else {
+    ctx.fillStyle = "#6e4226";
+    ctx.fillRect(gdx - 3, Math.round(gy - 10.5 + bob), 6, 1.8);
+    ctx.fillStyle = "#181d26";
+    ctx.fillRect(gdx - 2.6, Math.round(gy - 13.2 + bob), 1.4, 1.4);
+    ctx.fillRect(gdx + 1.2, Math.round(gy - 13.2 + bob), 1.4, 1.4);
+  }
+  // Crooked yellow hard hat (pops upward slightly in terror when Big Bad is in room!)
   ctx.save();
-  ctx.translate(gx, Math.round(gy - 17 + bob));
-  ctx.rotate(-0.14);
+  ctx.translate(gdx, Math.round(gy - 17 + bob - (scared ? 2.6 : 0)));
+  ctx.rotate(scared ? 0.24 : -0.14);
   ctx.fillStyle = "#ffe238";
   ctx.fillRect(-5.5, -3, 11, 3.8);
   ctx.fillRect(-7, 0, 14, 1.5);
@@ -6387,17 +6667,19 @@ function drawGaryMerchant(ctx, gx, gy, g, state, time) {
   ctx.fillStyle = "#e8f2ff";
   ctx.fillRect(gx + 10.5, gy, 3, 2);
 
-  const label = g.traded ? "GARY (DEAL DONE)" : close ? (g.talked ? "[E] ACCEPT DEAL!" : "[E] TALK TO GARY") : "GARY // DEALS";
+  const label = scared
+    ? (Math.floor(time * 6) % 2 === 0 ? "GARY: RUN!! IT'S HERE!!" : "GARY: OH NO—HIDE!!")
+    : g.traded ? "GARY (DEAL DONE)" : close ? (g.talked ? "[E] ACCEPT DEAL!" : "[E] TALK TO GARY") : "GARY // DEALS";
   ctx.font = "bold 5.8px monospace";
   ctx.textAlign = "center";
   const tw = Math.ceil(ctx.measureText(label).width) + 8;
-  ctx.fillStyle = "rgba(8, 6, 18, 0.90)";
-  ctx.fillRect(Math.round(gx - tw / 2), Math.round(gy - 30), tw, 9);
-  ctx.strokeStyle = close ? "#ffe848" : "#7cf6ff";
+  ctx.fillStyle = scared ? "rgba(42, 6, 12, 0.94)" : "rgba(8, 6, 18, 0.90)";
+  ctx.fillRect(Math.round(gx - tw / 2), Math.round(gy - 31), tw, 9);
+  ctx.strokeStyle = scared ? "#ff4458" : close ? "#ffe848" : "#7cf6ff";
   ctx.lineWidth = 0.8;
-  ctx.strokeRect(Math.round(gx - tw / 2) + 0.4, Math.round(gy - 29.6), tw - 0.8, 8.2);
-  ctx.fillStyle = close ? "#ffe848" : "#9cfaff";
-  ctx.fillText(label, Math.round(gx), Math.round(gy - 23.6));
+  ctx.strokeRect(Math.round(gx - tw / 2) + 0.4, Math.round(gy - 30.6), tw - 0.8, 8.2);
+  ctx.fillStyle = scared ? "#ffe866" : close ? "#ffe848" : "#9cfaff";
+  ctx.fillText(label, Math.round(gx), Math.round(gy - 24.6));
   ctx.restore();
 }
 

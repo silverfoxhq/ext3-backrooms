@@ -23,7 +23,7 @@ const ROOM_W = ROOM_COLS * TILE_SIZE; // 312
 const ROOM_H = ROOM_ROWS * TILE_SIZE; // 216
 
 export const CUSTOM_FLOOR_MIN = 4;
-export const CUSTOM_FLOOR_MAX = 14;
+export const CUSTOM_FLOOR_MAX = 15;
 
 export function isCustomRefFloor(floorNum) {
   return floorNum >= CUSTOM_FLOOR_MIN && floorNum <= CUSTOM_FLOOR_MAX;
@@ -35,17 +35,66 @@ export function populateCustomLevelRooms(dungeon, levelConfig, rng = Math.random
   if (!isCustomRefFloor(fl)) return;
 
   let roomIdx = 0;
+  let bombsPlaced = 0;
+  if (fl === 4) {
+    dungeon.tremorsBombsNeeded = 3;
+    dungeon.tremorsBombsCollected = 0;
+    dungeon.tremorsNestBlown = false;
+  }
   for (const room of dungeon.rooms.values()) {
     if (room.specialRoom || room.mode !== "topdown") continue;
     roomIdx++;
     const cx = ROOM_W / 2;
     const cy = ROOM_H / 2;
 
-    // LV04: DO NOT GO ALONE — Japanese Indoor Waterpark
+    // LV04: PERFECTION VALLEY (TREMORS PARODY!) — Floor-is-Lava Sand Vibrations, Graboids, Scared Ruffles & 3 Dynamite Nest Puzzle!
     if (fl === 4) {
+      const safeRocks = [
+        { x: 64, y: 66, rx: 28, ry: 20, label: "ROOF" },
+        { x: 244, y: 68, rx: 26, ry: 19, label: "ROCK" },
+        { x: 156, y: 156, rx: 32, ry: 20, label: "BOULDER" },
+      ];
+      if (room.role === "start" || room.role === "exit") {
+        safeRocks.push({ x: cx, y: cy - 8, rx: 34, ry: 22, label: "SLAB" });
+      }
+      const hasGraboid = room.role !== "start" && room.role !== "exit";
+      const hasBomb = bombsPlaced < 3 && room.role !== "exit" && (room.role === "tape" || roomIdx >= 2);
+      let bomb = null;
+      if (hasBomb) {
+        bombsPlaced++;
+        const rk = safeRocks[bombsPlaced % safeRocks.length];
+        bomb = { x: rk.x, y: rk.y, collected: false, idx: bombsPlaced };
+      }
+      room.customFeat = {
+        kind: "tremors_gulch",
+        safeRocks,
+        vibration: 0,
+        ripples: [],
+        graboid: hasGraboid
+          ? {
+              x: roomIdx % 2 === 0 ? 52 : ROOM_W - 52,
+              y: ROOM_H - 46,
+              vx: 0,
+              vy: 0,
+              hunting: false,
+              eruptTimer: 0,
+              eruptCd: 0,
+              rumbleCd: 0,
+            }
+          : null,
+        bomb,
+        nest: room.role === "exit"
+          ? { x: cx, y: cy + 8, planted: false, fuseTimer: 0, blown: false }
+          : null,
+      };
+    }
+
+    // LV05: DO NOT GO ALONE — Japanese Indoor Waterpark (lazy-river floating pool tubes that bounce faster when touched!)
+    else if (fl === 5) {
       const rings = [
-        { x: 96 + (roomIdx % 2) * 18, y: 124, r: 22, vx: 12, vy: 8, phase: roomIdx * 1.1 },
-        { x: 216 - (roomIdx % 2) * 16, y: 92, r: 22, vx: -10, vy: 11, phase: roomIdx * 2.3 },
+        { x: 96 + (roomIdx % 2) * 18, y: 124, r: 22, vx: 22, vy: 8, boostVx: 0, boostVy: 0, phase: roomIdx * 1.1 },
+        { x: 216 - (roomIdx % 2) * 16, y: 92, r: 22, vx: -18, vy: 12, boostVx: 0, boostVy: 0, phase: roomIdx * 2.3 },
+        { x: 156, y: 152, r: 19, vx: 16, vy: -10, boostVx: 0, boostVy: 0, phase: roomIdx * 3.1 },
       ];
       room.customFeat = {
         kind: "waterpark_buddy",
@@ -56,8 +105,8 @@ export function populateCustomLevelRooms(dungeon, levelConfig, rng = Math.random
       };
     }
 
-    // LV05: OVERGROWN ATRIUM — Indoor Grass Stealth & Skylight Sanctuaries
-    else if (fl === 5) {
+    // LV06: OVERGROWN ATRIUM — Indoor Grass Stealth & Skylight Sanctuaries
+    else if (fl === 6) {
       const grassPatches = [
         { x: 56, y: 56, w: 86, h: 52 },
         { x: 174, y: 116, w: 88, h: 54 },
@@ -77,8 +126,8 @@ export function populateCustomLevelRooms(dungeon, levelConfig, rng = Math.random
       };
     }
 
-    // LV06: CLOUD TERRACE — High-Altitude Crosswind & Unguarded Fog Abyss
-    else if (fl === 6) {
+    // LV07: CLOUD TERRACE — High-Altitude Crosswind & Unguarded Fog Abyss
+    else if (fl === 7) {
       const pillars = [
         { x: 108, y: 84, r: 16 },
         { x: 204, y: 132, r: 16 },
@@ -93,8 +142,8 @@ export function populateCustomLevelRooms(dungeon, levelConfig, rng = Math.random
       };
     }
 
-    // LV07: DEAD MALL // 2AM — Escalator Lanes & Hanging Disco Prism Orbs
-    else if (fl === 7) {
+    // LV08: DEAD MALL // 2AM — Escalator Lanes & Hanging Disco Prism Orbs
+    else if (fl === 8) {
       const dir = roomIdx % 2 === 0 ? 1 : -1;
       const escalators = [
         { x: 56, y: 74, w: 200, h: 24, vx: dir * 64, vy: 0 },
@@ -110,8 +159,8 @@ export function populateCustomLevelRooms(dungeon, levelConfig, rng = Math.random
       };
     }
 
-    // LV08: MIST WAVE POOL — Rolling Tidal Wave Surges & Giant Inflatable Tube Bumpers
-    else if (fl === 8) {
+    // LV09: MIST WAVE POOL — Rolling Tidal Wave Surges & Giant Inflatable Tube Bumpers
+    else if (fl === 9) {
       const tubes = [
         { x: 96, y: 92, vx: 0, vy: 0, r: 16, color: "#ffd838", inner: "#8c6e18" },
         { x: 214, y: 126, vx: 0, vy: 0, r: 16, color: "#2ea848", inner: "#164e24" },
@@ -127,8 +176,8 @@ export function populateCustomLevelRooms(dungeon, levelConfig, rng = Math.random
       };
     }
 
-    // LV09: PASTEL STACKS — Rising Bubblegum Cotton-Foam Banks & Mint Porch Loot
-    else if (fl === 9) {
+    // LV10: PASTEL STACKS — Rising Bubblegum Cotton-Foam Banks & Mint Porch Loot
+    else if (fl === 10) {
       const foams = [
         { x: 88, y: 88, r: 30, cleared: 0, hasLoot: roomIdx % 2 === 0, looted: false },
         { x: 222, y: 132, r: 32, cleared: 0, hasLoot: roomIdx % 2 === 1, looted: false },
@@ -141,8 +190,8 @@ export function populateCustomLevelRooms(dungeon, levelConfig, rng = Math.random
       };
     }
 
-    // LV10: COSMIC ARCADE '99 — 2:17 AM Twin Arcade Cabinets, Laser Overclock & Creeping Metal Chair
-    else if (fl === 10) {
+    // LV11: COSMIC ARCADE '99 — 2:17 AM Twin Arcade Cabinets, Laser Overclock & Creeping Metal Chair
+    else if (fl === 11) {
       const cabinets = [
         { x: 40, y: 74, side: "L", lit: true, cd: 0, col: "#ff5ce8" },
         { x: 40, y: 142, side: "L", lit: false, cd: 0, col: "#5ceeff" },
@@ -158,8 +207,8 @@ export function populateCustomLevelRooms(dungeon, levelConfig, rng = Math.random
       };
     }
 
-    // LV11: BALL-PIT LABYRINTH — Deep Ball-Pit Basins, Hidden Lurker Ripples & Yellow Play-Tube Shortcuts
-    else if (fl === 11) {
+    // LV12: BALL-PIT LABYRINTH — Deep Ball-Pit Basins, Hidden Lurker Ripples & Yellow Play-Tube Shortcuts
+    else if (fl === 12) {
       const pits = [
         { x: 64, y: 66, w: 76, h: 86, lurkerPhase: roomIdx * 1.3 },
         { x: 176, y: 66, w: 76, h: 86, lurkerPhase: roomIdx * 2.7 + 1.1 },
@@ -177,8 +226,8 @@ export function populateCustomLevelRooms(dungeon, levelConfig, rng = Math.random
       };
     }
 
-    // LV12: PASTEL LAZY RIVER — Winding Directional River Channels & Glowing Wall Aquariums
-    else if (fl === 12) {
+    // LV13: PASTEL LAZY RIVER — Winding Directional River Channels & Glowing Wall Aquariums
+    else if (fl === 13) {
       const dir = roomIdx % 2 === 0 ? 1 : -1;
       const riverBands = [
         { x: 32, y: 68, w: ROOM_W - 64, h: 28, vx: dir * 68, vy: 0 },
@@ -192,8 +241,8 @@ export function populateCustomLevelRooms(dungeon, levelConfig, rng = Math.random
       };
     }
 
-    // LV13: CASCADE CONCOURSE — Vaporwave Pink Marble, Triple Overhead Cyan Waterfall Chutes & Rainbow Surf Stairs
-    else if (fl === 13) {
+    // LV14: CASCADE CONCOURSE — Vaporwave Pink Marble, Triple Overhead Cyan Waterfall Chutes & Rainbow Surf Stairs
+    else if (fl === 14) {
       const chutes = [
         { x: 86, y: 108, r: 24, phase: 0.0, active: false, splashTimer: 0 },
         { x: 156, y: 108, r: 24, phase: 2.2, active: false, splashTimer: 0 },
@@ -207,8 +256,8 @@ export function populateCustomLevelRooms(dungeon, levelConfig, rng = Math.random
       };
     }
 
-    // LV14: YELLOW RAPIDS — Flooded Lime-Yellow Raft Rapids, Red/Green Tunnel Signals & Blackout Arches
-    else if (fl === 14) {
+    // LV15: YELLOW RAPIDS — Flooded Lime-Yellow Raft Rapids, Red/Green Tunnel Signals & Blackout Arches
+    else if (fl === 15) {
       const dir = roomIdx % 2 === 0 ? 1 : -1;
       const signals = [
         { x: 98, y: 58, green: true },
@@ -223,6 +272,17 @@ export function populateCustomLevelRooms(dungeon, levelConfig, rng = Math.random
         inDarkTunnel: false,
         boostTimer: 0,
       };
+    }
+  }
+  // Guarantee at least 3 Dynamite Bundles exist on LV04 Perfection Valley!
+  if (fl === 4 && bombsPlaced < 3) {
+    for (const room of dungeon.rooms.values()) {
+      if (bombsPlaced >= 3) break;
+      if (room.customFeat && room.customFeat.kind === "tremors_gulch" && !room.customFeat.bomb && room.role !== "exit") {
+        bombsPlaced++;
+        const rk = room.customFeat.safeRocks[0] || { x: 80, y: 80 };
+        room.customFeat.bomb = { x: rk.x, y: rk.y, collected: false, idx: bombsPlaced };
+      }
     }
   }
 }
@@ -245,16 +305,154 @@ export function updateCustomLevelMechanics(dt, state, audio, helpers) {
   const time = state.time || 0;
   const moveEnt = helpers.moveWithCollision;
 
-  // --- LV04: DO NOT GO ALONE (Buddy Rule & Floating Pink Polka-Dot Pool Rings) ---
-  if (f.kind === "waterpark_buddy") {
+  // --- LV04: PERFECTION VALLEY (TREMORS PARODY!) — Floor-is-Lava Vibrations, Graboids, Scared Ruffles & TNT Nest Puzzle! ---
+  if (f.kind === "tremors_gulch") {
+    const onRock = f.safeRocks.some((rk) => {
+      const dx = (pl.x - rk.x) / rk.rx;
+      const dy = (pl.y - rk.y) / rk.ry;
+      return dx * dx + dy * dy <= 1.05;
+    });
+    pl.onSafeRock = onRock;
+
+    // Walking on bare desert sand creates seismic ripples that wake up the burrowing Graboid!
+    const dogOnSand = state.dog && state.dog.rescued && !state.dog.carried && !onRock;
+    if (!onRock && (pl.moving || dogOnSand)) {
+      f.vibration = Math.min(1.0, (f.vibration || 0) + dt * (pl.dashTimer ? 0.15 : 0.65));
+      if (Math.random() < dt * 5.5) {
+        f.ripples.push({ x: pl.x, y: pl.y + 4, r: 3, maxR: 34, age: 0, life: 0.65 });
+      }
+    } else {
+      f.vibration = Math.max(0, (f.vibration || 0) - dt * 0.42);
+    }
+    for (let i = f.ripples.length - 1; i >= 0; i--) {
+      f.ripples[i].age += dt;
+      if (f.ripples[i].age >= f.ripples[i].life) f.ripples.splice(i, 1);
+    }
+
+    // Collect Burt's Dynamite / Pipe-Bomb Bundles!
+    if (f.bomb && !f.bomb.collected && Math.hypot(pl.x - f.bomb.x, pl.y - f.bomb.y) < 26) {
+      f.bomb.collected = true;
+      state.dungeon.tremorsBombsCollected = (state.dungeon.tremorsBombsCollected || 0) + 1;
+      const got = state.dungeon.tremorsBombsCollected;
+      const need = state.dungeon.tremorsBombsNeeded || 3;
+      if (audio && audio.playPickup) audio.playPickup(false);
+      if (helpers.spawnParticles) helpers.spawnParticles(f.bomb.x, f.bomb.y, ["#ff4448", "#ffe866", "#ffffff"], 18, 72);
+      if (helpers.spawnPopup) {
+        helpers.spawnPopup(
+          f.bomb.x,
+          f.bomb.y - 16,
+          got >= need ? "ALL 3 TNT FOUND! BLOW THE EXIT NEST!" : `BURT'S DYNAMITE (${got}/${need})!`,
+          "#ffaa48"
+        );
+      }
+    }
+
+    // Detonate planted Dynamite on Graboid Nest sealing the Exit TV!
+    if (f.nest && f.nest.planted && !f.nest.blown) {
+      f.nest.fuseTimer -= dt;
+      if (Math.random() < dt * 16 && helpers.spawnParticles) {
+        helpers.spawnParticles(f.nest.x, f.nest.y - 8, ["#ffe866", "#ff6838", "#ffffff"], 2, 48);
+      }
+      if (f.nest.fuseTimer <= 0) {
+        f.nest.blown = true;
+        state.dungeon.tremorsNestBlown = true;
+        state.shake = Math.max(state.shake || 0, 12);
+        state.flash = 0.72;
+        if (audio && audio.playBombExplosion) audio.playBombExplosion();
+        if (helpers.spawnParticles) helpers.spawnParticles(f.nest.x, f.nest.y, ["#ff6838", "#ffe866", "#d4a672", "#ffffff"], 38, 125);
+        if (helpers.spawnPopup) helpers.spawnPopup(f.nest.x, f.nest.y - 22, "KA-BOOM!! EXIT TV UNLOCKED!", "#ffe866");
+      }
+    }
+
+    // Subterranean Graboid AI + Scared Ruffles reaction!
+    const gb = f.graboid;
+    if (gb) {
+      gb.eruptCd = Math.max(0, (gb.eruptCd || 0) - dt);
+      gb.rumbleCd = Math.max(0, (gb.rumbleCd || 0) - dt);
+      gb.eruptTimer = Math.max(0, (gb.eruptTimer || 0) - dt);
+      gb.hunting = f.vibration > 0.22 || gb.eruptTimer > 0;
+
+      // Whenever a Graboid is active in the room, Ruffles gets visibly scared & wants to be picked up!
+      if (state.dog && state.dog.rescued) {
+        state.dog.scared = true;
+        if (!state.dog.carried && Math.random() < dt * 0.45) {
+          state.dog.bubbleText = "*whimper* HOLD ME!";
+          state.dog.bubbleTimer = 1.6;
+        }
+      }
+
+      if (gb.hunting) {
+        if (gb.rumbleCd <= 0) {
+          gb.rumbleCd = 1.65;
+          if (audio && audio.playTremorsRumble) audio.playTremorsRumble();
+        }
+        const tx = onRock ? pl.x + Math.cos(time * 2.2) * 52 : pl.x;
+        const ty = onRock ? pl.y + Math.sin(time * 2.2) * 42 : pl.y;
+        const dx = tx - gb.x;
+        const dy = ty - gb.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const spd = onRock ? 34 : 74;
+        gb.vx = (dx / dist) * spd;
+        gb.vy = (dy / dist) * spd;
+        gb.x = Math.max(24, Math.min(ROOM_W - 24, gb.x + gb.vx * dt));
+        gb.y = Math.max(30, Math.min(ROOM_H - 24, gb.y + gb.vy * dt));
+        if (Math.random() < dt * 10) {
+          f.ripples.push({ x: gb.x, y: gb.y, r: 4, maxR: 22, age: 0, life: 0.45 });
+        }
+        // Erupt if close to player standing on bare sand!
+        if (!onRock && !pl.dashTimer && Math.hypot(pl.x - gb.x, pl.y - gb.y) < 22 && gb.eruptCd <= 0) {
+          gb.eruptTimer = 1.05;
+          gb.eruptCd = 2.6;
+          state.shake = Math.max(state.shake || 0, 8);
+          if (audio && audio.playTremorsRumble) audio.playTremorsRumble();
+          if (helpers.spawnParticles) helpers.spawnParticles(gb.x, gb.y, ["#cfa068", "#7c3824", "#ffaa48"], 22, 92);
+          if (helpers.damagePlayer) helpers.damagePlayer(1, "chomped by a burrowing Graboid! Stay on boulders!");
+          else if (helpers.spawnPopup) helpers.spawnPopup(gb.x, gb.y - 20, "GRABOID ERUPTION!!", "#ff5268");
+        }
+      } else {
+        // Slowly patrol desert perimeter waiting for footsteps
+        gb.x += Math.cos(time * 0.75) * 24 * dt;
+        gb.y += Math.sin(time * 0.65) * 20 * dt;
+        gb.x = Math.max(28, Math.min(ROOM_W - 28, gb.x));
+        gb.y = Math.max(34, Math.min(ROOM_H - 28, gb.y));
+      }
+    } else if (state.dog && state.dog.rescued) {
+      state.dog.scared = false;
+    }
+  }
+
+  // --- LV05: DO NOT GO ALONE (Lazy-River Floating Pink Pool Tubes that Glide Faster When Bumped!) ---
+  else if (f.kind === "waterpark_buddy") {
     f.ringWaveCd = Math.max(0, (f.ringWaveCd || 0) - dt);
     let inRing = false;
     for (const rg of f.rings) {
-      rg.x += Math.cos(time * 0.8 + rg.phase) * rg.vx * dt * 0.45;
-      rg.y += Math.sin(time * 0.7 + rg.phase) * rg.vy * dt * 0.45;
-      rg.x = Math.max(52, Math.min(ROOM_W - 52, rg.x));
-      rg.y = Math.max(56, Math.min(ROOM_H - 46, rg.y));
-      if (Math.hypot(pl.x - rg.x, pl.y - rg.y) < rg.r + 6) inRing = true;
+      // Smooth circular lazy-river current drift!
+      const cx = ROOM_W * 0.5;
+      const cy = ROOM_H * 0.5;
+      const rx = rg.x - cx;
+      const ry = rg.y - cy;
+      const rd = Math.hypot(rx, ry) || 1;
+      // Tangential lazy-river orbital flow
+      const flowX = (-ry / rd) * 26 + Math.cos(time * 0.7 + rg.phase) * 8;
+      const flowY = (rx / rd) * 18 + Math.sin(time * 0.7 + rg.phase) * 6;
+      rg.boostVx = (rg.boostVx || 0) * Math.pow(0.24, dt);
+      rg.boostVy = (rg.boostVy || 0) * Math.pow(0.24, dt);
+      rg.x += (flowX + rg.boostVx) * dt;
+      rg.y += (flowY + rg.boostVy) * dt;
+      // Bounce cleanly off tiled pool walls!
+      if (rg.x < 40) { rg.x = 40; rg.boostVx = Math.abs(rg.boostVx) * 0.7 + 20; }
+      if (rg.x > ROOM_W - 40) { rg.x = ROOM_W - 40; rg.boostVx = -Math.abs(rg.boostVx) * 0.7 - 20; }
+      if (rg.y < 44) { rg.y = 44; rg.boostVy = Math.abs(rg.boostVy) * 0.7 + 16; }
+      if (rg.y > ROOM_H - 36) { rg.y = ROOM_H - 36; rg.boostVy = -Math.abs(rg.boostVy) * 0.7 - 16; }
+
+      // Touching a floating tube physically nudges it out of the way and sends it gliding faster!
+      const pd = Math.hypot(pl.x - rg.x, pl.y - rg.y) || 1;
+      if (pd < rg.r + 10) {
+        inRing = true;
+        const push = pl.moving ? 145 : 75;
+        rg.boostVx += ((rg.x - pl.x) / pd) * push * dt * 4.2;
+        rg.boostVy += ((rg.y - pl.y) / pd) * push * dt * 4.2;
+      }
     }
     const dogClose = state.dog && state.dog.rescued && Math.hypot(pl.x - state.dog.x, pl.y - state.dog.y) < 72;
     const miloClose = room.miloCamp && Math.hypot(pl.x - room.miloCamp.x, pl.y - room.miloCamp.y) < 84;
@@ -706,7 +904,25 @@ export function onCustomLevelPulse(state, ox, oy, maxR, audio, helpers) {
 // ===== 4. BESPOKE PROCEDURAL FLOOR PATTERNS FOR ALL 11 CUSTOM LEVELS =====
 export function drawCustomFloorPattern(ctx, x, y, r, c, floorStyle, pal, time) {
   const S = TILE_SIZE;
-  // LV04: Tiny aqua/turquoise Japanese indoor waterpark mosaic tiles
+  // LV04: Sun-baked Perfection Valley Mojave desert sand with cracked alkali ripples & sagebrush!
+  if (floorStyle === "tremors_desert") {
+    ctx.fillStyle = (r + c) % 2 === 0 ? "#cfa068" : "#c4945e";
+    ctx.fillRect(x, y, S, S);
+    ctx.strokeStyle = "rgba(116, 68, 32, 0.22)";
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(x + 2, y + 8 + (c % 3) * 3);
+    ctx.quadraticCurveTo(x + 12, y + 5 + (r % 2) * 4, x + S - 2, y + 9);
+    ctx.stroke();
+    if ((r * 7 + c * 11) % 9 === 0) {
+      ctx.fillStyle = "#5c7a3e";
+      ctx.fillRect(x + 9, y + 11, 3, 2);
+      ctx.fillRect(x + 11, y + 9, 2, 3);
+    }
+    return true;
+  }
+
+  // LV05: Tiny aqua/turquoise Japanese indoor waterpark mosaic tiles
   if (floorStyle === "waterpark_tile") {
     ctx.fillStyle = (r + c) % 2 === 0 ? "#4c7f7c" : "#447372";
     ctx.fillRect(x, y, S, S);
@@ -876,8 +1092,113 @@ export function drawCustomLevelUnderlay(ctx, room, state, time) {
   ctx.save();
   ctx.translate(ROOM_OX, ROOM_OY);
 
-  // LV04: Floating pink polka-dot pool rings!
-  if (f.kind === "waterpark_buddy") {
+  // LV04: PERFECTION VALLEY (TREMORS) — Safe Desert Boulders/Roof Slabs, Seismic Ripples, Burrowing Graboids & TNT!
+  if (f.kind === "tremors_gulch") {
+    // Expanding orange-gold seismic vibration rings from footsteps & burrowing Graboids
+    for (const rp of f.ripples || []) {
+      const t = rp.age / rp.life;
+      ctx.strokeStyle = `rgba(255, 224, 138, ${((1 - t) * 0.72).toFixed(2)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(rp.x, rp.y, rp.r + t * rp.maxR, (rp.r + t * rp.maxR) * 0.56, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Safe elevated concrete roof slabs / boulders ("Floor is Lava" sanctuaries!)
+    for (const rk of f.safeRocks || []) {
+      ctx.fillStyle = "rgba(42, 22, 10, 0.45)";
+      ctx.beginPath(); ctx.ellipse(rk.x + 2, rk.y + 4, rk.rx + 2, rk.ry + 2, 0, 0, Math.PI * 2); ctx.fill();
+      const rg = ctx.createRadialGradient(rk.x - 5, rk.y - 5, 3, rk.x, rk.y, rk.rx);
+      rg.addColorStop(0, "#d8cfc0");
+      rg.addColorStop(0.65, "#9c8f7c");
+      rg.addColorStop(1, "#5c5144");
+      ctx.fillStyle = rg;
+      ctx.strokeStyle = "#18120c";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(rk.x, rk.y, rk.rx, rk.ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "rgba(255, 248, 220, 0.75)";
+      ctx.font = "bold 5.5px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("SAFE", rk.x, rk.y + 2);
+    }
+
+    // Burt's Red Dynamite / Pipe-Bomb Bundle sitting on boulder!
+    if (f.bomb && !f.bomb.collected) {
+      const bx = f.bomb.x;
+      const by = f.bomb.y - 4 + Math.sin(time * 6) * 1.5;
+      const glow = ctx.createRadialGradient(bx, by, 2, bx, by, 18);
+      glow.addColorStop(0, "rgba(255, 92, 68, 0.65)");
+      glow.addColorStop(1, "rgba(255, 92, 68, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(bx - 18, by - 18, 36, 36);
+      ctx.fillStyle = "#d92836";
+      ctx.strokeStyle = "#08060a";
+      ctx.lineWidth = 1.1;
+      ctx.fillRect(bx - 6, by - 5, 4, 11); ctx.strokeRect(bx - 6, by - 5, 4, 11);
+      ctx.fillRect(bx - 2, by - 6, 4, 12); ctx.strokeRect(bx - 2, by - 6, 4, 12);
+      ctx.fillRect(bx + 2, by - 5, 4, 11); ctx.strokeRect(bx + 2, by - 5, 4, 11);
+      ctx.fillStyle = "#181820"; ctx.fillRect(bx - 7, by - 1, 14, 2.5);
+      // Sparking fuse tip
+      ctx.fillStyle = "#ffe866";
+      ctx.beginPath(); ctx.arc(bx, by - 9, 2.2 + Math.sin(time * 18) * 0.8, 0, Math.PI * 2); ctx.fill();
+      ctx.font = "bold 6px monospace"; ctx.textAlign = "center"; ctx.fillStyle = "#ffe866";
+      ctx.fillText("TNT", bx, by - 13);
+    }
+
+    // Subterranean Graboid tunneling dirt-mound & erupting triple-tongue jaws!
+    if (f.graboid) {
+      const gb = f.graboid;
+      const j = Math.sin(time * 28) * 2.2;
+      ctx.fillStyle = "#6e4626";
+      ctx.strokeStyle = "#26140a";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(gb.x + j * 0.4, gb.y, 16, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#9c663a";
+      ctx.beginPath(); ctx.ellipse(gb.x - 4, gb.y - 2, 7, 5, 0, 0, Math.PI * 2); ctx.arc(gb.x + 5, gb.y - 1, 5.5, 0, Math.PI * 2); ctx.fill();
+      if (gb.eruptTimer > 0) {
+        // Snapping giant desert worm mouth erupting through sand!
+        ctx.fillStyle = "#5c2620";
+        ctx.strokeStyle = "#080406";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.ellipse(gb.x, gb.y - 14, 13, 18, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#1c0608";
+        ctx.beginPath(); ctx.ellipse(gb.x, gb.y - 18, 8.5, 9.5, 0, 0, Math.PI * 2); ctx.fill();
+        // Snapping orange Graboid snake-tongues!
+        ctx.strokeStyle = "#ff6448"; ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(gb.x - 4, gb.y - 20); ctx.lineTo(gb.x - 12, gb.y - 30 + j);
+        ctx.moveTo(gb.x + 4, gb.y - 20); ctx.lineTo(gb.x + 12, gb.y - 30 - j);
+        ctx.stroke();
+      } else {
+        ctx.font = "bold 5.5px monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = gb.hunting ? "#ff5268" : "#ffe08a";
+        ctx.fillText(gb.hunting ? "GRABOID!!" : "RUMBLING...", gb.x, gb.y - 13);
+      }
+    }
+
+    // Graboid Tunnel Nest blocking the Exit TV until blown up with 3 Dynamite Bundles!
+    if (f.nest && !f.nest.blown) {
+      const nx = f.nest.x;
+      const ny = f.nest.y;
+      const got = (state.dungeon && state.dungeon.tremorsBombsCollected) || 0;
+      const need = (state.dungeon && state.dungeon.tremorsBombsNeeded) || 3;
+      ctx.fillStyle = "#4d2c1a";
+      ctx.strokeStyle = "#120806";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(nx, ny, 28, 17, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#180a08";
+      ctx.beginPath(); ctx.ellipse(nx, ny - 2, 15, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.font = "bold 6px monospace"; ctx.textAlign = "center";
+      ctx.fillStyle = f.nest.planted ? "#ff5268" : (got >= need ? "#ffe866" : "#ffaa88");
+      const msg = f.nest.planted
+        ? `FUSE LIT!! ${f.nest.fuseTimer.toFixed(1)}s — STAND BACK!`
+        : got >= need ? "[E] PLANT 3 TNT ON NEST!" : `GRABOID NEST BLOCKING TV (TNT ${got}/${need})`;
+      ctx.fillText(msg, nx, ny - 20);
+    }
+  }
+
+  // LV05: Floating pink polka-dot pool rings!
+  else if (f.kind === "waterpark_buddy") {
     for (const rg of f.rings) {
       // Water ripple shadow
       ctx.strokeStyle = "rgba(170, 255, 248, 0.35)";
@@ -1128,8 +1449,17 @@ export function drawCustomLevelOverlay(ctx, room, state, time) {
   ctx.save();
   ctx.translate(ROOM_OX, ROOM_OY);
 
-  // LV04: Iconic giant cream-and-blue waterpark pillar with red Japanese hiragana warning!
-  if (f.kind === "waterpark_buddy") {
+  // LV04: Subtle heat-shimmer & vibration danger border when walking on bare sand!
+  if (f.kind === "tremors_gulch") {
+    if ((f.vibration || 0) > 0.35) {
+      ctx.strokeStyle = `rgba(255, 118, 56, ${(f.vibration * 0.52).toFixed(2)})`;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, 1.5, ROOM_W - 3, ROOM_H - 3);
+    }
+  }
+
+  // LV05: Iconic giant cream-and-blue waterpark pillar with red Japanese hiragana warning!
+  else if (f.kind === "waterpark_buddy") {
     const px = f.pillar.x;
     const py = f.pillar.y;
     // Tall cream/blue cylindrical column anchored at north wall

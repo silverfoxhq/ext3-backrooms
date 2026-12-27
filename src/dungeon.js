@@ -317,6 +317,11 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
           role: "secret",
         };
         animeSecretRoom.doors[opp[sd.k]] = true;
+        // Lock the Anime Den on Floor 00 behind a "DO NOT ENTER" sign (unlocks Floor 01+!)
+        if (levelConfig.num === 0) {
+          mandatoryGateRoom.lockedDoors = mandatoryGateRoom.lockedDoors || {};
+          mandatoryGateRoom.lockedDoors[sd.k] = "DO NOT ENTER";
+        }
         mandatoryGateRoom.doors[sd.k] = true;
         mandatoryGateRoom.animeDoorDir = sd.k;
         rooms.set(ak, animeSecretRoom);
@@ -447,8 +452,8 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
       r.specialRoom = "bright_oaks";
       r.exitDoorDir = mandatoryExitDir;
       r.hazardTag = levelConfig.num === 0
-        ? "BRIGHT OAKS BOULEVARD"
-        : `BRIGHT OAKS // ${levelConfig.code} SAFE HUB`;
+        ? "BRIGHTON OAKS BLVD"
+        : `BRIGHTON OAKS // ${levelConfig.code} SAFE HUB`;
       buildBrightOaksRoom(r, rng, levelConfig);
     } else if (r === animeSecretRoom && levelConfig.num !== 7) {
       r.mode = "topdown";
@@ -868,7 +873,7 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
           placed++;
         }
       }
-      if (levelConfig.num === 4) r.hasRainWindows = true;
+      if (levelConfig.num === 1) r.hasRainWindows = true;
       if (levelConfig.num === 5) r.hasChandelier = true;
     }
 
@@ -910,8 +915,8 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
       }
     }
 
-    // LV04: Haunted Office Photocopier (prints cursed memos & shoots fountains of Arcade Tickets!)
-    if (levelConfig.num === 4) {
+    // LV06: Haunted Office Photocopier (Overgrown Atrium gallery — prints cursed memos & Arcade Tickets!)
+    if (levelConfig.num === 6) {
       const copyRoom =
         gadgetPool.find((r) => r.role !== "start" && !r.upgradePedestal && !r.photoEye && !r.noveltyProp) ||
         startRoom;
@@ -1013,18 +1018,18 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     };
   }
 
-  // 7. OVER-THE-SHOULDER 3D CRAWL-VENT SHORTCUTS & SEALED-VAULT ACCESS!
-  // Real strategic purpose: prioritize connecting directly to a VHS TAPE room or high-value side room!
+  // 7. OVER-THE-SHOULDER 3D CRAWL-VENT SHORTCUTS (Randomly spawned on ~55% of floors, guaranteed on LV00 & LV02 Drop-Slide!)
   const oppDir = { N: "S", S: "N", E: "W", W: "E" };
   const dirVec = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+  const spawnVentsThisFloor = levelConfig.num === 0 || levelConfig.num === 2 || rng() < 0.55;
   let ventsPlaced = 0;
-  const maxVents = 2;
+  const maxVents = spawnVentsThisFloor ? (levelConfig.num === 2 ? 2 : 1) : 0;
   const ventCandidates = [...rooms.values()].filter(
     (r) => !r.specialRoom && r.mode !== "sidescroll"
   );
-  // Prefer Tape rooms & Start room connections so vents serve as memorable tape-vault entries & shortcuts!
+  // Shuffle deterministically & prefer Tape / Start room connections
   ventCandidates.sort((a, b) => {
-    const score = (r) => (r.role === "tape" ? 3 : r.role === "start" ? 2 : 0);
+    const score = (r) => (r.role === "tape" ? 3 : r.role === "start" ? 2 : 0) + (rng() - 0.5) * 1.5;
     return score(b) - score(a);
   });
   for (const rA of ventCandidates) {
@@ -1038,7 +1043,9 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
       if (rB.crawlVents && Object.keys(rB.crawlVents).length > 0) continue;
       rA.crawlVents = rA.crawlVents || {};
       rB.crawlVents = rB.crawlVents || {};
-      const reason = (rA.role === "tape" || rB.role === "tape") ? "VHS VAULT BYPASS" : "MAINTENANCE SHORTCUT";
+      const reason = levelConfig.num === 2
+        ? "UNSTABLE PIPE DUCT"
+        : (rA.role === "tape" || rB.role === "tape") ? "VHS VAULT BYPASS" : "MAINTENANCE SHORTCUT";
       rA.crawlVents[dKey] = reason;
       rB.crawlVents[oppDir[dKey]] = reason;
       ventsPlaced++;
@@ -1190,16 +1197,16 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
   }
 
   // Spawn Towering Unkillable Big Bad(s) roaming the level!
-  // LV00-02: The Bacteria • LV03 Debut: THE MIMIC • LV05+: Partygoer (=) & Void Stalker • LV12+: Dual Big Bads!
+  // LV00-02: THE WIRE HOWLER • LV03 Debut: THE MIMIC • LV05+: Partygoer (=) & Void Stalker • LV12+: Dual Big Bads!
   const BIG_BAD_META = {
     bacteria: {
       kind: "bacteria",
-      name: "THE BACTERIA",
+      name: "THE WIRE HOWLER",
       spriteKey: "apex_bacteria",
-      auraColor: "rgba(255, 34, 24, 0.22)",
-      ringColor: "#ff2b1c",
-      alert: "!! THE BACTERIA SPOTTED YOU — RUN !!",
-      caught: "caught by the bacteria — keep running!",
+      auraColor: "rgba(255, 22, 42, 0.28)",
+      ringColor: "#ff243c",
+      alert: "!! THE WIRE HOWLER FOUND YOU — RUN !!",
+      caught: "snared by the Wire Howler — keep moving!",
     },
     mimic: {
       kind: "mimic",
@@ -1232,7 +1239,51 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
 
   const makeApex = (kind, spawnRoom, delay = 5.5) => {
     const meta = BIG_BAD_META[kind] || BIG_BAD_META.bacteria;
-    return {
+    // 8. PROP SPACING GUARDRAIL — Guarantee >= 58px clearance between EVERY interactable in every room!
+  // Prevents Gary/Vending/Coins or Checkpoint Save/Secret overlap on ANY floor (LV00..LV99)!
+  const INTERACTABLE_KEYS = [
+    "exitPortal", "savePoint", "rescueDog", "gary", "vendingMachine", "slotMachine",
+    "terminal", "noveltyProp", "easterEgg", "payphone", "prismPad", "upgradePedestal",
+    "crackedVault", "circuitVault", "circuitRelay", "upgradeGate", "serviceLift",
+    "miloCamp", "miloWalkman", "lobbyNote", "paIntercom", "megCamp", "steamValve",
+    "teslaCoil", "copier", "hotelBell", "sweepsTerminal", "fakeExitTv",
+  ];
+  const MIN_PROP_DIST = 58;
+  for (const r of rooms.values()) {
+    if (r.specialRoom || r.mode !== "topdown") continue;
+    const placed = [];
+    for (const key of INTERACTABLE_KEYS) {
+      const pr = r[key];
+      if (!pr || typeof pr.x !== "number" || typeof pr.y !== "number") continue;
+      const tooClose = () => placed.some((o) => Math.hypot(pr.x - o.x, pr.y - o.y) < MIN_PROP_DIST);
+      if (tooClose()) {
+        let bestTile = null;
+        let bestMinD = -1;
+        for (let tr = 1; tr < ROOM_ROWS - 1; tr++) {
+          for (let tc = 1; tc < ROOM_COLS - 1; tc++) {
+            if (r.grid[tr][tc] !== TILE.FLOOR) continue;
+            if ((tr === 1 || tr === ROOM_ROWS - 2) && Math.abs(tc - 6) <= 1) continue;
+            if ((tc === 1 || tc === ROOM_COLS - 2) && Math.abs(tr - 4) <= 1) continue;
+            const cx = tc * TILE_SIZE + TILE_SIZE / 2;
+            const cy = tr * TILE_SIZE + TILE_SIZE / 2;
+            const minD = placed.reduce((acc, o) => Math.min(acc, Math.hypot(cx - o.x, cy - o.y)), 999);
+            if (minD > bestMinD) {
+              bestMinD = minD;
+              bestTile = { x: cx, y: cy, tr, tc };
+            }
+          }
+        }
+        if (bestTile && bestMinD >= 42) {
+          pr.x = bestTile.x;
+          pr.y = bestTile.y;
+          r.grid[bestTile.tr][bestTile.tc] = TILE.FLOOR;
+        }
+      }
+      placed.push({ x: pr.x, y: pr.y });
+    }
+  }
+
+  return {
       ...meta,
       roomKey: keyOf(spawnRoom.gx, spawnRoom.gy),
       x: (ROOM_COLS * TILE_SIZE) / 2,
@@ -1657,7 +1708,12 @@ function buildRoomInterior(room, rng, levelConfig) {
 
   if (hasShifting) {
     const fCount = room.hazardTag === ROOM_HAZARDS.SHIFTING ? 4 + Math.floor(rng() * 3) : 2 + Math.floor(rng() * 2);
-    const fStyle = levelConfig.palette.furnitureStyle || "bench";
+    const themeFurnPool =
+      levelConfig.theme === THEME_FAMILIES.LOBBY ? ["desk", "printer", "cabinet"] :
+      levelConfig.theme === THEME_FAMILIES.OFFICE ? ["train_bench", "crate"] :
+      (levelConfig.theme === THEME_FAMILIES.POOLROOMS || levelConfig.theme === THEME_FAMILIES.COURTYARD) ? ["pool_tube", "pool_lounger"] :
+      [levelConfig.palette.furnitureStyle || "train_bench"];
+    const fStyle = themeFurnPool[Math.floor(rng() * themeFurnPool.length)];
     let placed = 0;
     for (let tries = 0; tries < 50 && placed < fCount; tries++) {
       const c = 2 + Math.floor(rng() * (ROOM_COLS - 4));
@@ -1686,7 +1742,12 @@ function buildRoomInterior(room, rng, levelConfig) {
     }
   } else if (room.role !== "exit") {
     // Spawn 1–2 playful pushable bowling props (rolling chairs / CRT carts) in regular rooms too!
-    const fStyle = levelConfig.palette.furnitureStyle || "chair";
+    const themeFurnPool2 =
+      levelConfig.theme === THEME_FAMILIES.LOBBY ? ["desk", "printer", "cabinet"] :
+      levelConfig.theme === THEME_FAMILIES.OFFICE ? ["train_bench", "crate"] :
+      (levelConfig.theme === THEME_FAMILIES.POOLROOMS || levelConfig.theme === THEME_FAMILIES.COURTYARD) ? ["pool_tube", "pool_lounger"] :
+      [levelConfig.palette.furnitureStyle || "desk"];
+    const fStyle = themeFurnPool2[Math.floor(rng() * themeFurnPool2.length)];
     const propCount = room.role === "start" ? 1 : 1 + (rng() < 0.45 ? 1 : 0);
     for (let pIdx = 0; pIdx < propCount; pIdx++) {
       const c = pIdx === 0 ? 3 : ROOM_COLS - 4;

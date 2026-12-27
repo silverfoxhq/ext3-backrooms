@@ -207,6 +207,159 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
       y: ROOM_OY + ep.y + 8,
       fn: () => drawExitPortal(ctx, ROOM_OX + ep.x, ROOM_OY + ep.y, ep, sprites, state, time),
     });
+    // MILESTONE BOSS SET-PIECE PYLONS / RELAY BREAKERS / VOID ANCHORS (LV10, LV20, LV70, LV99!)
+    if (ep.bossWave && !ep.bossCleared && ep.bossWave.pylons && ep.bossWave.pylons.length) {
+      const bw = ep.bossWave;
+      const ex = ROOM_OX + ep.x;
+      const ey = ROOM_OY + ep.y - 10;
+      // Draw crackling tether beams + Boss Core Eye floating above Exit TV!
+      drawList.push({
+        y: ROOM_OY + ep.y + 12,
+        fn: () => {
+          ctx.save();
+          for (const py of bw.pylons) {
+            if (py.hp <= 0) continue;
+            const px = ROOM_OX + py.x;
+            const pyy = ROOM_OY + py.y - 8;
+            ctx.strokeStyle = py.color || "#ff4c88";
+            ctx.lineWidth = 1.6 + Math.sin(time * 18 + py.phase) * 0.6;
+            ctx.globalAlpha = 0.72;
+            ctx.beginPath();
+            ctx.moveTo(px, pyy);
+            ctx.lineTo((px + ex) / 2 + Math.sin(time * 24 + py.phase) * 5, (pyy + ey) / 2 + Math.cos(time * 22 + py.phase) * 4);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+          }
+          // Floating Boss Signal Core hovering over Exit CRT TV
+          const bob = Math.sin(time * 5.2) * 3;
+          const coreColor = bw.floor >= 70 ? "#b85cff" : bw.floor >= 20 ? "#ff4878" : "#5ceeff";
+          const cg = ctx.createRadialGradient(ex, ey - 14 + bob, 2, ex, ey - 14 + bob, 22);
+          cg.addColorStop(0, "rgba(255,255,255,0.9)");
+          cg.addColorStop(0.45, coreColor);
+          cg.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.globalAlpha = 0.88;
+          ctx.fillStyle = cg;
+          ctx.fillRect(ex - 22, ey - 36 + bob, 44, 44);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = "#100c1e";
+          ctx.fillRect(Math.round(ex - 8), Math.round(ey - 21 + bob), 16, 13);
+          ctx.strokeStyle = coreColor;
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(Math.round(ex - 8), Math.round(ey - 21 + bob), 16, 13);
+          ctx.fillStyle = Math.floor(time * 10) % 2 === 0 ? "#ffe848" : "#ff3b58";
+          ctx.fillRect(Math.round(ex - 4), Math.round(ey - 17 + bob), 8, 5);
+          ctx.fillStyle = "#080612";
+          ctx.fillRect(Math.round(ex - 1.5), Math.round(ey - 16 + bob), 3, 3);
+          ctx.restore();
+        },
+      });
+      for (const py of bw.pylons) {
+        if (py.hp <= 0) continue;
+        drawList.push({
+          y: ROOM_OY + py.y + 8,
+          fn: () => {
+            const px = ROOM_OX + py.x;
+            const pyy = ROOM_OY + py.y;
+            const pulse = 1 + Math.sin(time * 10 + py.phase) * 0.16;
+            const g = ctx.createRadialGradient(px, pyy - 6, 2, px, pyy - 6, 20 * pulse);
+            g.addColorStop(0, py.color || "#5ceeff");
+            g.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.save();
+            ctx.globalAlpha = 0.45;
+            ctx.fillStyle = g;
+            ctx.fillRect(px - 22, pyy - 28, 44, 44);
+            ctx.globalAlpha = 1;
+            // Base plinth
+            ctx.fillStyle = "#0d0b18";
+            ctx.fillRect(Math.round(px - 8), Math.round(pyy - 2), 16, 6);
+            // Tall pixel pylon crystal / relay coil
+            ctx.fillStyle = py.hitFlash > 0 ? "#ffffff" : "#1c1830";
+            ctx.fillRect(Math.round(px - 5), Math.round(pyy - 18), 10, 17);
+            ctx.strokeStyle = py.hitFlash > 0 ? "#ffffff" : (py.color || "#5ceeff");
+            ctx.lineWidth = 1.3;
+            ctx.strokeRect(Math.round(px - 5), Math.round(pyy - 18), 10, 17);
+            // Glowing core bar inside pylon
+            ctx.fillStyle = py.color || "#5ceeff";
+            const barH = Math.max(3, Math.round(11 * (py.hp / py.maxHp)));
+            ctx.fillRect(Math.round(px - 2.5), Math.round(pyy - 4 - barH), 5, barH);
+            // HP pips
+            for (let i = 0; i < py.maxHp; i++) {
+              ctx.fillStyle = i < py.hp ? "#ffe848" : "rgba(30,22,44,0.85)";
+              ctx.fillRect(Math.round(px - (py.maxHp * 4) / 2 + i * 4), Math.round(pyy + 6), 3, 2);
+            }
+            ctx.font = "bold 5.5px monospace";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#fff4a8";
+            ctx.fillText("BREAK!", Math.round(px), Math.round(pyy - 21));
+            ctx.restore();
+          },
+        });
+      }
+    }
+  }
+
+  // ROGUELIKE CURSED VHS SHRINE ALTAR (LV02+ risk-reward pact!)
+  if (room.cursedShrine) {
+    const cs = room.cursedShrine;
+    drawList.push({
+      y: ROOM_OY + cs.y + 8,
+      fn: () => {
+        const sx = ROOM_OX + cs.x;
+        const sy = ROOM_OY + cs.y;
+        const used = Boolean(cs.used);
+        ctx.save();
+        // Glowing mystic tracking-line sigil mat on floor
+        const auraR = used ? 14 : 20 + Math.sin(time * 4.5) * 2.5;
+        const ag = ctx.createRadialGradient(sx, sy + 2, 2, sx, sy + 2, auraR);
+        ag.addColorStop(0, used ? "rgba(96, 86, 128, 0.28)" : "rgba(255, 48, 124, 0.52)");
+        ag.addColorStop(0.6, used ? "rgba(40, 32, 60, 0.1)" : "rgba(164, 52, 255, 0.24)");
+        ag.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = ag;
+        ctx.fillRect(sx - 24, sy - 22, 48, 48);
+        ctx.strokeStyle = used ? "rgba(120,110,148,0.45)" : "rgba(255,88,162,0.75)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + 4, 14, 7.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        // Obsidian pedestal
+        ctx.fillStyle = "#161224";
+        ctx.fillRect(Math.round(sx - 9), Math.round(sy - 8), 18, 13);
+        ctx.strokeStyle = used ? "#524a68" : "#ff4c88";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(Math.round(sx - 9), Math.round(sy - 8), 18, 13);
+        ctx.fillStyle = "#261e3c";
+        ctx.fillRect(Math.round(sx - 11), Math.round(sy - 10), 22, 3);
+        // Levitating crimson cursed VHS tape above the altar!
+        if (!used) {
+          const bob = Math.sin(time * 4.8) * 2.2;
+          ctx.fillStyle = "#100c1a";
+          ctx.fillRect(Math.round(sx - 7), Math.round(sy - 20 + bob), 14, 8);
+          ctx.strokeStyle = "#ff4c78";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(Math.round(sx - 7), Math.round(sy - 20 + bob), 14, 8);
+          ctx.fillStyle = "#ff3b68";
+          ctx.fillRect(Math.round(sx - 5), Math.round(sy - 18 + bob), 10, 3);
+          ctx.fillStyle = "#ffe866";
+          ctx.fillRect(Math.round(sx - 4), Math.round(sy - 14 + bob), 2, 1.5);
+          ctx.fillRect(Math.round(sx + 2), Math.round(sy - 14 + bob), 2, 1.5);
+          // Flickering wax candles flanking the altar
+          const flk = Math.sin(time * 22) > 0 ? "#ffe848" : "#ff7838";
+          ctx.fillStyle = "#e8dcca";
+          ctx.fillRect(Math.round(sx - 13), Math.round(sy - 4), 2.5, 6);
+          ctx.fillRect(Math.round(sx + 10.5), Math.round(sy - 4), 2.5, 6);
+          ctx.fillStyle = flk;
+          ctx.fillRect(Math.round(sx - 12.5), Math.round(sy - 7), 1.8, 2.5);
+          ctx.fillRect(Math.round(sx + 11), Math.round(sy - 7), 1.8, 2.5);
+        }
+        if (state && state.player && Math.hypot(state.player.x - cs.x, state.player.y - cs.y) < 46) {
+          ctx.font = "bold 7px monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = used ? "#9892b4" : "#ff88c8";
+          ctx.fillText(used ? "PACT SEALED" : "[E] CURSED SHRINE", Math.round(sx), Math.round(sy - 25));
+        }
+        ctx.restore();
+      },
+    });
   }
 
   // Level 03 SHAKING MYSTERY CARDBOARD BOX (distinct taped box with air-holes rocking on the floor — Ruffles pops out!)
@@ -601,8 +754,17 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
           e.type === "smudge" ? (e.awake ? "smudgeAwake" : "smudgeSleep") : e.type;
         const sp = sprites.get(key, time + e.phase, e.awake ? 7.5 : 4.5);
 
-        // Unmistakable red danger ring beneath chasing enemies (or pale dazzle ring when blinded by flashlight!)
-        if (e.blindTimer > 0) {
+        // Unmistakable red danger ring beneath chasing enemies (or violet-gold Elite ring / pale dazzle ring!)
+        if (e.isElite && e.blindTimer <= 0) {
+          const ePulse = 12.5 + Math.sin(time * 12 + e.phase) * 2.2;
+          ctx.save();
+          ctx.strokeStyle = Math.floor(time * 10) % 2 === 0 ? "#ffe848" : "#d85cff";
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.ellipse(ex, ey + 5, ePulse, ePulse * 0.54, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        } else if (e.blindTimer > 0) {
           const bPulse = 12 + Math.sin(time * 22 + e.phase) * 2.5;
           ctx.save();
           ctx.strokeStyle = "rgba(255, 250, 180, 0.92)";
@@ -625,8 +787,33 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
         ctx.save();
         if (e.hitFlash > 0) ctx.filter = "brightness(2.4) saturate(1.8)";
         else if (e.blindTimer > 0) ctx.filter = "brightness(1.8) contrast(0.9)";
+        else if (e.isElite) {
+          // Crisp violet/gold chromatic afterimage for Elite Glitch-Crowned enemies!
+          ctx.globalAlpha = 0.34;
+          const jx = Math.sin(time * 26 + e.phase) * 2.2;
+          ctx.filter = "hue-rotate(240deg) saturate(2.2) brightness(1.3)";
+          drawSp(ctx, sp, Math.round(ex - spW(sp) / 2 + jx), Math.round(ey - spH(sp) + 10 + bob));
+          ctx.globalAlpha = 1;
+          ctx.filter = "contrast(1.18) saturate(1.35)";
+        }
         drawSp(ctx, sp, Math.round(ex - spW(sp) / 2), Math.round(ey - spH(sp) + 10 + bob));
         ctx.restore();
+
+        // Floating Golden Pixel Crown above Elite Glitch-Crowned Enemies!
+        if (e.isElite) {
+          const cy = Math.round(ey - spH(sp) + 2 + bob + Math.sin(time * 7 + e.phase) * 1.4);
+          ctx.save();
+          ctx.fillStyle = "#120a24";
+          ctx.fillRect(Math.round(ex - 6), cy - 5, 12, 6);
+          ctx.fillStyle = "#ffe848";
+          ctx.fillRect(Math.round(ex - 5), cy - 2, 10, 2.5);
+          ctx.fillRect(Math.round(ex - 5), cy - 5, 2, 3.5);
+          ctx.fillRect(Math.round(ex - 1), cy - 6, 2, 4.5);
+          ctx.fillRect(Math.round(ex + 3), cy - 5, 2, 3.5);
+          ctx.fillStyle = "#ff48d8";
+          ctx.fillRect(Math.round(ex - 1), cy - 2.5, 2, 1.8);
+          ctx.restore();
+        }
 
         // Comic flashlight blind recoil bubble or "!" alert + tiny HP bar when damaged!
         if (e.blindTimer > 0) {
@@ -638,6 +825,11 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
           ctx.fillRect(Math.round(ex - sw / 2), Math.round(ey - spH(sp) + bob - 1), Math.round(sw), 8.5);
           ctx.fillStyle = "#fff69a";
           ctx.fillText(shout, Math.round(ex), Math.round(ey - spH(sp) + 5.5 + bob));
+        } else if (e.isElite) {
+          ctx.font = "bold 5.5px monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#ffe866";
+          ctx.fillText("★ELITE", Math.round(ex), Math.round(ey - spH(sp) - 5 + bob));
         } else if (e.awake) {
           ctx.font = "bold 8px monospace";
           ctx.textAlign = "center";
@@ -649,10 +841,10 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
           ctx.fillStyle = "#9ad4ff";
           ctx.fillText("zzz", Math.round(ex), Math.round(ey - spH(sp) + 8));
         }
-        if (e.hp < e.maxHp) {
+        if (e.hp < e.maxHp || e.isElite) {
           const bw = e.maxHp * 5;
           for (let i = 0; i < e.maxHp; i++) {
-            ctx.fillStyle = i < e.hp ? "#ff3b48" : "rgba(40, 20, 30, 0.7)";
+            ctx.fillStyle = i < e.hp ? (e.isElite ? "#ffe848" : "#ff3b48") : "rgba(40, 20, 30, 0.7)";
             ctx.fillRect(Math.round(ex - bw / 2 + i * 5), Math.round(ey + 8), 4, 2);
           }
         }
@@ -1167,26 +1359,33 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     ctx.restore();
   }
 
-  // 10b. MILESTONE MINI-BOSS CLIMAX LOCKDOWN BAR (LV05, LV10, LV15, LV20 Exit CRT TV Ambush!)
+  // 10b. MILESTONE MINI-BOSS CLIMAX LOCKDOWN BAR (LV05, LV10, LV15, LV20, LV70, LV99!)
   if (room.exitPortal && room.exitPortal.bossWave && !room.exitPortal.bossCleared) {
     const bw = room.exitPortal.bossWave;
-    const pct = Math.max(0, Math.min(1, 1 - bw.timer / Math.max(1, bw.maxTimer)));
+    const hasPylons = bw.pylons && bw.pylons.length > 0;
+    const alivePylons = hasPylons ? bw.pylons.filter((p) => p.hp > 0).length : 0;
+    const pct = hasPylons
+      ? Math.max(0, Math.min(1, 1 - alivePylons / bw.pylons.length))
+      : Math.max(0, Math.min(1, 1 - bw.timer / Math.max(1, bw.maxTimer)));
     const bx = ROOM_OX + ROOM_W / 2;
     const by = ROOM_OY + 12;
     ctx.save();
-    ctx.fillStyle = "rgba(18, 4, 14, 0.90)";
-    ctx.fillRect(bx - 104, by - 6, 208, 22);
+    ctx.fillStyle = "rgba(18, 4, 14, 0.92)";
+    ctx.fillRect(bx - 116, by - 6, 232, 24);
     ctx.strokeStyle = Math.floor(time * 8) % 2 === 0 ? "#ff3b52" : "#ffe848";
     ctx.lineWidth = 1.4;
-    ctx.strokeRect(bx - 103.5, by - 5.5, 207, 21);
-    ctx.font = "bold 6.4px monospace";
+    ctx.strokeRect(bx - 115.5, by - 5.5, 231, 23);
+    ctx.font = "bold 6.1px monospace";
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffe866";
-    ctx.fillText(`${bw.title} — ${Math.max(0, bw.timer).toFixed(1)}s`, bx, by + 2.5);
+    const statusText = hasPylons
+      ? `${bw.title} • BREAK ${alivePylons}/${bw.pylons.length} [SPACE/F] • ${Math.max(0, bw.timer).toFixed(0)}s`
+      : `${bw.title} — ${Math.max(0, bw.timer).toFixed(1)}s`;
+    ctx.fillText(statusText, bx, by + 2.5);
     ctx.fillStyle = "rgba(255, 58, 82, 0.28)";
-    ctx.fillRect(bx - 92, by + 6, 184, 6);
-    ctx.fillStyle = pct > 0.75 ? "#74ff9e" : "#ff4268";
-    ctx.fillRect(bx - 92, by + 6, Math.round(184 * pct), 6);
+    ctx.fillRect(bx - 102, by + 7, 204, 6);
+    ctx.fillStyle = pct > 0.65 ? "#74ff9e" : "#ff4268";
+    ctx.fillRect(bx - 102, by + 7, Math.round(204 * pct), 6);
     ctx.restore();
   }
 
@@ -1318,6 +1517,19 @@ function drawLightingAndFlashlight(ctx, room, pal, theme, state, time) {
       darkCtx.fillStyle = wg;
       darkCtx.beginPath();
       darkCtx.arc(wx, wy, 46, 0, Math.PI * 2);
+      darkCtx.fill();
+    }
+
+    // Cursed VHS Shrine punches an eerie crimson-violet glow through dark rooms!
+    if (room.cursedShrine && !room.cursedShrine.used) {
+      const sx = ROOM_OX + room.cursedShrine.x;
+      const sy = ROOM_OY + room.cursedShrine.y;
+      const sg = darkCtx.createRadialGradient(sx, sy, 4, sx, sy, 44);
+      sg.addColorStop(0, "rgba(255,255,255,0.92)");
+      sg.addColorStop(1, "rgba(255,255,255,0)");
+      darkCtx.fillStyle = sg;
+      darkCtx.beginPath();
+      darkCtx.arc(sx, sy, 44, 0, Math.PI * 2);
       darkCtx.fill();
     }
 
@@ -5061,6 +5273,13 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
     if (bo.jukebox) cands.push({ k: "jukebox", d: Math.hypot(px - bo.jukebox.x, py - bo.jukebox.y) });
     if (bo.mailbox) cands.push({ k: "mailbox", d: Math.hypot(px - bo.mailbox.x, py - bo.mailbox.y) });
     if (bo.hwySign) cands.push({ k: "hwySign", d: Math.hypot(px - bo.hwySign.x, py - bo.hwySign.y) });
+    const bestFl = (state && state.meta && state.meta.bestFloor) || 0;
+    const curFlBo = (state && state.dungeon && state.dungeon.floorNum) || 0;
+    const hubReach = Math.max(bestFl, curFlBo);
+    if (bo.mirror) cands.push({ k: "mirror", d: Math.hypot(px - bo.mirror.x, py - bo.mirror.y) });
+    if (bo.doghouse && (hubReach >= 3 || (state && state.dog && state.dog.rescued))) cands.push({ k: "doghouse", d: Math.hypot(px - bo.doghouse.x, py - bo.doghouse.y) });
+    if (bo.surfRack && hubReach >= 7) cands.push({ k: "surfRack", d: Math.hypot(px - bo.surfRack.x, py - bo.surfRack.y) });
+    if (bo.trophyCase && hubReach >= 10) cands.push({ k: "trophyCase", d: Math.hypot(px - bo.trophyCase.x, py - bo.trophyCase.y) });
     if (nbTmp.fatGuy) cands.push({ k: "fatGuy", d: Math.hypot(px - nbTmp.fatGuy.x, py - nbTmp.fatGuy.y) });
     if (nbTmp.fireBoy) cands.push({ k: "fireBoy", d: Math.hypot(px - nbTmp.fireBoy.x, py - nbTmp.fireBoy.y) });
     if (nbTmp.fireBoy && typeof nbTmp.fireBoy.bearX === "number") {
@@ -5127,6 +5346,140 @@ function pushBrightOaksDrawables(drawList, ctx, bo, state, time) {
   ];
   for (const h of houses) {
     drawList.push({ y: ROOM_OY + h.y + 10, fn: () => drawHouse(h.x, h.y, h.roof, h.wall, h.burn) });
+  }
+
+  // EVOLVING BRIGHT OAKS HUB TROPHIES & FULL-LENGTH WARDROBE MIRROR!
+  const hubBestFloor = Math.max((state && state.meta && state.meta.bestFloor) || 0, (state && state.dungeon && state.dungeon.floorNum) || 0);
+  // 1. Always-Available Standing Wardrobe Mirror (swap Suit Colors & Ruffles Auras right inside the hub!)
+  if (bo.mirror) {
+    const mr = bo.mirror;
+    drawList.push({
+      y: ROOM_OY + mr.y + 6,
+      fn: () => {
+        const mx = ROOM_OX + mr.x;
+        const my = ROOM_OY + mr.y;
+        const close = closestInteract === "mirror";
+        const eqSkin = getEquippedSkin(state && state.meta);
+        ctx.fillStyle = "rgba(0,0,0,0.36)";
+        ctx.beginPath(); ctx.ellipse(mx, my + 5, 8, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+        // Ornate silver/gold standing frame
+        ctx.fillStyle = close ? "#ffe866" : "#b8c6dc";
+        ctx.fillRect(mx - 6, my - 15, 12, 19);
+        // Glass reflecting player's equipped suit color + shimmer!
+        ctx.fillStyle = "#1c283e";
+        ctx.fillRect(mx - 4.5, my - 13.5, 9, 15.5);
+        ctx.fillStyle = eqSkin.color || "#ffd62e";
+        ctx.globalAlpha = 0.72;
+        ctx.fillRect(mx - 2.5, my - 8, 5, 7);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "rgba(255,255,255,0.65)";
+        ctx.fillRect(mx - 3.5, my - 12, 2, 5);
+        if (close) drawBubble(mx, my - 19, "[E] SUITS & AURAS", "#ffe848");
+      },
+    });
+  }
+  // 2. LV03+ PERMANENT TROPHY: Ruffles's Red-Roofed Doghouse!
+  if (bo.doghouse && (hubBestFloor >= 3 || (state && state.dog && state.dog.rescued))) {
+    const dh = bo.doghouse;
+    drawList.push({
+      y: ROOM_OY + dh.y + 8,
+      fn: () => {
+        const dx = ROOM_OX + dh.x;
+        const dy = ROOM_OY + dh.y;
+        const close = closestInteract === "doghouse";
+        ctx.fillStyle = "rgba(0,0,0,0.35)";
+        ctx.beginPath(); ctx.ellipse(dx, dy + 6, 11, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#e8d6b8";
+        ctx.fillRect(dx - 9, dy - 5, 18, 11);
+        ctx.fillStyle = "#1c1218";
+        ctx.beginPath();
+        ctx.arc(dx, dy + 2, 4.2, Math.PI, 0);
+        ctx.lineTo(dx + 4.2, dy + 6);
+        ctx.lineTo(dx - 4.2, dy + 6);
+        ctx.closePath();
+        ctx.fill();
+        // Crisp red roof
+        ctx.fillStyle = close ? "#ff5a6e" : "#c83244";
+        ctx.beginPath();
+        ctx.moveTo(dx - 11, dy - 4);
+        ctx.lineTo(dx, dy - 13);
+        ctx.lineTo(dx + 11, dy - 4);
+        ctx.closePath();
+        ctx.fill();
+        // Golden bone sign
+        ctx.fillStyle = "#ffe866";
+        ctx.fillRect(dx - 3, dy - 7, 6, 2);
+        if (close || !dh.used) {
+          drawBubble(dx, dy - 17, close ? (dh.used ? "RUFFLES'S PAD" : "[E] DOGHOUSE +TREAT") : "🐾 LV03", close ? "#ffe848" : "#ffa872");
+        }
+      },
+    });
+  }
+  // 3. LV07+ PERMANENT TROPHY: Navarre Beach Surfboard & Golden VHS Rack!
+  if (bo.surfRack && hubBestFloor >= 7) {
+    const sr = bo.surfRack;
+    drawList.push({
+      y: ROOM_OY + sr.y + 6,
+      fn: () => {
+        const sx = ROOM_OX + sr.x;
+        const sy = ROOM_OY + sr.y;
+        const close = closestInteract === "surfRack";
+        ctx.fillStyle = "rgba(0,0,0,0.36)";
+        ctx.beginPath(); ctx.ellipse(sx, sy + 5, 10, 3, 0, 0, Math.PI * 2); ctx.fill();
+        // Bright turquoise Navarre surfboard planted upright in sand bucket
+        ctx.fillStyle = "#3ce8ff";
+        ctx.beginPath();
+        ctx.ellipse(sx - 3, sy - 6, 4.2, 11.5, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffe848";
+        ctx.fillRect(sx - 4, sy - 11, 2, 10);
+        // Stacked golden VHS trophy cassettes right beside it
+        ctx.fillStyle = "#ffd644";
+        ctx.fillRect(sx + 3, sy - 5, 8, 9);
+        ctx.fillStyle = "#181426";
+        ctx.fillRect(sx + 4, sy - 3, 6, 2);
+        ctx.fillRect(sx + 4, sy + 1, 6, 2);
+        if (close || !sr.used) {
+          drawBubble(sx, sy - 20, close ? (sr.used ? "NAVARRE RACK" : "[E] BEACH BOOST") : "🌊 LV07", close ? "#ffe848" : "#5ceeff");
+        }
+      },
+    });
+  }
+  // 4. LV10+ PERMANENT TROPHY: Golden Milestone Trophy Pedestal!
+  if (bo.trophyCase && hubBestFloor >= 10) {
+    const tc = bo.trophyCase;
+    drawList.push({
+      y: ROOM_OY + tc.y + 8,
+      fn: () => {
+        const tx = ROOM_OX + tc.x;
+        const ty = ROOM_OY + tc.y;
+        const close = closestInteract === "trophyCase";
+        const g = ctx.createRadialGradient(tx, ty - 4, 2, tx, ty - 4, 18);
+        g.addColorStop(0, "rgba(255, 226, 72, 0.45)");
+        g.addColorStop(1, "rgba(255, 226, 72, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(tx - 18, ty - 22, 36, 36);
+        ctx.fillStyle = "#221a34";
+        ctx.fillRect(tx - 9, ty - 5, 18, 10);
+        ctx.strokeStyle = "#ffe248";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(tx - 9, ty - 5, 18, 10);
+        // Gleaming golden CRT cup trophy on top + milestone star pips (10 / 20 / 70 / 99)
+        ctx.fillStyle = "#ffe848";
+        ctx.fillRect(tx - 4, ty - 13, 8, 6);
+        ctx.fillRect(tx - 2, ty - 7, 4, 2);
+        ctx.fillStyle = "#5ceeff";
+        ctx.fillRect(tx - 2.5, ty - 11.5, 5, 3);
+        const stars = (hubBestFloor >= 10 ? 1 : 0) + (hubBestFloor >= 20 ? 1 : 0) + (hubBestFloor >= 70 ? 1 : 0) + (hubBestFloor >= 99 ? 1 : 0);
+        for (let i = 0; i < stars; i++) {
+          ctx.fillStyle = "#ffe866";
+          ctx.fillRect(tx - 6 + i * 3.8, ty - 2, 2.2, 2.2);
+        }
+        if (close || !tc.used) {
+          drawBubble(tx, ty - 18, close ? (tc.used ? "TROPHY CASE" : "[E] BLESSING +♥") : "★ TROPHIES", close ? "#ffe848" : "#ffe866");
+        }
+      },
+    });
   }
 
   // MILO'S #1994 CUL-DE-SAC MAILBOX (Center Island Care Package!)

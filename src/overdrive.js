@@ -162,6 +162,55 @@ export function getNextMilestone(bestFloor = 0) {
   return RUN_MILESTONES.find((m) => bestFloor < m.floor) || RUN_MILESTONES[RUN_MILESTONES.length - 1];
 }
 
+// ===== CHALLENGE TAPE MUTATORS (Hades Pact of Punishment Style Bonus ★ Runs!) =====
+export const CHALLENGE_MUTATORS = [
+  {
+    id: "blackout_tape",
+    name: "BLACKOUT TAPE",
+    icon: "☾",
+    color: "#7cf6ff",
+    bonusPct: 50,
+    desc: "Every room is shrouded in deep darkness — rely on your Crank Light!",
+  },
+  {
+    id: "double_stalkers",
+    name: "DOUBLE STALKERS",
+    icon: "☠",
+    color: "#ff4c68",
+    bonusPct: 60,
+    desc: "A second relentless Big Bad hunts every floor starting on LV00.",
+  },
+  {
+    id: "glass_run",
+    name: "2-HEART GLASS RUN",
+    icon: "♥",
+    color: "#ff72c8",
+    bonusPct: 75,
+    desc: "Max Hearts locked to 2 — razor-thin survival for massive ★ payouts.",
+  },
+  {
+    id: "turbo_horrors",
+    name: "OVERCLOCKED FOES",
+    icon: "⚡",
+    color: "#ffe248",
+    bonusPct: 40,
+    desc: "Monsters move 28% faster & Elite Glitch-Crowned foes appear on LV02+.",
+  },
+];
+
+export function getMutatorBonusPct(activeMap) {
+  if (!activeMap) return 0;
+  let total = 0;
+  for (const m of CHALLENGE_MUTATORS) {
+    if (activeMap[m.id]) total += m.bonusPct;
+  }
+  return total;
+}
+
+export function getMutatorTicketMult(activeMap) {
+  return 1 + getMutatorBonusPct(activeMap) / 100;
+}
+
 export const META_UPGRADES = [
   {
     id: "hazmat_armor",
@@ -242,6 +291,10 @@ export function loadMeta() {
     lastDailyDate: "",
     equippedSkin: "classic",
     unlockedSkins: { classic: true },
+    equippedAura: "warm",
+    unlockedAuras: { warm: true },
+    activeMutators: {},
+    milestonesClaimed: {},
     ranks: {},
     achievements: {},
     archive: {
@@ -260,6 +313,9 @@ export function loadMeta() {
       ...fresh,
       ...p,
       unlockedSkins: { classic: true, ...(p.unlockedSkins || {}) },
+      unlockedAuras: { warm: true, ...(p.unlockedAuras || {}) },
+      activeMutators: { ...(p.activeMutators || {}) },
+      milestonesClaimed: { ...(p.milestonesClaimed || {}) },
       ranks: { ...(p.ranks || {}) },
       achievements: { ...(p.achievements || {}) },
       archive: {

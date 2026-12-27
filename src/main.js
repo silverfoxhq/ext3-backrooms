@@ -5,9 +5,12 @@ import { generateDungeon, ROOM_COLS, ROOM_ROWS, TILE, TILE_SIZE } from "./dungeo
 import { getLevelConfig } from "./levels.js";
 import {
   ACHIEVEMENTS,
+  CHALLENGE_MUTATORS,
   getActiveFusions,
   getComboRank,
   getMetaCost,
+  getMutatorBonusPct,
+  getMutatorTicketMult,
   getNextMilestone,
   loadMeta,
   META_UPGRADES,
@@ -249,6 +252,7 @@ const state = {
   meta: loadMeta(),
   shopOpen: false,
   wardrobeOpen: false,
+  mutatorOpen: false,
   mapOpen: false,
   archiveOpen: false,
   archiveTab: "secrets",
@@ -633,7 +637,9 @@ function recordArchive(category, id) {
 
 function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, skipMetaUnlock = false) {
   const clamped = Math.max(0, Math.min(99, Math.floor(levelNum)));
-  const dungeon = generateDungeon(clamped, customSeed);
+  const activeMuts = { ...((state.meta && state.meta.activeMutators) || {}) };
+  state.activeMutators = activeMuts;
+  const dungeon = generateDungeon(clamped, customSeed, activeMuts);
   const cfg = dungeon.levelConfig;
   const keepSanity = state.player && clamped > 0 ? Math.max(65, state.player.sanity) : 100;
   const keepBatt = state.player && clamped > 0 ? Math.max(45, state.player.battery) : 50;
@@ -748,7 +754,8 @@ function startNewRun(levelNum = 0, customSeed = null, resetCompanion = false, sk
     }
   }
 
-  const maxHp = Math.max(3, Math.min(8, state.maxHp || 3));
+  const maxHp = activeMuts.glass_run ? 2 : Math.max(3, Math.min(8, state.maxHp || 3));
+  if (activeMuts.glass_run) state.maxHp = 2;
   state.player = {
     x: ROOM_W / 2,
     y: ROOM_H / 2 + 12,
@@ -1017,6 +1024,55 @@ function applyDialogueChoice(choice) {
   audio.playVhsInsert();
   triggerHaptic("crank");
 
+  if (eff === "cursed_blood_splice") {
+    if (!pl || (state.maxHp || 3) <= 2) {
+      audio.playUiDenied();
+      startDialogue([{ speaker: "broadcaster", mood: "sinister", text: "You barely have two beats left in that chest. Come back with a spare Heart, kid." }]);
+      return;
+    }
+    if (room && room.cursedShrine) {
+      room.cursedShrine.used = true;
+      room.cursedShrine.pact = "blood";
+    }
+    state.maxHp = Math.max(2, (state.maxHp || 3) - 1);
+    pl.maxHp = state.maxHp;
+    pl.hp = Math.min(pl.hp, pl.maxHp);
+    awardTickets(18, pl.x, pl.y);
+    awardTokens(4, pl.x + 12, pl.y);
+    spawnParticles(pl.x, pl.y, ["#ff3b68", "#ffe848", "#d85cff", "#ffffff"], 28, 92);
+    state.shake = Math.max(state.shake, 4.5);
+    state.tearBoost = 0.75;
+    audio.playJackpot();
+    dismissSubtitle();
+    openVhsDraft(null, "shrine");
+    return;
+  }
+  if (eff === "cursed_blackout_pact") {
+    if (room && room.cursedShrine) {
+      room.cursedShrine.used = true;
+      room.cursedShrine.pact = "blackout";
+    }
+    if (state.dungeon && state.dungeon.rooms) {
+      for (const r of state.dungeon.rooms.values()) {
+        if (!r.specialRoom) r.isDark = true;
+      }
+    }
+    if (pl) pl.sanity = Math.max(15, pl.sanity - 25);
+    awardTickets(25, pl ? pl.x : 156, pl ? pl.y : 108);
+    awardTokens(6, pl ? pl.x + 12 : 168, pl ? pl.y : 108);
+    audio.playJackpot();
+    state.shake = Math.max(state.shake, 5.0);
+    state.tearBoost = 0.85;
+    if (pl) spawnParticles(pl.x, pl.y, ["#9a48ff", "#ffe848", "#5ceeff"], 30, 96);
+    startDialogue([
+      { speaker: "broadcaster", mood: "sinister", text: "{shake}LIGHTS OUT ACROSS THE FLOOR!{/} Hope your crank arm's warm. ({pink}+25 ★{/} & {gold}+6¢{/})" },
+    ]);
+    return;
+  }
+  if (eff === "cursed_walk_away") {
+    dismissSubtitle();
+    return;
+  }
   if (eff === "defy_intro") {
     state.storyFlags.defiance += 1;
     awardTickets(5, pl ? pl.x : 156, pl ? pl.y : 120);
@@ -1580,12 +1636,32 @@ function spawnPopup(x, y, text, color = "#ffe866") {
 
 function awardTickets(baseAmount, x = null, y = null) {
   const luck = (state.meta.ranks && state.meta.ranks.luck_777) || 0;
-  const total = Math.max(1, Math.round(baseAmount * (1 + luck * 0.3)));
+  const curseMult = getMutatorTicketMult(state.activeMutators || (state.meta && state.meta.activeMutators));
+  const total = Math.max(1, Math.round(baseAmount * (1 + luck * 0.3) * curseMult));
   state.meta.tickets = (state.meta.tickets || 0) + total;
   state.runStats.ticketsEarned = (state.runStats.ticketsEarned || 0) + total;
   saveMeta(state.meta);
   if (x !== null && y !== null) {
     spawnPopup(x, y - 18, `+${total} ★`, "#ff88dc");
+  }
+}
+
+function handleEliteDefeat(e) {
+  if (!e || !e.isElite || e.eliteLooted) return;
+  e.eliteLooted = true;
+  audio.playJackpot();
+  triggerHaptic("rescue");
+  state.shake = Math.max(state.shake, 5.5);
+  state.flash = Math.max(state.flash || 0, 0.45);
+  spawnParticles(e.x, e.y - 6, ["#ffe848", "#d85cff", "#5ceeff", "#ffffff"], 34, 108);
+  spawnPopup(e.x, e.y - 24, "★ ELITE CROWN KO! +12★", "#ffe848");
+  awardTickets(12, e.x, e.y);
+  awardTokens(3, e.x + 12, e.y);
+  addScore(900, e.x, e.y);
+  if (!state.vhsDraft) {
+    setTimeout(() => {
+      if (state.mode === "playing" && !state.vhsDraft) openVhsDraft(null, "elite");
+    }, 360);
   }
 }
 
@@ -1861,6 +1937,10 @@ function syncVhsDraftUI() {
   if (subEl) {
     subEl.textContent = state.vhsDraft.source === "vending"
       ? "ALMOND-MATIC DISPENSED A RARE BOOTLEG — PICK 1 MOD TO SPLICE NOW!"
+      : state.vhsDraft.source === "elite"
+      ? "★ ELITE GLITCH-CROWNED BOUNTY — SPLICE 1 FREE BOOTLEG MOD!"
+      : state.vhsDraft.source === "shrine"
+      ? "☠ CURSED VHS PACT SEALED — CLAIM YOUR FORBIDDEN BOOTLEG MOD!"
       : "TAPE SYNC COMPLETE — SPLICE 1 BOOTLEG VHS MOD INTO YOUR SIGNAL!";
   }
   cardsEl.innerHTML = "";
@@ -2247,6 +2327,7 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
         awardTokens(state.feverTimer > 0 ? 2 : 1, e.x + 8, e.y);
         awardTickets(state.feverTimer > 0 ? 2 : 1);
         addScore(150);
+        if (e.isElite) handleEliteDefeat(e);
         if (overclock || Math.random() < 0.38) {
           room.pickups.push({
             type: overclock ? "almond" : Math.random() < 0.55 ? "battery" : "almond",
@@ -2257,6 +2338,32 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
         }
       } else {
         spawnPopup(e.x, e.y - 8, "BONK!", "#ffe048");
+      }
+    }
+  }
+
+  // MILESTONE BOSS SET-PIECE PYLONS (LV10 / LV20 / LV70 / LV99): Pulse shatters them!
+  if (room.exitPortal && room.exitPortal.bossWave && !room.exitPortal.bossCleared && room.exitPortal.bossWave.pylons) {
+    const bw = room.exitPortal.bossWave;
+    const pylonDmg = (state.feverTimer > 0 ? 2 : 1) + (state.upgrades && state.upgrades.master_tape ? 1 : 0);
+    for (const py of bw.pylons) {
+      if (py.hp <= 0) continue;
+      if (Math.hypot(py.x - ox, py.y - oy) < maxR + 22) {
+        py.hp = Math.max(0, py.hp - pylonDmg);
+        py.hitFlash = 0.25;
+        audio.playHit(true);
+        state.shake = Math.max(state.shake, 4.0);
+        state.hitstop = Math.max(state.hitstop, 0.032);
+        spawnParticles(py.x, py.y - 6, [py.color || "#5ceeff", "#ffe848", "#ffffff"], 18, 86);
+        if (py.hp <= 0) {
+          bw.timer = Math.max(0.2, bw.timer - 4.0);
+          awardTokens(2, py.x, py.y);
+          addScore(450, py.x, py.y);
+          spawnPopup(py.x, py.y - 16, "⚡ PYLON SHATTERED!", "#ffe848");
+          audio.playJackpot();
+        } else {
+          spawnPopup(py.x, py.y - 14, `CRACK (${py.hp}/${py.maxHp})`, py.color || "#5ceeff");
+        }
       }
     }
   }
@@ -3217,6 +3324,11 @@ function triggerInteract() {
     if (bo.jukebox) targets.push({ kind: "jukebox", d: Math.hypot(pl.x - bo.jukebox.x, pl.y - bo.jukebox.y) });
     if (bo.mailbox) targets.push({ kind: "mailbox", d: Math.hypot(pl.x - bo.mailbox.x, pl.y - bo.mailbox.y) });
     if (bo.hwySign) targets.push({ kind: "hwySign", d: Math.hypot(pl.x - bo.hwySign.x, pl.y - bo.hwySign.y) });
+    const hubBest = Math.max((state.meta && state.meta.bestFloor) || 0, (state.dungeon && state.dungeon.floorNum) || 0);
+    if (bo.mirror) targets.push({ kind: "mirror", d: Math.hypot(pl.x - bo.mirror.x, pl.y - bo.mirror.y) });
+    if (bo.doghouse && (hubBest >= 3 || (state.dog && state.dog.rescued))) targets.push({ kind: "doghouse", d: Math.hypot(pl.x - bo.doghouse.x, pl.y - bo.doghouse.y) });
+    if (bo.surfRack && hubBest >= 7) targets.push({ kind: "surfRack", d: Math.hypot(pl.x - bo.surfRack.x, pl.y - bo.surfRack.y) });
+    if (bo.trophyCase && hubBest >= 10) targets.push({ kind: "trophyCase", d: Math.hypot(pl.x - bo.trophyCase.x, pl.y - bo.trophyCase.y) });
     if (bo.bikes && bo.bikes.length) {
       let bestBike = null;
       let bestBd = 999;
@@ -3232,6 +3344,62 @@ function triggerInteract() {
     const closest = targets[0];
 
     if (closest && closest.d < 48) {
+      if (closest.kind === "mirror") {
+        audio.playAnimeSparkle();
+        openWardrobe();
+        return;
+      }
+      if (closest.kind === "doghouse") {
+        const dh = bo.doghouse;
+        if (!dh.used) {
+          dh.used = true;
+          state.dog.treats = (state.dog.treats || 0) + 1;
+          pl.sanity = Math.min(100, pl.sanity + 18);
+          audio.playDogHappy();
+          triggerHaptic("pickup");
+          spawnParticles(dh.x, dh.y - 6, ["#ff88b4", "#ffe866", "#ffffff"], 18, 64);
+          spawnPopup(dh.x, dh.y - 18, "🐾 +1 TREAT +SANITY!", "#ffe866");
+          showSubtitle("* RUFFLES'S DOGHOUSE (LV03 Trophy): Fresh peanut-butter bone tucked inside! (+1 Treat & +18 Sanity)", 3.8, false);
+        } else {
+          audio.playDogHappy();
+          spawnPopup(dh.x, dh.y - 16, "♥ COZY DOGHOUSE", "#ffa872");
+        }
+        return;
+      }
+      if (closest.kind === "surfRack") {
+        const sr = bo.surfRack;
+        if (!sr.used) {
+          sr.used = true;
+          state.espressoTimer = Math.max(state.espressoTimer || 0, 22);
+          awardTokens(2, sr.x, sr.y);
+          audio.playPickup(true);
+          triggerHaptic("pickup");
+          spawnParticles(sr.x, sr.y - 6, ["#3ce8ff", "#ffe848", "#ffffff"], 20, 70);
+          spawnPopup(sr.x, sr.y - 18, "🌊 +2¢ & BEACH SPEED!", "#5ceeff");
+          showSubtitle("* NAVARRE SURF & GOLD VHS RACK (LV07 Trophy): Ocean breeze charges your boots! (+2¢ & +15% Speed for 22s)", 4.0, false);
+        } else {
+          audio.playVhsDeckClick();
+          spawnPopup(sr.x, sr.y - 16, "🌊 NAVARRE TROPHY", "#5ceeff");
+        }
+        return;
+      }
+      if (closest.kind === "trophyCase") {
+        const tc = bo.trophyCase;
+        if (!tc.used) {
+          tc.used = true;
+          pl.battery = 100;
+          pl.hp = Math.min(pl.maxHp, pl.hp + 1);
+          audio.playJackpot();
+          triggerHaptic("rescue");
+          spawnParticles(tc.x, tc.y - 6, ["#ffe848", "#5ceeff", "#ff68d8", "#ffffff"], 24, 78);
+          spawnPopup(tc.x, tc.y - 18, "★ +1 HEART & FULL LIGHT!", "#ffe848");
+          showSubtitle(`* MILESTONE TROPHY CASE (BEST LV${String(hubBest).padStart(2, "0")}): Your conquered CRT stars restore +1 Heart & 100% Light!`, 4.2, false);
+        } else {
+          audio.playVhsDeckClick();
+          spawnPopup(tc.x, tc.y - 16, `★ BEST LV${String(hubBest).padStart(2, "0")}`, "#ffe866");
+        }
+        return;
+      }
       if (closest.kind === "mailbox") {
         const mb = bo.mailbox;
         if (!mb.opened) {
@@ -3667,6 +3835,31 @@ function triggerInteract() {
     }
   }
 
+  // ROGUELIKE CURSED VHS SHRINE ALTAR (LV02+ risk-reward pact!)
+  if (room.cursedShrine && Math.hypot(pl.x - room.cursedShrine.x, pl.y - room.cursedShrine.y) < 48) {
+    const cs = room.cursedShrine;
+    if (cs.used) {
+      audio.playUiDenied();
+      spawnPopup(cs.x, cs.y - 16, "PACT SEALED", "#9a90b8");
+      showSubtitle("* The Cursed VHS Altar lies cold and silent. Your bargain is already etched onto magnetic tape.", 3.6, false);
+      return;
+    }
+    audio.playVHSInsert(2);
+    startDialogue([
+      {
+        speaker: "broadcaster",
+        mood: "sinister",
+        text: "A humming {pink}CURSED VHS SHRINE{/}. Trade flesh or light for forbidden signal power—what's your wager?",
+        choices: [
+          { label: "BLOOD SPLICE (-1 Max Heart → Free VHS Mod + 18★ + 4¢)", effect: "cursed_blood_splice" },
+          { label: "BLACKOUT PACT (Darken Floor & -25 Sanity → +25★ + 6¢)", effect: "cursed_blackout_pact" },
+          { label: "Walk away (leave the altar untouched)", effect: "cursed_walk_away" },
+        ],
+      },
+    ]);
+    return;
+  }
+
   // 4. Exit CRT TV + VCR Deck — Plug in EACH VHS Tape INDIVIDUALLY (1/3 -> 2/3 -> 3/3) with mechanical VHS clunk!
   if (room.exitPortal && !room.exitPortal.ritualActive) {
     const ep = room.exitPortal;
@@ -3682,13 +3875,45 @@ function triggerInteract() {
         if (ep.insertedTapes >= state.totalTapes) {
           const fl = state.dungeon ? state.dungeon.floorNum : 0;
           const bossMeta = {
-            5: { title: "LV05 CLIMAX: WATERPARK AMBUSH", dur: 14, msg: "!! LV05 SIGNAL AMBUSH !!\nHold out for 14s while the Exit CRT locks its signal!" },
-            10: { title: "LV10 CLIMAX: PASTEL STATIC STORM", dur: 14, msg: "!! LV10 STATIC STORM !!\nDodge & pulse for 14s while the Exit CRT charges!" },
-            15: { title: "LV15 CLIMAX: RAPIDS OVERLOAD", dur: 14, msg: "!! LV15 SIGNAL BREACH !!\nSurvive 14s while the Exit CRT stabilizes!" },
-            20: { title: "LV20 FINALE: CHANNEL EXT3 CLASH", dur: 16, msg: "!! LV20 ARCHIVE FINALE !!\nSurvive 16s to conquer Floor 20 & unlock ALL 00–99 levels!" },
+            5: { title: "LV05 CLIMAX: WATERPARK AMBUSH", dur: 14, pylonCount: 0, rewardTickets: 25, msg: "!! LV05 SIGNAL AMBUSH !!\nHold out for 14s while the Exit CRT locks its signal!" },
+            10: { title: "LV10 BOSS: SIGNAL WARDEN", dur: 22, pylonCount: 3, pylonHp: 2, rewardTickets: 45, msg: "!! LV10 MILESTONE BOSS: SIGNAL WARDEN !!\nShatter all 3 STATIC PYLONS with [SPACE] Pulse or [F] Light!" },
+            15: { title: "LV15 CLIMAX: RAPIDS OVERLOAD", dur: 15, pylonCount: 0, rewardTickets: 35, msg: "!! LV15 SIGNAL BREACH !!\nSurvive 15s while the Exit CRT stabilizes!" },
+            20: { title: "LV20 BOSS: MASTER DECK AVATAR", dur: 26, pylonCount: 4, pylonHp: 2, rewardTickets: 75, msg: "!! LV20 FINALE: SHATTER THE MASTER DECK !!\nBreak all 4 COLOR-BAR RELAYS with [SPACE] or [F] to free Milo!" },
+            70: { title: "LV70 BOSS: SUB-STATIC SOVEREIGN", dur: 30, pylonCount: 5, pylonHp: 3, rewardTickets: 120, msg: "!! LV70 ABYSS BOSS: SUB-STATIC SOVEREIGN !!\nDestroy all 5 VOID ANCHORS with [SPACE] or [F] to banish the abyss!" },
+            99: { title: "LV99 FINALE: TRUE CORE EJECT", dur: 34, pylonCount: 6, pylonHp: 3, rewardTickets: 200, msg: "!! LV99 TRUE CORE CLIMAX !!\nShatter all 6 CORE SEALS to switch Channel EXT3 off forever!" },
           }[fl];
           if (bossMeta && !ep.bossCleared && !ep.bossWave) {
-            ep.bossWave = { floor: fl, title: bossMeta.title, timer: bossMeta.dur, maxTimer: bossMeta.dur, spawnCd: 0.35, orbCd: 1.9 };
+            const pylons = [];
+            if (bossMeta.pylonCount > 0) {
+              const pylonCols = ["#5ceeff", "#ffe848", "#ff48c8", "#74ff9e", "#b85cff", "#ff5268"];
+              const count = bossMeta.pylonCount;
+              for (let i = 0; i < count; i++) {
+                const a = (i / count) * Math.PI * 2 - Math.PI / 2;
+                const px = Math.max(38, Math.min(ROOM_W - 38, ep.x + Math.cos(a) * 86));
+                const py = Math.max(42, Math.min(ROOM_H - 36, ep.y + Math.sin(a) * 62));
+                pylons.push({
+                  x: px,
+                  y: py,
+                  hp: bossMeta.pylonHp || 2,
+                  maxHp: bossMeta.pylonHp || 2,
+                  color: pylonCols[i % pylonCols.length],
+                  hitFlash: 0,
+                  lightCook: 0,
+                  phase: i * 1.4,
+                });
+              }
+            }
+            ep.bossWave = {
+              floor: fl,
+              title: bossMeta.title,
+              timer: bossMeta.dur,
+              maxTimer: bossMeta.dur,
+              rewardTickets: bossMeta.rewardTickets || 25,
+              pylons,
+              spawnCd: 0.45,
+              orbCd: 1.75,
+            };
+            if (fl >= 70) room.isDark = true;
             audio.playApexDread("voidwarden");
             triggerHaptic("roar");
             state.shake = Math.max(state.shake, 5.5);
@@ -4565,7 +4790,7 @@ function update(dt) {
   }
   syncDialogUI();
 
-  if (state.mode !== "playing" || state.paused || state.dialogPaused || state.vhsDraft || (state.skills && state.skills.open) || state.shopOpen || state.wardrobeOpen || state.runSummaryOpen || state.mapOpen || state.archiveOpen || (state.intro && state.intro.active)) return;
+  if (state.mode !== "playing" || state.paused || state.dialogPaused || state.vhsDraft || (state.skills && state.skills.open) || state.shopOpen || state.wardrobeOpen || state.mutatorOpen || state.runSummaryOpen || state.mapOpen || state.archiveOpen || (state.intro && state.intro.active)) return;
   if (state.hitstop > 0) {
     state.hitstop = Math.max(0, state.hitstop - dt);
     return;
@@ -4817,7 +5042,7 @@ function update(dt) {
     }
   }
 
-  // STEP 5: MILESTONE MINI-BOSS CLIMAX LOCKDOWN (LV05, LV10, LV15, LV20!)
+  // STEP 5: MILESTONE MINI-BOSS CLIMAX LOCKDOWN (LV05, LV10, LV15, LV20, LV70, LV99!)
   if (room.exitPortal && room.exitPortal.bossWave && !room.exitPortal.bossCleared) {
     const ep = room.exitPortal;
     const bw = ep.bossWave;
@@ -4825,9 +5050,48 @@ function update(dt) {
     bw.spawnCd -= dt;
     bw.orbCd -= dt;
     state.tearBoost = Math.max(state.tearBoost, 0.28);
+    // Allow Crank Flashlight [F] to overload & shatter Boss Pylons too!
+    if (bw.pylons && bw.pylons.length) {
+      const beamOnNow = pl.battery > 12 && (pl.crankHeld || pl.overchargeTimer > 0);
+      const beamAngleNow = pl.dir === "up" ? -Math.PI / 2 : pl.dir === "down" ? Math.PI / 2 : pl.dir === "left" ? Math.PI : 0;
+      for (const py of bw.pylons) {
+        py.hitFlash = Math.max(0, (py.hitFlash || 0) - dt);
+        if (py.hp <= 0) continue;
+        if (beamOnNow) {
+          const pdx = py.x - pl.x;
+          const pdy = py.y - pl.y;
+          const pd = Math.hypot(pdx, pdy);
+          if (pd < 126) {
+            let ad = Math.atan2(pdy, pdx) - beamAngleNow;
+            while (ad > Math.PI) ad -= Math.PI * 2;
+            while (ad < -Math.PI) ad += Math.PI * 2;
+            if (Math.abs(ad) < 0.65) {
+              py.lightCook = (py.lightCook || 0) + dt;
+              if (py.lightCook >= 0.72) {
+                py.lightCook = 0;
+                py.hp = Math.max(0, py.hp - 1);
+                py.hitFlash = 0.25;
+                audio.playHit(true);
+                spawnParticles(py.x, py.y - 6, [py.color || "#5ceeff", "#ffe848", "#ffffff"], 14, 78);
+                if (py.hp <= 0) {
+                  bw.timer = Math.max(0.2, bw.timer - 4.0);
+                  awardTokens(2, py.x, py.y);
+                  spawnPopup(py.x, py.y - 16, "⚡ BEAM OVERLOAD!", "#ffe848");
+                  audio.playJackpot();
+                } else {
+                  spawnPopup(py.x, py.y - 14, `OVERLOAD (${py.hp}/${py.maxHp})`, py.color || "#5ceeff");
+                }
+              }
+            }
+          }
+        }
+      }
+      const remainingPylons = bw.pylons.filter((p) => p.hp > 0).length;
+      if (remainingPylons === 0) bw.timer = 0;
+    }
     const alive = room.enemies.filter((e) => e.hp > 0).length;
-    if (bw.spawnCd <= 0 && alive < (bw.floor >= 20 ? 4 : 3)) {
-      bw.spawnCd = bw.floor >= 15 ? 2.4 : 2.9;
+    if (bw.spawnCd <= 0 && alive < (bw.floor >= 70 ? 5 : bw.floor >= 20 ? 4 : 3)) {
+      bw.spawnCd = bw.floor >= 70 ? 2.1 : bw.floor >= 15 ? 2.4 : 2.9;
       // Pick a guaranteed open TILE.FLOOR spot >= 62px away from player (never inside pillars!)
       let sx = 36;
       let sy = 36;
@@ -4848,19 +5112,20 @@ function update(dt) {
       }
       const pool = bw.floor === 5 ? ["phantom", "skitter"] : bw.floor === 10 ? ["smiler", "hound"] : ["wretch", "skitter", "smiler"];
       const kind = pool[Math.floor(Math.random() * pool.length)];
+      const isBossElite = bw.floor >= 70 && alive === 0;
       room.enemies.push({
-        type: kind, x: sx, y: sy, vx: 0, vy: 0, hp: 2, maxHp: 2, awake: true,
-        stunTimer: 0.35, blindTimer: 0, hitFlash: 0, actionCd: 1.1, dashTimer: 0, phase: Math.random() * 6,
+        type: kind, x: sx, y: sy, vx: 0, vy: 0, hp: isBossElite ? 4 : 2, maxHp: isBossElite ? 4 : 2, awake: true,
+        isElite: isBossElite, stunTimer: 0.35, blindTimer: 0, hitFlash: 0, actionCd: 1.1, dashTimer: 0, phase: Math.random() * 6,
       });
       spawnParticles(sx, sy, ["#ff3b52", "#ffe848", "#5ceeff"], 12, 62);
     }
     if (bw.orbCd <= 0) {
-      bw.orbCd = bw.floor >= 15 ? 1.9 : 2.4;
-      const count = bw.floor >= 15 ? 6 : 4;
-      const baseA = state.elapsed * 0.9;
+      bw.orbCd = bw.floor >= 70 ? 1.55 : bw.floor >= 15 ? 1.9 : 2.4;
+      const count = bw.floor >= 70 ? 8 : bw.floor >= 15 ? 6 : 4;
+      const baseA = state.elapsed * (bw.floor >= 70 ? 1.35 : 0.9);
       for (let i = 0; i < count; i++) {
         const a = baseA + (i / count) * Math.PI * 2;
-        room.projectiles.push({ x: ep.x, y: ep.y + 4, vx: Math.cos(a) * 68, vy: Math.sin(a) * 68, life: 2.8 });
+        room.projectiles.push({ x: ep.x, y: ep.y + 4, vx: Math.cos(a) * (bw.floor >= 70 ? 78 : 68), vy: Math.sin(a) * (bw.floor >= 70 ? 78 : 68), life: 2.8 });
       }
     }
     if (bw.timer <= 0) {
@@ -4876,19 +5141,21 @@ function update(dt) {
       room.projectiles = [];
       pl.hp = Math.min(pl.maxHp, pl.hp + 1);
       pl.sanity = Math.min(100, pl.sanity + 35);
-      awardTokens(8, ep.x - 10, ep.y);
-      awardTickets(25, ep.x + 10, ep.y);
-      addScore(2500, ep.x, ep.y);
+      const bossTickets = bw.rewardTickets || 25;
+      const bossCoins = bw.floor >= 70 ? 20 : bw.floor >= 20 ? 12 : 8;
+      awardTokens(bossCoins, ep.x - 10, ep.y);
+      awardTickets(bossTickets, ep.x + 10, ep.y);
+      addScore(bw.floor >= 70 ? 6000 : 2500, ep.x, ep.y);
       spawnConfettiBurst(52);
       audio.playJackpot();
       audio.playTVWarp();
       triggerHaptic("rescue");
       state.flash = 0.85;
       state.shake = 6.0;
-      spawnPopup(ep.x, ep.y - 20, "CLIMAX CLEARED!! ★", "#ffe848");
+      spawnPopup(ep.x, ep.y - 20, "BOSS CONQUERED!! ★", "#ffe848");
       ep.ritualActive = true;
       ep.ritualTimer = 1.85;
-      showSubtitle(`* ★ ${bw.title} CONQUERED!\n  +25 Arcade Tickets, +8 Brass Tokens & +1 Heart! Warping deeper into Channel EXT3...`, 5.4, false);
+      showSubtitle(`* ★ ${bw.title} CONQUERED!\n  +${bossTickets} Arcade Tickets, +${bossCoins} Brass Tokens & +1 Heart! Warping deeper into Channel EXT3...`, 5.4, false);
       if (bw.floor === 10) startFlashbackTape("lv10");
       else if (bw.floor === 20) startFlashbackTape("lv20");
     }
@@ -5518,6 +5785,7 @@ function update(dt) {
             if (e.hp <= 0) {
               advanceDare("zap_3", 1);
               room.pickups.push({ type: "token", x: e.x, y: e.y, collected: false });
+              if (e.isElite) handleEliteDefeat(e);
             }
             break;
           }
@@ -6146,6 +6414,7 @@ function update(dt) {
       advanceDare("zap_3", 1);
       awardTokens(2, e.x + 8, e.y);
       awardTickets(2);
+      if (e.isElite) handleEliteDefeat(e);
       continue;
     }
 
@@ -6175,6 +6444,7 @@ function update(dt) {
                 if (getSkillMods(state).dashResetOnKo && pl) pl.dashCd = 0;
                 addCombo(1, e.x, e.y);
                 awardTokens(1, e.x, e.y);
+                if (e.isElite) handleEliteDefeat(e);
               }
             }
           }
@@ -6222,7 +6492,8 @@ function update(dt) {
     } else if (e.type === "smudge") {
       if (!e.awake && dist < 88) e.awake = true;
       if (e.awake) {
-        const sp = 36 + Math.min(24, state.dungeon.floorNum * 0.35);
+        const turboMul = state.activeMutators && state.activeMutators.turbo_horrors ? 1.28 : 1.0;
+        const sp = (36 + Math.min(24, state.dungeon.floorNum * 0.35)) * turboMul;
         moveWithCollision(room, e, (dx / dist) * sp * dt, (dy / dist) * sp * dt, 9, true);
       }
     } else if (e.type === "skitter") {
@@ -6232,8 +6503,9 @@ function update(dt) {
         e.actionCd = 1.2 + Math.random() * 0.7;
         e.dashTimer = 0.32;
         const a = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.5;
-        e.vx = Math.cos(a) * 118;
-        e.vy = Math.sin(a) * 118;
+        const turboMul = state.activeMutators && state.activeMutators.turbo_horrors ? 1.25 : 1.0;
+        e.vx = Math.cos(a) * 118 * turboMul;
+        e.vy = Math.sin(a) * 118 * turboMul;
       }
       if (e.dashTimer > 0) {
         e.dashTimer -= dt;
@@ -6255,7 +6527,8 @@ function update(dt) {
       }
     } else if (e.type === "hound") {
       // Backrooms Hound: fast crouched hunter (recoils hard when blinded by flashlight!)
-      const sp = 52 + Math.min(20, state.dungeon.floorNum * 0.32);
+      const turboMul = state.activeMutators && state.activeMutators.turbo_horrors ? 1.28 : 1.0;
+      const sp = (52 + Math.min(20, state.dungeon.floorNum * 0.32)) * turboMul;
       moveWithCollision(room, e, (dx / dist) * sp * dt, (dy / dist) * sp * dt, 8, true);
     } else if (e.type === "duller") {
       // Backrooms Duller: Weeping-Angel style — glides ONLY when your back is turned!
@@ -6814,16 +7087,25 @@ function syncTouchUI() {
       const dMail = bo.mailbox ? Math.hypot(pl.x - bo.mailbox.x, pl.y - bo.mailbox.y) : 999;
       const dHwy = bo.hwySign ? Math.hypot(pl.x - bo.hwySign.x, pl.y - bo.hwySign.y) : 999;
       const dJuke = bo.jukebox ? Math.hypot(pl.x - bo.jukebox.x, pl.y - bo.jukebox.y) : 999;
+      const hubReach = Math.max((state.meta && state.meta.bestFloor) || 0, (state.dungeon && state.dungeon.floorNum) || 0);
+      const dMir = bo.mirror ? Math.hypot(pl.x - bo.mirror.x, pl.y - bo.mirror.y) : 999;
+      const dDogH = bo.doghouse && (hubReach >= 3 || (state.dog && state.dog.rescued)) ? Math.hypot(pl.x - bo.doghouse.x, pl.y - bo.doghouse.y) : 999;
+      const dSurf = bo.surfRack && hubReach >= 7 ? Math.hypot(pl.x - bo.surfRack.x, pl.y - bo.surfRack.y) : 999;
+      const dTroph = bo.trophyCase && hubReach >= 10 ? Math.hypot(pl.x - bo.trophyCase.x, pl.y - bo.trophyCase.y) : 999;
       const dFat = nb?.fatGuy ? Math.hypot(pl.x - nb.fatGuy.x, pl.y - nb.fatGuy.y) : 999;
       const dBoy = nb?.fireBoy ? Math.hypot(pl.x - nb.fireBoy.x, pl.y - nb.fireBoy.y) : 999;
       const dBear = nb?.fireBoy && typeof nb.fireBoy.bearX === "number" ? Math.hypot(pl.x - nb.fireBoy.bearX, pl.y - nb.fireBoy.bearY) : 999;
       const dStr = nb?.streakGuy && nb.streakGuy.insideTimer <= 0 ? Math.hypot(pl.x - nb.streakGuy.x, pl.y - nb.streakGuy.y) : 999;
       const dStrDog = nb?.streakGuy && typeof nb.streakGuy.dogX === "number" ? Math.hypot(pl.x - nb.streakGuy.dogX, pl.y - nb.streakGuy.dogY) : 999;
       const dBl = nb?.blondGuy && nb.blondGuy.phase === "idle" ? Math.min(Math.hypot(pl.x - nb.blondGuy.x, pl.y - nb.blondGuy.y), Math.hypot(pl.x - nb.blondGuy.dogX, pl.y - nb.blondGuy.dogY)) : 999;
-      const best = Math.min(dFire, dMail, dHwy, dJuke, dFat, dBoy, dBear, dStr, dStrDog, dBl);
+      const best = Math.min(dFire, dMail, dHwy, dJuke, dMir, dDogH, dSurf, dTroph, dFat, dBoy, dBear, dStr, dStrDog, dBl);
       if (best < 48) {
         ready = true;
-        if (best === dMail) { main = bo.mailbox.opened ? "CHECK" : "MAIL ★"; sub = "MAILBOX"; }
+        if (best === dMir) { main = "SUITS ◈"; sub = "WARDROBE"; }
+        else if (best === dDogH) { main = "DOGHOUSE"; sub = "LV03 TROPHY"; }
+        else if (best === dSurf) { main = "SURF 🌊"; sub = "LV07 TROPHY"; }
+        else if (best === dTroph) { main = "TROPHIES"; sub = "LV10+ ★"; }
+        else if (best === dMail) { main = bo.mailbox.opened ? "CHECK" : "MAIL ★"; sub = "MAILBOX"; }
         else if (best === dHwy) { main = "HONK!"; sub = "ROUTE 399"; }
         else if (best === dJuke) { main = "MUSIC ♪"; sub = "JUKEBOX"; }
         else if (best === dFire) { main = "FIRE!"; sub = "INSPECT"; }
@@ -6835,6 +7117,10 @@ function syncTouchUI() {
       return false;
     })()) {
       // handled above
+    } else if (room.cursedShrine && Math.hypot(pl.x - room.cursedShrine.x, pl.y - room.cursedShrine.y) < 48) {
+      ready = !room.cursedShrine.used;
+      main = room.cursedShrine.used ? "SEALED" : "PACT ☠";
+      sub = "CURSED VHS";
     } else if (room.noveltyProp && Math.hypot(pl.x - room.noveltyProp.x, pl.y - room.noveltyProp.y) < 48) {
       ready = true;
       main = "CHECK!";
@@ -6964,6 +7250,11 @@ function syncPauseMeta() {
   const mMs = document.getElementById("pause-milestone-mobile");
   if (dMs) dMs.textContent = msTxt;
   if (mMs) mMs.textContent = msTxt;
+  const bonusPct = getMutatorBonusPct(state.meta && state.meta.activeMutators);
+  const btnPauseM = document.getElementById("btn-pause-mutators");
+  const btnMobM = document.getElementById("m-btn-mutators");
+  if (btnPauseM) btnPauseM.textContent = bonusPct > 0 ? `☠ CURSES (+${bonusPct}%★)` : "☠ CURSES";
+  if (btnMobM) btnMobM.textContent = `☠ CURSES (+${bonusPct}%★)`;
 }
 
 function setPaused(val, silent = false) {
@@ -7260,6 +7551,13 @@ const wardrobeOverlay = document.getElementById("wardrobe-overlay");
 const wardrobeGridEl = document.getElementById("wardrobe-grid");
 const wardrobeSubEl = document.getElementById("wardrobe-sub");
 const btnWardrobeClose = document.getElementById("btn-wardrobe-close");
+const mutatorOverlay = document.getElementById("mutator-overlay");
+const mutatorGridEl = document.getElementById("mutator-grid");
+const mutatorBonusPill = document.getElementById("mutator-bonus-pill");
+const btnTitleMutators = document.getElementById("btn-title-mutators");
+const btnPauseMutators = document.getElementById("btn-pause-mutators");
+const btnMobMutators = document.getElementById("m-btn-mutators");
+const btnMutatorClose = document.getElementById("btn-mutator-close");
 const introOverlay = document.getElementById("intro-overlay");
 const introCanvasEl = document.getElementById("intro-canvas");
 const introTagEl = document.getElementById("intro-tag");
@@ -7273,9 +7571,14 @@ const btnPauseBtnSize = document.getElementById("btn-pause-btnsize");
 
 function syncTitleOverlayUI() {
   if (!titleOverlay) return;
-  const show = state.mode === "title" && !state.shopOpen && !state.wardrobeOpen && !state.archiveOpen && !state.mapOpen && !(state.intro && state.intro.active);
+  const show = state.mode === "title" && !state.shopOpen && !state.wardrobeOpen && !state.mutatorOpen && !state.archiveOpen && !state.mapOpen && !(state.intro && state.intro.active);
   titleOverlay.classList.toggle("hidden", !show);
   if (!show) return;
+  const curseBonus = getMutatorBonusPct(state.meta && state.meta.activeMutators);
+  if (btnTitleMutators) {
+    btnTitleMutators.textContent = curseBonus > 0 ? `☠ CURSES (+${curseBonus}% ★)` : "☠ CURSES (+0% ★)";
+    btnTitleMutators.style.background = curseBonus > 0 ? "rgba(180, 26, 58, 0.36)" : "";
+  }
   const auto = loadAutoResume();
   const cp = state.checkpoint || loadCheckpoint();
   const daily = getDailySeedInfo();
@@ -7524,6 +7827,54 @@ function closeWardrobe() {
   syncTitleOverlayUI();
 }
 
+function renderMutatorsUI() {
+  if (!mutatorGridEl) return;
+  state.meta.activeMutators = state.meta.activeMutators || {};
+  const totalPct = getMutatorBonusPct(state.meta.activeMutators);
+  if (mutatorBonusPill) mutatorBonusPill.textContent = `+${totalPct}% ★ BONUS`;
+  mutatorGridEl.innerHTML = "";
+  for (const m of CHALLENGE_MUTATORS) {
+    const active = Boolean(state.meta.activeMutators[m.id]);
+    const card = document.createElement("div");
+    card.className = `shop-card${active ? " maxed" : ""}`;
+    card.style.setProperty("--upg-color", m.color);
+    card.innerHTML = `
+      <div class="shop-card-top">
+        <span class="shop-icon" style="color:${m.color}">${m.icon}</span>
+        <span class="shop-name">${m.name}</span>
+        <span class="shop-rank" style="color:${m.color}">+${m.bonusPct}% ★</span>
+      </div>
+      <div class="shop-desc">${m.desc}</div>
+      <button type="button" class="shop-buy-btn" style="${active ? "background:rgba(220,38,76,0.38);border-color:#ff5278;color:#fff;" : ""}">${active ? "✓ CURSE ACTIVE (TAP TO REMOVE)" : `ENABLE CURSE (+${m.bonusPct}% ★)`}</button>
+    `;
+    card.querySelector(".shop-buy-btn").addEventListener("click", () => {
+      state.meta.activeMutators[m.id] = !active;
+      saveMeta(state.meta);
+      audio.playVhsDeckClick();
+      renderMutatorsUI();
+      syncPauseMeta();
+    });
+    mutatorGridEl.appendChild(card);
+  }
+}
+
+function openMutators() {
+  state.mutatorOpen = true;
+  if (state.paused) setPaused(false, true);
+  audio.playVhsDeckClick();
+  if (mutatorOverlay) mutatorOverlay.classList.remove("hidden");
+  syncTitleOverlayUI();
+  renderMutatorsUI();
+}
+
+function closeMutators() {
+  state.mutatorOpen = false;
+  audio.playVhsEject();
+  if (mutatorOverlay) mutatorOverlay.classList.add("hidden");
+  syncTitleOverlayUI();
+  syncPauseMeta();
+}
+
 function closeArchive() {
   state.archiveOpen = false;
   audio.playVhsEject();
@@ -7593,6 +7944,10 @@ if (btnTitleArchive) btnTitleArchive.addEventListener("click", () => { audio.unl
 if (btnTitleIntro) btnTitleIntro.addEventListener("click", () => { audio.unlock(); startOpeningIntro(null); });
 if (btnTitleWardrobe) btnTitleWardrobe.addEventListener("click", () => { audio.unlock(); openWardrobe(); });
 if (btnPauseWardrobe) btnPauseWardrobe.addEventListener("click", () => { audio.unlock(); openWardrobe(); });
+if (btnTitleMutators) btnTitleMutators.addEventListener("click", () => { audio.unlock(); openMutators(); });
+if (btnPauseMutators) btnPauseMutators.addEventListener("click", () => { audio.unlock(); openMutators(); });
+if (btnMobMutators) btnMobMutators.addEventListener("click", () => { audio.unlock(); openMutators(); });
+if (btnMutatorClose) btnMutatorClose.addEventListener("click", () => closeMutators());
 if (btnPauseIntro) btnPauseIntro.addEventListener("click", () => { audio.unlock(); setPaused(false); startOpeningIntro(null, 0); });
 if (btnWardrobeClose) btnWardrobeClose.addEventListener("click", () => closeWardrobe());
 if (btnIntroSkip) btnIntroSkip.addEventListener("click", (e) => { e.stopPropagation(); audio.unlock(); finishOpeningIntro(); });
@@ -7784,6 +8139,7 @@ window.addEventListener("keydown", (e) => {
     if (state.mapOpen) { closeFloorMap(); return; }
     if (state.archiveOpen) { closeArchive(); return; }
     if (state.wardrobeOpen) { closeWardrobe(); return; }
+    if (state.mutatorOpen) { closeMutators(); return; }
     if (state.shopOpen) { closeArcadeShop(); syncTitleOverlayUI(); return; }
     if (!tunerPanel.classList.contains("hidden")) {
       toggleTuner(false);
@@ -7794,16 +8150,16 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
-  if (e.code === "KeyM" && state.mode === "playing" && !state.paused && !state.dialogPaused && !state.storyCard && !state.vhsDraft && !(state.skills && state.skills.open) && !state.shopOpen && !state.archiveOpen && !state.wardrobeOpen) {
+  if (e.code === "KeyM" && state.mode === "playing" && !state.paused && !state.dialogPaused && !state.storyCard && !state.vhsDraft && !(state.skills && state.skills.open) && !state.shopOpen && !state.archiveOpen && !state.wardrobeOpen && !state.mutatorOpen) {
     toggleFloorMap();
     return;
   }
-  if (e.code === "KeyK" && state.mode === "playing" && !state.paused && !state.dialogPaused && !state.storyCard && !state.vhsDraft && !state.shopOpen && !state.archiveOpen && !state.wardrobeOpen) {
+  if (e.code === "KeyK" && state.mode === "playing" && !state.paused && !state.dialogPaused && !state.storyCard && !state.vhsDraft && !state.shopOpen && !state.archiveOpen && !state.wardrobeOpen && !state.mutatorOpen) {
     if (state.skills && state.skills.open) closeSkillTree();
     else openSkillTree();
     return;
   }
-  if (state.paused || state.mapOpen || state.archiveOpen || state.shopOpen || state.wardrobeOpen || (state.skills && state.skills.open)) return;
+  if (state.paused || state.mapOpen || state.archiveOpen || state.shopOpen || state.wardrobeOpen || state.mutatorOpen || (state.skills && state.skills.open)) return;
   if (state.dialogPaused && state.subtitle) {
     // Support 1/2/3 keyboard shortcuts for Interactive Dialogue Choices!
     const typingDone = (state.dialogCharPos || 0) >= (state.dialogPlainLen || 0);
@@ -8372,7 +8728,7 @@ window.addEventListener("touchstart", () => {
   }
 }, { passive: true });
 
-window.__EXT3__ = { state, crt, startNewRun, getLevelConfig, triggerPulse, triggerCrank, triggerInteract, triggerDogTreat, triggerTapeRewind: doTapeRewind, triggerDegaussWave: doDegaussWave, openVhsDraft, openSkillTree, closeSkillTree, investSkill: (b) => investSkillBranch(state, b, audio, getVcrHelpers()), getSkillMods: () => getSkillMods(state), snapPhoto: () => requestCamcorderSnap(state, audio, getVcrHelpers()), triggerSweeps: () => triggerSweepsChallenge(state, audio, getAddictionHelpers()), addViewers: (n) => addViewers(state, n, "TEST", state.player?.x || 156, state.player?.y || 108, audio, getAddictionHelpers()), applyTouchMode, startCrawlVent: () => { const r = state.currentRoom; const target = [...state.dungeon.rooms.values()].find(x => x !== r) || r; state.crawlVent = createCrawlVent(r, target, { dx: 1, dy: 0, entrySide: "W" }, state.dungeon.floorNum); audio.setSiloAmbience(true); return state.crawlVent; } };
+window.__EXT3__ = { state, crt, startNewRun, getLevelConfig, triggerPulse, triggerCrank, triggerInteract, triggerDogTreat, triggerTapeRewind: doTapeRewind, triggerDegaussWave: doDegaussWave, openVhsDraft, openSkillTree, closeSkillTree, openMutators, closeMutators, openWardrobe, closeWardrobe, investSkill: (b) => investSkillBranch(state, b, audio, getVcrHelpers()), getSkillMods: () => getSkillMods(state), snapPhoto: () => requestCamcorderSnap(state, audio, getVcrHelpers()), triggerSweeps: () => triggerSweepsChallenge(state, audio, getAddictionHelpers()), addViewers: (n) => addViewers(state, n, "TEST", state.player?.x || 156, state.player?.y || 108, audio, getAddictionHelpers()), applyTouchMode, startCrawlVent: () => { const r = state.currentRoom; const target = [...state.dungeon.rooms.values()].find(x => x !== r) || r; state.crawlVent = createCrawlVent(r, target, { dx: 1, dy: 0, entrySide: "W" }, state.dungeon.floorNum); audio.setSiloAmbience(true); return state.crawlVent; } };
 
 // Start on iconic Level 00: THE LOBBY!
 startNewRun(0);

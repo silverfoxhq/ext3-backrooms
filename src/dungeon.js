@@ -209,7 +209,8 @@ const DIRS = [
   { key: "W", dx: -1, dy: 0, opp: "E" },
 ];
 
-export function generateDungeon(levelNum = 0, customSeed = null) {
+export function generateDungeon(levelNum = 0, customSeed = null, activeMutators = {}) {
+  const muts = activeMutators || {};
   const levelConfig = getLevelConfig(levelNum);
   const seed = customSeed !== null ? (customSeed >>> 0) : levelConfig.defaultSeed;
   const rng = makeRng(seed);
@@ -1237,16 +1238,64 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     },
   };
 
-  const makeApex = (kind, spawnRoom, delay = 5.5) => {
-    const meta = BIG_BAD_META[kind] || BIG_BAD_META.bacteria;
-    // 8. PROP SPACING GUARDRAIL — Guarantee >= 58px clearance between EVERY interactable in every room!
+  // ROGUELIKE CURSED VHS SHRINE (LV02+): optional high-risk / high-reward pact altar!
+  if (levelConfig.num >= 2) {
+    const shrineCandidates = sorted.filter(
+      (r) =>
+        r.role !== "start" &&
+        r.role !== "exit" &&
+        r.mode === "topdown" &&
+        !r.specialRoom &&
+        !r.rescueDog &&
+        !r.miloCamp &&
+        !r.gary
+    );
+    const shrineRoom = shrineCandidates.find((r) => !r.vendingMachine && !r.upgradePedestal) || shrineCandidates[0];
+    if (shrineRoom) {
+      const sc = 3;
+      const sr = 2;
+      if (shrineRoom.grid[sr]) shrineRoom.grid[sr][sc] = TILE.FLOOR;
+      shrineRoom.cursedShrine = {
+        x: sc * TILE_SIZE + TILE_SIZE / 2,
+        y: sr * TILE_SIZE + TILE_SIZE / 2,
+        used: false,
+        pact: null,
+      };
+    }
+  }
+
+  // ELITE "GLITCH-CROWNED" ENEMY (LV06+, or LV02+ when any Challenge Mutator is enabled!)
+  // Rewards brave combat with guaranteed +12 ★ Tickets, +3¢, and an instant Bootleg VHS Mod Draft!
+  const anyMutator = Object.values(muts).some(Boolean);
+  if (levelConfig.num >= 6 || (anyMutator && levelConfig.num >= 2)) {
+    const eliteRooms = sorted.filter(
+      (r) => r.role !== "start" && r.role !== "exit" && r.mode === "topdown" && !r.specialRoom && r.enemies && r.enemies.length > 0
+    );
+    const targetRoom = eliteRooms[0];
+    if (targetRoom && targetRoom.enemies.length > 0) {
+      const targetEnemy = targetRoom.enemies[0];
+      targetEnemy.isElite = true;
+      targetEnemy.hp += 2;
+      targetEnemy.maxHp += 2;
+      targetEnemy.awake = true;
+    }
+  }
+
+  // CHALLENGE MUTATOR: BLACKOUT TAPE — shrouds every non-sanctuary room in deep darkness!
+  if (muts.blackout_tape) {
+    for (const r of rooms.values()) {
+      if (!r.specialRoom) r.isDark = true;
+    }
+  }
+
+  // 8. PROP SPACING GUARDRAIL — Guarantee >= 58px clearance between EVERY interactable in every room!
   // Prevents Gary/Vending/Coins or Checkpoint Save/Secret overlap on ANY floor (LV00..LV99)!
   const INTERACTABLE_KEYS = [
     "exitPortal", "savePoint", "rescueDog", "gary", "vendingMachine", "slotMachine",
     "terminal", "noveltyProp", "easterEgg", "payphone", "prismPad", "upgradePedestal",
     "crackedVault", "circuitVault", "circuitRelay", "upgradeGate", "serviceLift",
     "miloCamp", "miloWalkman", "lobbyNote", "paIntercom", "megCamp", "steamValve",
-    "teslaCoil", "copier", "hotelBell", "sweepsTerminal", "fakeExitTv",
+    "teslaCoil", "copier", "hotelBell", "sweepsTerminal", "fakeExitTv", "cursedShrine",
   ];
   const MIN_PROP_DIST = 58;
   for (const r of rooms.values()) {
@@ -1283,7 +1332,9 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     }
   }
 
-  return {
+  const makeApex = (kind, spawnRoom, delay = 5.5) => {
+    const meta = BIG_BAD_META[kind] || BIG_BAD_META.bacteria;
+    return {
       ...meta,
       roomKey: keyOf(spawnRoom.gx, spawnRoom.gy),
       x: (ROOM_COLS * TILE_SIZE) / 2,
@@ -1308,10 +1359,11 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
 
   const initRoam = levelConfig.num === 0 ? 11.0 : levelConfig.num === 1 ? 8.0 : 5.5;
   const apexes = [makeApex(levelConfig.bigBad || "bacteria", stalkerSpawn, initRoam)];
-  if (levelConfig.secondBigBad && stalkerCandidates.length >= 2) {
+  const secondKind = levelConfig.secondBigBad || (muts.double_stalkers ? (levelConfig.bigBad === "mimic" ? "voidwarden" : "mimic") : null);
+  if (secondKind && stalkerCandidates.length >= 2) {
     const secondRoom = stalkerCandidates.find((r) => r !== stalkerSpawn && r.dist >= 2) || stalkerCandidates[stalkerCandidates.length - 1];
     if (secondRoom && secondRoom !== stalkerSpawn) {
-      apexes.push(makeApex(levelConfig.secondBigBad, secondRoom, 8.2));
+      apexes.push(makeApex(secondKind, secondRoom, muts.double_stalkers ? 6.0 : 8.2));
     }
   }
   const apex = apexes[0];
@@ -2233,6 +2285,11 @@ function buildBrightOaksRoom(room, rng, levelConfig = null) {
     jukebox: { x: 132, y: 186, trackIdx: 0 },
     mailbox: { x: 132, y: 116, opened: false },
     hwySign: { x: W - 21, y: Math.round(H / 2), honked: false, headlightTimer: 0 },
+    // Evolving Hub Trophies & Quick-Swap Wardrobe Mirror (unlocks permanently via bestFloor milestones!)
+    mirror: { x: 90, y: 184 },
+    doghouse: { x: 92, y: 40, used: false },
+    surfRack: { x: 170, y: 184, used: false },
+    trophyCase: { x: 132, y: 36, used: false },
     bikeRingAwarded: false,
     fire: { x: 186, y: 68, triggered: false }, // Right on the corner of the cul-de-sac, slightly left of the upper-right house!
     oppositeHouse: { x: 56, y: 162 },

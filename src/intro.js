@@ -2,7 +2,7 @@
 // Renders 4 cohesive illustrated cutscene panels with live Ken Burns motion, animated dust/static,
 // prismatic VHS glitch flashes, and bold angular ink-panel framing.
 
-export const INTRO_SEEN_KEY = "backroomed_intro_seen_v4";
+export const INTRO_SEEN_KEY = "backroomed_intro_seen_v5";
 
 export const INTRO_SLIDES = [
   {
@@ -14,21 +14,21 @@ export const INTRO_SLIDES = [
   },
   {
     id: "vortex_pull",
-    img: "./assets/intro/slide2.jpg",
+    img: "./assets/intro/slide2.jpg?v=ruffles2",
     tag: "CHAPTER II // DEAD AIR HAS TEETH",
     text: "The glass bowed inward and bit. Ribbons of magnetic tape whipped out of the cabinet—yanking Milo and his curly poodle Ruffles straight into the yellow hum.",
     pan: { sx: 10, sy: -8, ex: -12, ey: 8, z0: 1.04, z1: 1.13 },
   },
   {
     id: "into_the_light",
-    img: "./assets/intro/slide3.jpg",
+    img: "./assets/intro/slide3.jpg?v=ruffles2",
     tag: "CHAPTER III // DO NOT BLINK",
     text: "You didn't call the cops. Who'd believe a hungry TV? You zipped your yellow parka, taped a dynamo flashlight to your wrist, and dove headfirst into the snow.",
     pan: { sx: -16, sy: 4, ex: 14, ey: -4, z0: 1.03, z1: 1.11 },
   },
   {
     id: "title_slam",
-    img: "./assets/intro/slide4.jpg",
+    img: "./assets/intro/slide4.jpg?v=ruffles2",
     tag: "CH-EXT3 // 99 FLOORS OF RERUNS",
     text: "Find Ruffles. Bring Milo home. Jam 3 stolen VHS Reels into every Exit TV until the broadcast bleeds out.\n\nWELCOME TO BACKROOMED.",
     pan: { sx: 0, sy: 8, ex: 0, ey: -8, z0: 1.02, z1: 1.10 },

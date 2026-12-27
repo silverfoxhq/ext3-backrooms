@@ -13,6 +13,7 @@ import { drawRoomAtmosphereOverlay, drawRoomFootprints } from "./atmosphere.js";
 import { drawAddictionRoomProps } from "./addictionEngine.js";
 import { getSkillMods } from "./skillTree.js";
 import { getRealImage, getWaterPattern } from "./realMedia.js";
+import { drawCustomFloorPattern, drawCustomLevelOverlay, drawCustomLevelUnderlay } from "./customLevels.js";
 
 export const BASE_W = 384;
 export const BASE_H = 288;
@@ -81,6 +82,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
   } else {
     drawFloorAndHazards(ctx, room, pal, theme, time, floorStyle, isElectricWater);
     drawRoomDecor(ctx, room, pal, theme, time);
+    drawCustomLevelUnderlay(ctx, room, state, time);
     drawArchitecturalShading(ctx, room, cfg, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
     drawFloorNoveltyProps(ctx, room, cfg, time, ROOM_OX, ROOM_OY, ROOM_W, ROOM_H);
   }
@@ -367,6 +369,7 @@ export function renderRoomLayer(ctx, room, time, sprites, state, offsetX = 0, of
     drawFakeExitTv(ctx, room.fakeExitTv, state, time);
   }
   drawVcrRoomFX(ctx, room, state, time);
+  drawCustomLevelOverlay(ctx, room, state, time);
   drawAddictionRoomProps(ctx, room, state, time);
   drawRoomAtmosphereOverlay(ctx, room, state, time);
   if (state.tapeWayfinderDir && state.tapesCollected < state.totalTapes && room.mode === "topdown") {
@@ -2450,8 +2453,10 @@ function drawFloorAndHazards(ctx, room, pal, theme, time, floorStyle = "carpet",
         }
         ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
 
-        // Bespoke Per-Level Floor Material Textures (LV00..LV25!)
-        if (floorStyle === "rocky_cave") {
+        // Bespoke Per-Level Floor Material Textures (LV00..LV25 + 11 Custom Reference Levels LV04–LV14!)
+        if (drawCustomFloorPattern(ctx, x, y, r, c, floorStyle, pal, time)) {
+          // Drawn bespoke custom level floor!
+        } else if (floorStyle === "rocky_cave") {
           // Organic dark slate cave floor pebbles & damp mineral fissures (zero boxy grid!)
           ctx.fillStyle = (r * 3 + c * 5) % 3 === 0 ? "rgba(18, 24, 20, 0.32)" : "rgba(128, 166, 138, 0.12)";
           ctx.beginPath();

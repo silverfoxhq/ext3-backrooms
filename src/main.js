@@ -82,6 +82,7 @@ import {
 } from "./phase2.js";
 import { isUpgradeGateSatisfied } from "./phase3.js";
 import { computeFloorGrade, COPIER_MEMOS, LOBBY_PA_LINES } from "./goldenFive.js";
+import { isPlayerStealthedInGrass, onCustomLevelPulse, updateCustomLevelMechanics } from "./customLevels.js";
 import {
   AUTOSAVE_KEY,
   buildShareCardText,
@@ -1134,13 +1135,17 @@ function getNextFloorTeaser(nextLvl) {
     1: "NEXT ▶ LV01 HABITABLE ZONE • ⚠ Skitter Spiders • 🎙 Live Broadcaster Call-In",
     2: "NEXT ▶ LV02 PIPE DREAMS • ⚙ Steam Valves • 🏃 Spring Boots Upgrade!",
     3: "NEXT ▶ LV03 ELECTRICAL STATION • 🐾 RUFFLES'S SIGNAL DETECTED!",
-    4: "NEXT ▶ LV04 ABANDONED OFFICE • 🎙 Milo's Hideout • 🔦 UV Lens Upgrade!",
-    5: "NEXT ▶ LV05 TERROR HOTEL • ⚠ CLIMAX BOSS LOCKDOWN • ★ +20 TICKET BOUNTY!",
-    6: "NEXT ▶ LV06 LIGHTS OUT • 🔦 Pure Blackout Tension • ⚡ Crank Flashlight Test",
-    7: "NEXT ▶ LV07 THALASSOPHOBIA • 🌴 HIDDEN NAVARRE BEACH SANCTUARY!",
-    8: "NEXT ▶ LV08 CAVE SYSTEMS • 🍄 Bioluminescent Cavern • ⚠ Void Stalker",
-    9: "NEXT ▶ LV09 DARKENED SUBURBS • 🌙 Midnight Cul-de-Sac • 🎙 Gary's Signal",
-    10: "NEXT ▶ LV10 BUMPER CROP • 🌾 Golden Sunset Maze • ★ HALFWAY SIGNAL BREACH!",
+    4: "NEXT ▶ LV04 DO NOT GO ALONE • 🏊 Japanese Waterpark • 🎙 Milo's Hideout!",
+    5: "NEXT ▶ LV05 OVERGROWN ATRIUM • 🌿 Tall-Grass Stealth • ⚠ CLIMAX AMBUSH!",
+    6: "NEXT ▶ LV06 CLOUD TERRACE • 🌬 Skyline Crosswinds • 📼 Find Milo's Walkman",
+    7: "NEXT ▶ LV07 DEAD MALL // 2AM • 🪩 Escalator Lanes & Disco Prism Orbs!",
+    8: "NEXT ▶ LV08 MIST WAVE POOL • 🌊 Rolling Wave Surges & Inflatable Tubes!",
+    9: "NEXT ▶ LV09 PASTEL STACKS • ☁ Cotton-Candy Foam Tide & Stacked Houses!",
+    10: "NEXT ▶ LV10 COSMIC ARCADE '99 • 🕹 2:17 AM Lasers & Creeping Chair!",
+    11: "NEXT ▶ LV11 BALL-PIT LABYRINTH • 🟡 Lurker Ripples & Play-Tube Zip!",
+    12: "NEXT ▶ LV12 PASTEL LAZY RIVER • 🐠 River Currents & Wall Aquariums!",
+    13: "NEXT ▶ LV13 CASCADE CONCOURSE • 💦 Triple Waterfall Chutes & Rainbow Stairs!",
+    14: "NEXT ▶ LV14 YELLOW RAPIDS • 🛶 Inflatable Raft & Blackout Tunnel Signals!",
     20: "NEXT ▶ LV20 THE MASTER DECK • ★ FINAL BROADCASTER SHOWDOWN TO SAVE MILO!",
   };
   if (teasers[nextLvl]) return teasers[nextLvl];
@@ -2012,6 +2017,7 @@ function firePulseAt(ox, oy, maxR, isEcho = false) {
       }
     }
   }
+  onCustomLevelPulse(state, ox, oy, maxR, audio, { spawnPopup, spawnParticles, awardTokens });
 
   // STORY SAGA: Pulse smashes The Broadcaster's Decoy Fake Exit TV for instant Defiance Bounty!
   if (room.fakeExitTv && !room.fakeExitTv.smashed && Math.hypot(room.fakeExitTv.x - ox, room.fakeExitTv.y - oy) < maxR + 22) {
@@ -4371,6 +4377,7 @@ function update(dt) {
   state.gameOverGrace = Math.max(0, (state.gameOverGrace || 0) - dt);
   const vcrIsRewinding = updateVcrDeck(dt, state, audio, getVcrHelpers());
   updateAtmosphere(dt, state, audio, { spawnPopup, spawnParticles, triggerHaptic });
+  updateCustomLevelMechanics(dt, state, audio, { moveWithCollision, spawnPopup, spawnParticles, awardTokens });
   updateAddictionEngine(dt, state, audio, getAddictionHelpers());
   if (state.subtitle && !state.paused) {
     state.subtitleAge = (state.subtitleAge || 0) + dt;
@@ -4861,7 +4868,8 @@ function update(dt) {
       const chromaBoost = state.dungeon && state.dungeon.anomaly && state.dungeon.anomaly.id === "neon_overdrive" ? 1.14 : 1.0;
       const skmMove = getSkillMods(state);
       const waterSpeed = (state.upgrades.grip_cleats || state.vhsMods.carpet_skates || skmMove.noWaterSlow) ? 94 : (room.safeWater ? 66 : 52);
-      const speed = Math.min(182, (inWaterNow ? waterSpeed : 94) * (skmMove.moveSpeedMul || 1.0) * neonBoost * zoomiesBoost * ffBoost * feverBoost * espressoBoost * chromaBoost);
+      const customSlow = (room && room.customFeat && typeof pl.customSlowMult === "number") ? pl.customSlowMult : 1.0;
+      const speed = Math.min(182, (inWaterNow ? waterSpeed : 94) * (skmMove.moveSpeedMul || 1.0) * neonBoost * zoomiesBoost * ffBoost * feverBoost * espressoBoost * chromaBoost * customSlow);
       const prevX = pl.x;
       const prevY = pl.y;
       moveWithCollision(room, pl, ix * speed * dt, iy * speed * dt, 6.5, true);
@@ -6074,6 +6082,10 @@ function update(dt) {
       moveWithCollision(room, e, e.vx * dt, e.vy * dt, 8, false);
       e.vx *= 0.86;
       e.vy *= 0.86;
+    } else if (isPlayerStealthedInGrass(state) && !roomDuck && distToPl > 22) {
+      // LV05 Overgrown Atrium: hidden in lush indoor grass — monsters wander aimlessly past you!
+      const wanderA = (state.time || 0) * 0.9 + (e.x + e.y) * 0.05;
+      moveWithCollision(room, e, Math.cos(wanderA) * 16 * dt, Math.sin(wanderA) * 16 * dt, 8, true);
     } else if (e.type === "smudge") {
       if (!e.awake && dist < 88) e.awake = true;
       if (e.awake) {
@@ -8711,7 +8723,7 @@ syncTitleOverlayUI();
 
 let lastTs = performance.now();
 function loop(now) {
-  const dt = Math.min(0.05, (now - lastTs) / 1000);
+  const dt = Math.max(0, Math.min(0.05, (now - lastTs) / 1000));
   lastTs = now;
   update(dt);
   render(now / 1000);

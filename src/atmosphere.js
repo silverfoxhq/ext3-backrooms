@@ -125,7 +125,7 @@ export function updateAtmosphere(dt, state, audio, helpers) {
   const cfg = state.dungeon && state.dungeon.levelConfig;
   const floorNum = cfg ? cfg.num : 0;
   const theme = cfg ? cfg.theme : THEME_FAMILIES.LOBBY;
-  const isRainFloor = floorNum === 1 || floorNum === 4 || theme === THEME_FAMILIES.OFFICE;
+  const isRainFloor = floorNum === 1 || theme === THEME_FAMILIES.OFFICE;
 
   // Distant Thunderstorms on Rain Floors (LV01 Rainy Concrete Depot & LV04 Abandoned Office!)
   atmo.lightningFlash = Math.max(0, (atmo.lightningFlash || 0) - dt * 2.4);
@@ -285,7 +285,7 @@ export function drawRoomAtmosphereOverlay(ctx, room, state, time) {
 
   // 2) Living Room-Matched Ambient Floating Motes + Full-Room Rain & Distant Thunderstorms (LV01 & LV04)!
   const floorNum = cfg ? cfg.num : 0;
-  const isRainFloor = !room.specialRoom && (floorNum === 1 || floorNum === 4 || theme === THEME_FAMILIES.OFFICE);
+  const isRainFloor = !room.specialRoom && (floorNum === 1 || theme === THEME_FAMILIES.OFFICE);
 
   if (isRainFloor) {
     // Cool atmospheric rainy mist wash + slanted falling rain streaks in EVERY room!

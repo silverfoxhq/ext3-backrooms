@@ -9,6 +9,7 @@ import { GARY_DEALS, pickFloorAnomaly } from "./phase2.js";
 import { RELAY_COLORS, pickUpgradeGateForFloor } from "./phase3.js";
 import { CRATE_STYLES } from "./goldenFive.js";
 import { getTerminalStory } from "./story.js";
+import { populateCustomLevelRooms } from "./customLevels.js";
 
 export const ROOM_COLS = 13;
 export const ROOM_ROWS = 9;
@@ -1266,7 +1267,7 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
 
   const anomaly = pickFloorAnomaly(levelConfig.num, rng);
 
-  return {
+  const dungeonObj = {
     seed,
     floorNum: levelConfig.num,
     levelConfig,
@@ -1278,6 +1279,8 @@ export function generateDungeon(levelNum = 0, customSeed = null) {
     totalTapes: tapeRooms.length,
     startKey: keyOf(0, 0),
   };
+  populateCustomLevelRooms(dungeonObj, levelConfig, rng);
+  return dungeonObj;
 }
 
 function buildRoomInterior(room, rng, levelConfig) {
@@ -2070,7 +2073,7 @@ function buildRoomDecor(room, rng, levelConfig) {
 
   // Wall props along the top 2.5D wall (signs, frames, breaker boxes, neon tubes, exit markers!)
   const wallProps = [];
-  const isRainFloor = levelConfig.num === 1 || levelConfig.num === 4 || theme === THEME_FAMILIES.OFFICE;
+  const isRainFloor = levelConfig.num === 1 || theme === THEME_FAMILIES.OFFICE;
   const signPool =
     isRainFloor ? ["rain_window", "rain_window", "exit_sign", "bulletin"] :
     theme === THEME_FAMILIES.LOBBY ? ["exit_sign", "vent", "clock", "sticky_wall"] :
